@@ -172,6 +172,16 @@ On the first drafts it finds exactly the known flaws, plus one fair catch: the s
 
 Shape helpers `foot` and `hit` moved to `src/engine/geom.js`, so `exchange.js` no longer imports the benchmark.
 
+## Props (December 29)
+
+Hand props are things actors carry or use. Each scene has `props: [{id, name, line, word, also, who, preset, notes, owned, src, why, off}]`, cleaned by `cleanProps` in `src/engine/props.js`. Props have no parts and stay off the cut list.
+
+- Found two ways: the offline word list `PROP_VOC` ("Find props in the script" on the Props tab), and the AI draft, whose answer format now includes props, including props the script only implies, with a reason. A word inside a longer set-piece name ("basket chairs", "book-case") is left to the set. A longer prop name beats a shorter piece word ("Christmas tree" is a prop, not a tree).
+- One prop per name per scene, linked to its first line; later lines go in `also`. `who` comes from "NAME: line" or "NAME does something".
+- Two-way link: editing a line renames a linked prop to the new word ("letter" to "telegram") or flags it. Renaming a prop away from its script word asks before changing the script, with a/an fixed. Removing a prop the script still names asks first; the script is never changed then.
+- Script tab: prop words have a dotted underline, set pieces a solid one. The props list saves as CSV for all scenes, with formula-safe cells.
+- Not done: props in the 3D view, props on the budget, a preset table, and props that move between scenes.
+
 ## Period test (December 29)
 
 Question it answers: how much period detail can the AI get right from a script alone, and so how much a period style library is needed.

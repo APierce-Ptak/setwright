@@ -8,18 +8,29 @@ import{takeoff}from'../engine/takeoff.js';
 import{V,csv,IO,pack,scriptText}from'../engine/exchange.js';
 import{draftPrompt}from'../engine/prompt.js';
 import{checkScene}from'../engine/check.js';
+import{findProps,propBroken,propsCsv,propWords,PROP_VOC}from'../engine/props.js';
 const $=i=>document.getElementById(i),ctx=()=>({stage:P.stage,prices:P.prices,name:P.name});
 const lineOf=p=>S().text.find(l=>l.id===p.line);
 const broken=p=>!!p.word&&(p.off||!has(lineOf(p)?.t||'',p.word));
 // the script changed: carry it to the set
 function editLine(l,t){const s=S(),old=l.t;t=t.trim().slice(0,800);editing=0;if(t===old)return draw();
   const link=s.pieces.filter(p=>p.line===l.id&&p.word),words=[...new Set(link.map(p=>p.word))],said=[],lost=[];
-  if(!t){s.text=s.text.filter(q=>q!==l);s.pieces.forEach(p=>{if(p.line===l.id&&!p.word)p.line=0});commit();if(link.length)askLost(link,true);return}
+  if(!t){s.text=s.text.filter(q=>q!==l);s.pieces.forEach(p=>{if(p.line===l.id&&!p.word)p.line=0});const pm=propsAfter(s,l,old,'');commit(false,pm);if(link.length)askLost(link,true);return}
   l.t=t;const used=new Set;
   for(const w of words){const g=link.filter(p=>p.word===w);if(has(t,w)){g.forEach(p=>p.off=false);continue}
     const i=at(old,w),c=nouns(t).filter(q=>!has(old,q.w)&&!used.has(q.w)).sort((a,b)=>Math.abs(a.i-i)-Math.abs(b.i-i))[0];
     if(c){used.add(c.w);g.forEach(p=>become(p,c.w,c.t));const left=s.text.filter(q=>has(q.t,w)).length;said.push(`The script now says “${c.w}”, so the ${w} on stage changed to match.${left?` ${left} other line${left>1?'s':''} still say${left>1?'':'s'} “${w}”.`:''}`);sel=g[0].id}else lost.push(...g)}
-  commit(false,said.join(' '));if(lost.length)askLost(lost)}
+  said.push(propsAfter(s,l,old,t));commit(false,said.filter(Boolean).join(' '));if(lost.length)askLost(lost)}
+// "a envelope" becomes "an envelope", and the other way round, keeping a capital A.
+const fixArticle=(t,w)=>t.replace(new RegExp('\\b(an?) (?='+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b)','gi'),(m,a)=>{const n=/^[aeiou]/i.test(w)?'an':'a';return(a[0]==='A'?cap(n):n)+' '});
+// The script changed: carry it to the props on that line. Returns a message for the user, or ''.
+function propsAfter(s,l,old,t){const out=[];for(const p of props(s).filter(p=>p.line===l.id)){
+    if(!t){p.line=0;p.word='';out.push(`The line for the prop ${p.name} was deleted. It is now unlinked.`);continue}
+    if(!p.word||has(t,p.word)){p.off=false;continue}
+    const i=at(old,p.word),c=propWords(t).filter(q=>!has(old,q.w)).sort((a,b)=>Math.abs(a.i-i)-Math.abs(b.i-i))[0];
+    if(c){const w=t.substr(c.i,c.w.length);out.push(`The script now says “${w}”, so the prop ${p.name} is now ${cap(w.toLowerCase())}.`);p.word=w;p.name=cap(w.toLowerCase())}
+    else out.push(`The script no longer says “${p.word}”, so the prop ${p.name} is flagged on the Props tab.`)}
+  return out.join(' ')}
 const dlg=(h,b,btns)=>new Promise(res=>{const d=$('dlg');d.innerHTML=`<h2 id="dh">${h}</h2>${b}<div class="btns">${btns.map(([v,t],i)=>`<button value="${v}" class="${i?'':'go'}">${t}</button>`).join('')}</div>`;d.returnValue='';d.querySelector('.btns').onclick=e=>{if(e.target.value)d.close(e.target.value)};d.onclose=()=>res(d.returnValue);d.showModal()});
 const opts=t=>Object.entries(TYPES).map(([k,v])=>`<option value="${k}" ${k===t?'selected':''}>${esc(v[0])}</option>`).join('');
 async function askLost(g,gone){const p=g[0],s=S(),w=p.word;const v=await dlg(gone?'That line put a piece on stage':`The script no longer says “${esc(w)}”`,`<p>${g.map(q=>esc(q.name)).join(', ')} ${g.length>1?'were':'was'} linked to it. What should happen on stage?</p>${gone?'':`<label>Change it to<select id="lostT">${opts(p.type)}</select></label>`}`,[...(gone?[]:[['chg','Change the piece']]),['keep','Keep it as is'],['del','Remove from the set']]);
@@ -40,7 +51,8 @@ let P=sample(),editing=0,note='',si=2,sel=0,tab='script',li=0,scope='scene',hist
 const S=()=>P.scenes[si],piece=()=>S().pieces.find(p=>p.id===sel);
 // Set checks for a scene, remembered until a piece or the stage changes (the sightline check is a few hundred thousand ray tests).
 let ckKey='',ckVal=[];const checks=(s=S())=>{const k=JSON.stringify([s.pieces,s.text.map(l=>l.id),P.stage]);if(k!==ckKey){ckKey=k;ckVal=checkScene(s,P.stage)}return ckVal};
-const fixId=()=>{ids.next=1+Math.max(0,...P.scenes.flatMap(s=>s.pieces.map(p=>p.id)))};
+const fixId=()=>{ids.next=1+Math.max(0,...P.scenes.flatMap(s=>[...s.pieces,...(s.props||[])].map(p=>p.id)))};
+let selProp=0;const props=(s=S())=>s.props||(s.props=[]),prop=()=>props().find(q=>q.id===selProp);
 // desk is the desktop app's bridge (desktop/preload.cjs). It is missing in a browser.
 // fresh marks the next change report as the saved state: after start, open or restore.
 const desk=window.setstage;let fresh=true;
@@ -53,8 +65,8 @@ const PAL={Victorian:['#46624f','#7c2531','#2f3b5c','#c9a24a','#e2d8c0','#6e4526
 const GEL=[['Warm white','#ffe6c2'],['Straw','#ffd08a'],['Amber','#ffa040'],['Rose','#ff9fb0'],['Red','#ff3b30'],['Steel blue','#a9c4ff'],['Deep blue','#4a6bff'],['Green','#5fd38a']];
 const money=v=>'$'+Math.round(v).toLocaleString('en-US');
 const R={
- script(){const s=S();const seg=l=>{let out='',t=l.t,ps=s.pieces.filter(p=>p.line===l.id&&p.word&&has(t,p.word)).map(p=>({p,i:at(t,p.word)})).sort((a,b)=>a.i-b.i),c=0;for(const{p,i}of ps){if(i<c)continue;out+=esc(t.slice(c,i))+`<button class="lk ${broken(p)?'bad':''}" data-find="${p.id}">${esc(t.substr(i,p.word.length))}</button>`;c=i+p.word.length}return out+esc(t.slice(c))};
-  return`<h2>${esc(s.title)}</h2>${s.text.length?`<p class="s">Underlined words are pieces on stage. Edit a line and the set follows.${P.name==='The Last Letter'?' Sample script written for this demo.':s.test?' Set directions and key lines from the Project Gutenberg text.':''}</p><div class="scr">${s.text.map(l=>{const also=s.pieces.filter(p=>p.line===l.id&&(!p.word||!has(l.t,p.word)));return editing===l.id?`<div class="ed"><textarea id="le" rows="3" aria-label="Edit script line">${esc(l.t)}</textarea><div class="row"><button class="go" data-a="saveLine">Save line</button><button data-a="cancelEdit">Cancel</button></div></div>`:`<div class="ln" id="L${l.id}"><p>${seg(l)}${also.length?`<br><small>Suggested from this: ${also.map(p=>`<button class="lk" data-find="${p.id}">${esc(p.name)}</button>`).join(', ')}</small>`:''}</p><button data-a="edit" data-id="${l.id}" aria-label="Edit line: ${esc(l.t)}">Edit</button></div>`}).join('')}</div>`:''}
+ script(){const s=S();const seg=l=>{let out='',t=l.t,ps=[...s.pieces.filter(p=>p.line===l.id&&p.word&&has(t,p.word)).map(p=>({p,i:at(t,p.word),w:p.word})),...props(s).filter(r=>r.line===l.id&&r.word&&has(t,r.word)).map(r=>({r,i:at(t,r.word),w:r.word}))].sort((a,b)=>a.i-b.i),c=0;for(const{p,r,i,w}of ps){if(i<c)continue;out+=esc(t.slice(c,i))+(p?`<button class="lk ${broken(p)?'bad':''}" data-find="${p.id}">`:`<button class="lk pr" data-prop="${r.id}" title="Prop">`)+esc(t.substr(i,w.length))+'</button>';c=i+w.length}return out+esc(t.slice(c))};
+  return`<h2>${esc(s.title)}</h2>${s.text.length?`<p class="s">Underlined words are pieces on stage; dotted ones are props. Edit a line and the set follows.${P.name==='The Last Letter'?' Sample script written for this demo.':s.test?' Set directions and key lines from the Project Gutenberg text.':''}</p><div class="scr">${s.text.map(l=>{const also=s.pieces.filter(p=>p.line===l.id&&(!p.word||!has(l.t,p.word)));return editing===l.id?`<div class="ed"><textarea id="le" rows="3" aria-label="Edit script line">${esc(l.t)}</textarea><div class="row"><button class="go" data-a="saveLine">Save line</button><button data-a="cancelEdit">Cancel</button></div></div>`:`<div class="ln" id="L${l.id}"><p>${seg(l)}${also.length?`<br><small>Suggested from this: ${also.map(p=>`<button class="lk" data-find="${p.id}">${esc(p.name)}</button>`).join(', ')}</small>`:''}</p><button data-a="edit" data-id="${l.id}" aria-label="Edit line: ${esc(l.t)}">Edit</button></div>`}).join('')}</div>`:''}
   <h3>Read another script</h3><p class="s">Paste a scene or a whole play. ${desk?esc(AI_NAME[aiProv]):'Claude'} drafts a set for each scene, follows any set description, and fills the gaps to suit the story and period.</p>
   <button data-a="open">Open a script file: Final Draft, Fountain or text</button>
   <textarea id="draft" aria-label="Script text" placeholder="INT. KITCHEN, 1958. MORNING.">${esc(P.draft)}</textarea>
@@ -124,6 +136,43 @@ let pal='Victorian',ask=null,dl=null,ctl=null;
 const AI_NAME={anthropic:'Claude',openai:'ChatGPT'};let aiProv='anthropic',aiHas=false,readNote='';
 try{const v=localStorage.getItem('setstage.ai');if(AI_NAME[v])aiProv=v}catch{}
 const checkKey=()=>desk?.keys.has(aiProv).then(v=>{aiHas=v;if(tab==='script')draw()}).catch(()=>{});
+// ---------- Props tab: hand props, each linked to the script line that calls for it ----------
+R.props=function(){const s=S(),ps=props(s),p=prop(),line=p&&s.text.find(l=>l.id===p.line),bad=p&&propBroken(p,s.text);
+  const status=q=>propBroken(q,s.text)?'<small class="warn">Check script</small>':`<small>${q.word?'Script':'Suggested'}</small>`;
+  const row=q=>`<button data-prop="${q.id}" aria-current="${q.id===selProp}"><span>${esc(q.name)}</span><small>${esc(q.who)}</small>${status(q)}</button>`;
+  const f=(k,l,ph='')=>`<label>${l}<input data-pp="${k}" value="${esc(p[k])}" placeholder="${esc(ph)}"></label>`;
+  return(p?`<div class="row"><h2>${esc(p.name)}</h2><button class="x" data-pa="done">Done</button></div>
+  <div class="why">${line?`<b>${p.word?'In the script':'Suggested from'}:</b> “${esc(line.t)}”`:'<b>Not linked to the script yet.</b>'}${p.also?.length?`<br>Also in line${p.also.length>1?'s':''} ${p.also.join(', ')}.`:''}${p.why?`<br>${esc(p.why)}`:''}${bad?`<br><b class="warn">The script no longer says “${esc(p.word)}”.</b>`:''}
+   ${line?'<div class="row" style="margin-top:8px"><button data-pa="goline">Go to line</button></div>':''}</div>
+  ${f('name','Name')}${f('who','Used by','Character')}${f('preset','Starts at','On the writing desk, stage left')}
+  <label>Notes<textarea data-pp="notes" rows="3">${esc(p.notes)}</textarea></label>
+  <label class="ck"><input type="checkbox" data-pp="owned" ${p.owned?'checked':''}>Already in stock</label>
+  <details><summary>Script link</summary><label>Line<select data-pp="line"><option value="0">None</option>${s.text.map(l=>`<option value="${l.id}" ${l.id===p.line?'selected':''}>${esc(l.t.slice(0,90))}</option>`).join('')}</select></label>${f('word','Word for this prop in that line')}</details>
+  <div class="row"><button data-pa="del">Remove prop</button></div>`
+  :`<h2>Props</h2><p class="s">Things the actors carry or use, each linked to the line that calls for it. In the script they have a dotted underline.</p>`)+
+  `<div class="row"><button data-pa="find">Find props in the script</button><button data-pa="add">Add a prop</button></div>
+  <div class="list">${ps.map(row).join('')}</div>${ps.length?'':'<p class="s">No props in this scene yet.</p>'}
+  <h3>Props list</h3><p class="s">Every scene: each prop, who uses it, its script line and where it starts.</p><button data-pa="csv">Save props list for a spreadsheet</button>`};
+$('panel').addEventListener('click',async e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset,s=S();
+  if(d.prop){selProp=+d.prop;tab='props';draw();top();return}
+  if(!d.pa)return;const p=prop();
+  if(d.pa==='done'){selProp=0;draw();top()}
+  else if(d.pa==='goline'){tab='script';editing=0;draw();$('L'+p.line)?.scrollIntoView({block:'center'})}
+  else if(d.pa==='find'){const n=findProps(s.text,props(s));n.forEach(q=>{q.id=ids.next++;props(s).push(q)});commit(true,n.length?`Found ${n.length} prop${n.length>1?'s':''} in the script.`:'No new props found in this scene’s script.')}
+  else if(d.pa==='add'){const q={id:ids.next++,name:'New prop',line:0,word:'',also:[],who:'',preset:'',notes:'',owned:false,src:'idea',why:'',off:false};props(s).push(q);selProp=q.id;commit(true);top()}
+  else if(d.pa==='del'){if(p.word&&s.text.some(l=>has(l.t,p.word))&&await dlg('The script still mentions this',`<p>You're removing the prop <b>${esc(p.name)}</b>, but the script says “${esc(p.word)}”. The script will not change.</p>`,[['del','Remove the prop'],['cancel','Cancel']])!=='del')return draw();
+    s.props=props(s).filter(q=>q!==p);selProp=0;commit(true)}
+  else if(d.pa==='csv')give((P.name.replace(/[^\p{L}\d _-]/gu,'').trim()||'Set')+' props list.csv',propsCsv(P.scenes),'text/csv')});
+$('panel').addEventListener('change',async e=>{const t=e.target,k=t.dataset.pp,p=prop();if(!k||!p)return;const s=S(),v=t.type==='checkbox'?t.checked:t.value.trim();
+  if(k==='line'){p.line=+v;const l=s.text.find(x=>x.id===p.line);p.word=l?propWords(l.t).find(q=>PROP_VOC[q.w]===p.name.toLowerCase())?.w||'':'';p.off=false;p.src=p.word?'script':'idea';return commit(true)}
+  if(k==='word'){const l=s.text.find(x=>x.id===p.line);if(!v||has(l?.t||'',v)){p.word=v;p.off=false;p.src=v?'script':'idea';return commit(true)}note=`“${v}” is not in that line.`;return draw()}
+  if(k==='name'&&v&&p.word&&!has(v,p.word)){const l=s.text.find(x=>x.id===p.line);
+    // Renaming a prop away from its script word: offer to change the script too. Always ask first.
+    if(l&&has(l.t,p.word)){const nw=v.toLowerCase(),next=fixArticle(l.t.replace(new RegExp(rx(p.word).source,'iu'),(m,a,b)=>a+(b[0]===b[0].toUpperCase()?cap(nw):nw)),nw);
+      const c=await dlg('Change the script too?',`<p>You renamed the prop to <b>${esc(v)}</b>. The script says “${esc(p.word)}”.</p><label>Was: ${esc(l.t)}<textarea id="pln" rows="2">${esc(next)}</textarea></label>`,[['both','Change prop and script'],['prop','Change prop only'],['cancel','Cancel']]);
+      if(c==='cancel'||!c)return draw();
+      if(c==='both'){const nt=$('pln').value.trim().slice(0,800);if(nt){l.t=nt;p.word=has(nt,nw)?nt.substr(at(nt,nw),nw.length):'';p.src=p.word?'script':'idea'}}}}
+  p[k]=k==='owned'?!!v:String(v).slice(0,k==='notes'?300:k==='preset'?120:60);commit(true)});
 function draw(){ $('scene').innerHTML=P.scenes.map((s,i)=>`<option value="${i}" ${i===si?'selected':''}>${esc(s.title)}</option>`).join('');
   document.querySelectorAll('[data-t]').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===tab));$('undo').disabled=hi<1;$('redo').disabled=hi>=hist.length-1;
   const el=$('panel'),y=el.scrollTop,f=document.activeElement?.id;el.innerHTML=(note?`<div class="why row" role="status"><span>${esc(note)}</span><button class="x" data-a="undo">Undo</button></div>`:'')+R[tab]();el.scrollTop=y;if(f&&el.contains($(f)))$(f).focus({preventScroll:true});scene3d()}
