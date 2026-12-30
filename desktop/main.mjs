@@ -3,7 +3,7 @@
 import { app, BrowserWindow, Menu, dialog, ipcMain, protocol, session, shell } from 'electron';
 import { readFile, unlink, stat } from 'node:fs/promises';
 import { unlinkSync } from 'node:fs';
-import { join, resolve, sep, extname, basename } from 'node:path';
+import { join, extname, basename } from 'node:path';
 import { writeAtomic, readLimited, safeName, LIMIT, SAVE_EXT } from './files.mjs';
 import * as keys from './keys.mjs';
 import * as ai from './ai.mjs';
@@ -13,96 +13,58 @@ import { checkScene } from '../src/engine/check.js';
 import { clean } from '../src/engine/project.js';
 import { planHtml } from '../src/engine/plan.js';
 import { sheetsHtml } from '../src/engine/sheets.js';
+import { serve } from './serve.mjs';
 
 const ORIGIN = 'app://setstage',
-  DEV = !app.isPackaged,
-  MAC = process.platform === 'darwin';
-const TYPES = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json',
-  '.png': 'image/png',
-  '.svg': 'image/svg+xml',
-};
-// The page may load only its own files. It never reaches the internet; AI calls will go through
-// this process.
-const CSP =
-  "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'";
-
+  IS_DEV = !app.isPackaged,
+  IS_MAC = process.platform === 'darwin';
 protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } },
 ]);
 
 // The project state. The page sends its project as JSON after every change.
 // baseline is the JSON as last opened or saved; anything different is unsaved.
-let win = null,
-  path = null,
-  pending = null,
-  latest = null,
-  baseline = null,
-  timer = null,
-  closing = false;
-const dirty = () => latest !== null && latest !== baseline;
+let mainWindow = null,
+  projectPath = null,
+  openedPath = null,
+  latestJson = null,
+  savedJson = null,
+  recoveryTimer = null,
+  closingNow = false;
+const hasUnsavedChanges = () => latestJson !== null && latestJson !== savedJson;
 const recoveryFile = () => join(app.getPath('userData'), 'recovery.json');
-const docName = () => (path ? basename(path) : 'Untitled');
-const title = () => {
-  if (!win) return;
-  win.setTitle(docName() + (dirty() ? ' •' : '') + ' - Setstage');
-  win.setDocumentEdited?.(dirty());
+const documentName = () => (projectPath ? basename(projectPath) : 'Untitled');
+const updateTitle = () => {
+  if (!mainWindow) return;
+  mainWindow.setTitle(documentName() + (hasUnsavedChanges() ? ' •' : '') + ' - Setstage');
+  mainWindow.setDocumentEdited?.(hasUnsavedChanges());
 };
-const suggested = () => {
+const suggestedFileName = () => {
   let n = 'Untitled';
   try {
-    n = String(JSON.parse(latest).name || n);
+    n = String(JSON.parse(latestJson).name || n);
   } catch {}
   return safeName(n + ' project.json', 'Untitled project.json');
 };
 
-// ---------- serving the page ----------
-const missing = () => new Response('Not found', { status: 404 });
-async function serve(req) {
-  const u = new URL(req.url);
-  if (u.host !== 'setstage') return missing();
-  const root = join(app.getAppPath(), 'src');
-  let f;
-  try {
-    f = resolve(root, '.' + decodeURIComponent(u.pathname === '/' ? '/index.html' : u.pathname));
-  } catch {
-    return missing();
-  }
-  if (!f.startsWith(root + sep)) return missing();
-  try {
-    return new Response(await readFile(f), {
-      headers: {
-        'content-type': TYPES[extname(f)] || 'application/octet-stream',
-        'content-security-policy': CSP,
-        'x-content-type-options': 'nosniff',
-      },
-    });
-  } catch {
-    return missing();
-  }
-}
-
 // ---------- saving ----------
 async function saveProject(as = false) {
-  if (latest === null) return 'canceled';
-  let p = path;
+  if (latestJson === null) return 'canceled';
+  let p = projectPath;
   if (as || !p) {
-    const r = await dialog.showSaveDialog(win, {
-      defaultPath: p || join(app.getPath('documents'), suggested()),
+    const r = await dialog.showSaveDialog(mainWindow, {
+      defaultPath: p || join(app.getPath('documents'), suggestedFileName()),
       filters: [{ name: 'Setstage project', extensions: ['json'] }],
     });
     if (r.canceled || !r.filePath) return 'canceled';
     p = r.filePath;
   }
-  const snap = latest;
+  const snap = latestJson;
   await writeAtomic(p, JSON.stringify(JSON.parse(snap), null, 1));
-  path = p;
-  baseline = snap;
+  projectPath = p;
+  savedJson = snap;
   dropRecovery();
-  title();
+  updateTitle();
   return 'saved';
 }
 const menuSave = as =>
@@ -115,7 +77,7 @@ async function saveFile(name, bytes) {
   name = safeName(name, 'Setstage file');
   const ext = extname(name).slice(1).toLowerCase();
   if (!SAVE_EXT.includes(ext)) throw Error('That kind of file is not allowed.');
-  const r = await dialog.showSaveDialog(win, {
+  const r = await dialog.showSaveDialog(mainWindow, {
     defaultPath: join(app.getPath('documents'), name),
     filters: [{ name: ext.toUpperCase() + ' file', extensions: [ext] }],
   });
@@ -125,7 +87,7 @@ async function saveFile(name, bytes) {
 }
 
 async function openFile() {
-  const r = await dialog.showOpenDialog(win, {
+  const r = await dialog.showOpenDialog(mainWindow, {
     properties: ['openFile'],
     filters: [
       { name: 'Projects and scripts', extensions: ['json', 'pdf', 'fdx', 'fountain', 'txt'] },
@@ -138,14 +100,14 @@ async function openFile() {
     // details.
     if ((await stat(p)).size > LIMIT) return { name: basename(p), error: 'too_large' };
     try {
-      pending = null;
+      openedPath = null;
       return { name: basename(p), text: await pdfToText(await readFile(p)) };
     } catch (e) {
       return { name: basename(p), error: /no text/.test(e.message) ? 'no_text' : 'unreadable' };
     }
   }
   const text = await readLimited(p, 20 * 1024 * 1024);
-  pending = /\.json$/i.test(p) ? p : null;
+  openedPath = /\.json$/i.test(p) ? p : null;
   return { name: basename(p), text };
 }
 
@@ -155,25 +117,29 @@ async function openFile() {
 // at startup is "no unsaved changes", which used to wipe the copy before the offer could be made.
 let recoveryChecked = false;
 function schedule() {
-  clearTimeout(timer);
-  if (!dirty()) {
+  clearTimeout(recoveryTimer);
+  if (!hasUnsavedChanges()) {
     if (recoveryChecked) dropRecovery();
     return;
   }
-  timer = setTimeout(
+  recoveryTimer = setTimeout(
     () =>
-      writeAtomic(recoveryFile(), JSON.stringify({ path, json: latest, time: Date.now() }), {
-        backup: false,
-      }).catch(() => {}),
+      writeAtomic(
+        recoveryFile(),
+        JSON.stringify({ path: projectPath, json: latestJson, time: Date.now() }),
+        {
+          backup: false,
+        },
+      ).catch(() => {}),
     1500,
   );
 }
 function dropRecovery() {
-  clearTimeout(timer);
+  clearTimeout(recoveryTimer);
   unlink(recoveryFile()).catch(() => {});
 }
 function dropRecoverySync() {
-  clearTimeout(timer);
+  clearTimeout(recoveryTimer);
   try {
     unlinkSync(recoveryFile());
   } catch {}
@@ -194,7 +160,7 @@ async function askRecovery() {
   }
   if (typeof r?.json !== 'string') return dropRecovery();
   const when = Number.isFinite(r.time) ? new Date(r.time).toLocaleString() : 'your last session';
-  const { response } = await dialog.showMessageBox(win, {
+  const { response } = await dialog.showMessageBox(mainWindow, {
     type: 'question',
     buttons: ['Restore', 'Discard'],
     defaultId: 0,
@@ -203,29 +169,29 @@ async function askRecovery() {
     detail: 'Restore the work from ' + when + '?',
   });
   if (response !== 0) return dropRecovery();
-  path = typeof r.path === 'string' ? r.path : null;
-  baseline = null;
-  win.webContents.send('menu', 'restore', r.json);
+  projectPath = typeof r.path === 'string' ? r.path : null;
+  savedJson = null;
+  mainWindow.webContents.send('menu', 'restore', r.json);
 }
 
 // ---------- messages from the page: only from our own page in our own window ----------
-const ours = e =>
-  e.sender === win?.webContents && String(e.senderFrame?.url).startsWith(ORIGIN + '/');
+const isFromOurPage = e =>
+  e.sender === mainWindow?.webContents && String(e.senderFrame?.url).startsWith(ORIGIN + '/');
 const handle = (ch, fn) =>
   ipcMain.handle(ch, (e, ...a) => {
-    if (!ours(e)) throw Error('denied');
+    if (!isFromOurPage(e)) throw Error('denied');
     return fn(...a);
   });
 const listen = (ch, fn) =>
   ipcMain.on(ch, (e, ...a) => {
-    if (ours(e)) fn(...a);
+    if (isFromOurPage(e)) fn(...a);
   });
 handle('file:save', saveFile);
 handle('project:open', openFile);
 handle('project:adopt', () => {
-  path = pending;
-  pending = null;
-  title();
+  projectPath = openedPath;
+  openedPath = null;
+  updateTitle();
 });
 handle('project:save', as => saveProject(!!as));
 handle('keys:set', keys.set);
@@ -233,9 +199,9 @@ handle('keys:has', keys.has);
 handle('keys:clear', keys.clear);
 listen('project:changed', (json, fresh) => {
   if (typeof json !== 'string' || json.length > LIMIT) return;
-  latest = json;
-  if (fresh) baseline = json;
-  title();
+  latestJson = json;
+  if (fresh) savedJson = json;
+  updateTitle();
   schedule();
 });
 listen('app:ready', () => offerRecovery());
@@ -250,7 +216,7 @@ let reading = null;
 // end-to-end tests.
 // The packaged app ignores it, so it can never redirect a user's key.
 const baseURL =
-  DEV && /^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.SETSTAGE_AI_BASE_URL || '')
+  IS_DEV && /^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.SETSTAGE_AI_BASE_URL || '')
     ? process.env.SETSTAGE_AI_BASE_URL
     : undefined;
 handle('ai:draft', async (provider, rows, stage) => {
@@ -283,7 +249,7 @@ handle('ai:draft', async (provider, rows, stage) => {
       stage: size,
       signal: ctl.signal,
       baseURL,
-      progress: (part, parts) => win?.webContents.send('menu', 'progress', { part, parts }),
+      progress: (part, parts) => mainWindow?.webContents.send('menu', 'progress', { part, parts }),
     });
     return { ok: true, json };
   } catch (e) {
@@ -347,7 +313,7 @@ handle('print:pdf', async (kind, project) => {
   } catch {
     return 'error';
   }
-  const r = await dialog.showSaveDialog(win, {
+  const r = await dialog.showSaveDialog(mainWindow, {
     defaultPath: join(app.getPath('documents'), safeName(`${p.name} ${what}.pdf`, `${what}.pdf`)),
     filters: [{ name: 'PDF', extensions: ['pdf'] }],
   });
@@ -382,7 +348,7 @@ handle('print:pdf', async (kind, project) => {
 
 // ---------- window and menu ----------
 function createWindow() {
-  win = new BrowserWindow({
+  mainWindow = new BrowserWindow({
     width: 1400,
     height: 900,
     minWidth: 800,
@@ -397,26 +363,26 @@ function createWindow() {
       nodeIntegration: false,
       webSecurity: true,
       spellcheck: false,
-      devTools: DEV,
+      devTools: IS_DEV,
     },
   });
-  win.once('ready-to-show', () => win.show());
+  mainWindow.once('ready-to-show', () => mainWindow.show());
   // the title shows the file name, not the page's own title
-  win.on('page-title-updated', e => e.preventDefault());
-  win.on('close', e => {
-    if (closing) return;
-    if (!dirty()) {
+  mainWindow.on('page-title-updated', e => e.preventDefault());
+  mainWindow.on('close', e => {
+    if (closingNow) return;
+    if (!hasUnsavedChanges()) {
       dropRecoverySync();
       return;
     }
     e.preventDefault();
     dialog
-      .showMessageBox(win, {
+      .showMessageBox(mainWindow, {
         type: 'warning',
         buttons: ['Save', "Don't save", 'Cancel'],
         defaultId: 0,
         cancelId: 2,
-        message: 'Save changes to ' + docName() + '?',
+        message: 'Save changes to ' + documentName() + '?',
         detail: "If you don't save, your changes since the last save are lost.",
       })
       .then(async ({ response }) => {
@@ -430,23 +396,23 @@ function createWindow() {
           }
         }
         dropRecoverySync();
-        closing = true;
-        win.close();
+        closingNow = true;
+        mainWindow.close();
       });
   });
-  win.on('closed', () => {
-    win = null;
-    closing = false;
-    latest = baseline = path = null;
+  mainWindow.on('closed', () => {
+    mainWindow = null;
+    closingNow = false;
+    latestJson = savedJson = projectPath = null;
   });
-  win.loadURL(ORIGIN + '/index.html');
+  mainWindow.loadURL(ORIGIN + '/index.html');
 }
 
 function buildMenu() {
-  const send = c => win?.webContents.send('menu', c);
+  const send = c => mainWindow?.webContents.send('menu', c);
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
-      ...(MAC ? [{ role: 'appMenu' }] : []),
+      ...(IS_MAC ? [{ role: 'appMenu' }] : []),
       {
         label: 'File',
         submenu: [
@@ -454,7 +420,7 @@ function buildMenu() {
           { label: 'Save', accelerator: 'CmdOrCtrl+S', click: () => menuSave(false) },
           { label: 'Save As…', accelerator: 'CmdOrCtrl+Shift+S', click: () => menuSave(true) },
           { type: 'separator' },
-          MAC ? { role: 'close' } : { role: 'quit', label: 'Exit' },
+          IS_MAC ? { role: 'close' } : { role: 'quit', label: 'Exit' },
         ],
       },
       // No undo or redo here: Ctrl+Z belongs to the set's own undo.
@@ -470,7 +436,9 @@ function buildMenu() {
           { role: 'zoomOut' },
           { type: 'separator' },
           { role: 'togglefullscreen' },
-          ...(DEV ? [{ type: 'separator' }, { role: 'reload' }, { role: 'toggleDevTools' }] : []),
+          ...(IS_DEV
+            ? [{ type: 'separator' }, { role: 'reload' }, { role: 'toggleDevTools' }]
+            : []),
         ],
       },
     ]),
@@ -480,9 +448,9 @@ function buildMenu() {
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => {
-    if (win) {
-      if (win.isMinimized()) win.restore();
-      win.focus();
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
     }
   });
   // No navigation, no pop-up windows, no embedded pages. Web links open in the normal browser.
@@ -508,7 +476,7 @@ else {
     buildMenu();
     createWindow();
     app.on('activate', () => {
-      if (!win) createWindow();
+      if (!mainWindow) createWindow();
     });
   });
   app.on('window-all-closed', () => app.quit());
