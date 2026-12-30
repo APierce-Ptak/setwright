@@ -61,7 +61,8 @@ function pieceRow(piece) {
 
 function pieceEditor(scene, piece) {
   const sizeField = (key, label) =>
-    `<label>${label}<input id="f-${key}" data-p="${key}" value="${esc(feetAndInches(piece[key]))}"></label>`;
+    `<label>${label}<input id="f-${key}" data-p="${key}" ` +
+    `value="${esc(feetAndInches(piece[key]))}"></label>`;
   const shownTurn = piece.rot > 180 ? piece.rot - 360 : piece.rot;
   return `<div class="row"><h2>${esc(piece.name)}</h2>
     <button class="x" data-a="none">Done</button></div>

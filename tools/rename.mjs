@@ -80,7 +80,8 @@ for (const [from, to] of plan) {
       for (const f of byFile.keys())
         if (new RegExp(`(?<![\\w$.])${to}(?![\\w$])`).test(read(f)))
           fail(
-            `"${to}" already appears in ${path.relative(ROOT, f)}; pick another name for "${from}".`,
+            `"${to}" already appears in ${path.relative(ROOT, f)}; ` +
+              `pick another name for "${from}".`,
           );
     }
   }

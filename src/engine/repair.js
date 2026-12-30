@@ -37,7 +37,8 @@ export function repairPrompt(scene, [width, depth], problems) {
   const rows = scene.pieces.map(piece => {
     const [, , smallest, largest] = TYPES[piece.type];
     return (
-      `${piece.id}: ${piece.name} (${piece.type}) x ${Math.round(piece.x)}, z ${Math.round(piece.z)}, ` +
+      `${piece.id}: ${piece.name} (${piece.type}) ` +
+      `x ${Math.round(piece.x)}, z ${Math.round(piece.z)}, ` +
       `rot ${Math.round(piece.rot)}, w ${piece.w}, d ${piece.d}, h ${piece.h}, y ${piece.y}; ` +
       `w ${smallest[0]}-${largest[0]}, d ${smallest[2]}-${largest[2]}`
     );
@@ -48,7 +49,8 @@ export function repairPrompt(scene, [width, depth], problems) {
     `Units are inches. The stage is ${width} wide (x from ${-width / 2} to ${width / 2}, right ` +
       `positive as the audience sees it) and ${depth} deep (z from ${-depth / 2} at the back to ` +
       `${depth / 2} nearest the audience). x,z is a piece's center; rot is degrees about the ` +
-      'vertical axis, 0 faces the audience. Keep every piece inside the stage, keep walls edge to ' +
+      'vertical axis, 0 faces the audience. Keep every piece inside the stage, keep walls ' +
+      'edge to ' +
       "edge, keep the audience's view of entrances open, and keep each piece near where it was " +
       'unless a problem needs it moved. Do not add or remove pieces. Size limits are given per ' +
       'piece.',

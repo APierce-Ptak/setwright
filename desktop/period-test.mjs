@@ -93,7 +93,8 @@ async function main() {
       null;
     if (!apiKey)
       throw Error(
-        `No ${provider === 'anthropic' ? 'Claude' : 'ChatGPT'} key found. Save one in the app: Script tab, "AI service".`,
+        `No ${provider === 'anthropic' ? 'Claude' : 'ChatGPT'} key found. ` +
+          'Save one in the app: Script tab, "AI service".',
       );
   }
   const results = {},

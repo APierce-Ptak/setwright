@@ -179,7 +179,8 @@ function pieceKey(scene) {
   const size = piece => {
     const wall = WALL_TYPES.test(piece.type);
     const second = feetAndInches(wall ? piece.h : piece.d);
-    return `${feetAndInches(piece.w)} × ${second}${wall ? ' high' : ` × ${feetAndInches(piece.h)}`}`;
+    const third = wall ? ' high' : ` × ${feetAndInches(piece.h)}`;
+    return `${feetAndInches(piece.w)} × ${second}${third}`;
   };
   const rows = scene.pieces.map((piece, i) => [
     i + 1,

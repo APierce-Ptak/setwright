@@ -17,7 +17,9 @@ const TYPES = {
 // The page may load only its own files. It never reaches the internet; AI calls will go through
 // this process.
 const CSP =
-  "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'";
+  "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
+  "img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; " +
+  "form-action 'none'; frame-ancestors 'none'; object-src 'none'";
 // ---------- serving the page ----------
 const missing = () => new Response('Not found', { status: 404 });
 export async function serve(req) {

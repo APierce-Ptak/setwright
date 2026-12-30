@@ -17,5 +17,8 @@ npx electron tools/panel-snapshot.mjs $S/panels-after.json >/dev/null 2>&1 || ex
 node tools/panel-snapshot.mjs --compare $S/panels-before.json $S/panels-after.json | tail -1 || { echo "PANELS DIFFER"; exit 1; }
 npx electron tools/view-snapshot.mjs $S/view-after.json >/dev/null 2>&1 || exit 1
 node tools/view-snapshot.mjs --compare $S/view-before.json $S/view-after.json | tail -1 || { echo "VIEWS DIFFER"; exit 1; }
-npm run e2e 2>&1 | tail -1 | grep -qE "^([0-9]+) of \1 passed" || { echo "E2E FAILED"; exit 1; }
+# Keep the end-to-end output, so a failure says which scenario failed and why.
+E2E_OUT=$(npm run e2e 2>&1)
+echo "$E2E_OUT" | tail -1 | grep -qE "^([0-9]+) of \1 passed" || {
+  echo "E2E FAILED:"; echo "$E2E_OUT" | grep -E "✖|E2E FAIL"; exit 1; }
 echo "ALL CHECKS PASSED"

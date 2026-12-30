@@ -1,4 +1,5 @@
 // The three test plays: script lines, answer keys and first drafts. Data only. Never edit the keys
+/* eslint-disable max-len -- script lines and production notes are kept exactly as written */
 // or drafts to raise a score (CLAUDE.md).
 
 import { WALL_TYPES } from './link.js';

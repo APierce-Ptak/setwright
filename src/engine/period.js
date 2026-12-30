@@ -120,6 +120,7 @@ const BRIEF_PARTS = {
 // Each check: [group, what it checks, why, rule]. rule is { year: [from, to] }, { in: part, must:
 // pattern }, { in: part, not: pattern }, or { in: part, none: true }, which passes when that answer
 // is empty or says none.
+/* eslint-disable max-len -- the answer key is kept exactly as written (CLAUDE.md) */
 export const PERIOD_KEY = {
   doll: {
     play: "A Doll's House",
@@ -276,6 +277,8 @@ export const PERIOD_KEY = {
   },
 };
 
+/* eslint-enable max-len */
+
 // Phrases that sound like detail but say nothing.
 export const VAGUE =
   /period[- ]appropriate|typical of the (era|period|time)|of the (era|period)\b|era-appropriate|classic style|traditional style|in keeping with the period/gi;
@@ -295,7 +298,8 @@ export function mentions(text, pattern) {
 
 const SECTIONS = ['setting', 'walls', 'wood', 'lighting', 'furniture', 'build'];
 
-// Score one brief. Returns { score (0 to 1), passed, total, checks: [{ group, name, why, ok, got }] }.
+// Score one brief. Returns { score (0 to 1), passed, total, checks: [{ group, name, why, ok, got
+// }] }.
 export function scorePeriod(answer, test) {
   const rows = TESTS[test].rows;
   const checks = [];

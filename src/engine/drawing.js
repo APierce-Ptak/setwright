@@ -9,7 +9,8 @@ export const svgPoint = ([x, y]) => svgNumber(x) + ',' + svgNumber(y);
 
 // A line of text at x, y (inches), size in inches, with any further attributes.
 export const svgText = (x, y, size, text, attributes = '') =>
-  `<text x="${svgNumber(x)}" y="${svgNumber(y)}" font-size="${size}" ${attributes}>${esc(text)}</text>`;
+  `<text x="${svgNumber(x)}" y="${svgNumber(y)}" font-size="${size}" ${attributes}>` +
+  `${esc(text)}</text>`;
 
 // Text cut to at most max characters, ending with … when cut.
 export const truncate = (text, max) => (text.length > max ? text.slice(0, max - 1) + '…' : text);
@@ -26,7 +27,8 @@ ${elements.join('\n')}
 // Sheets as one HTML page to print, one sheet per page. It allows no scripts and loads nothing.
 export const printablePage = (title, sheets) =>
   `<!DOCTYPE html><html><head><meta charset="utf-8">` +
-  `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+  `<meta http-equiv="Content-Security-Policy" ` +
+  `content="default-src 'none'; style-src 'unsafe-inline'">
 <title>${esc(title)}</title><style>@page{size:17in 11in;margin:0}html,body{margin:0}` +
   `svg{display:block;width:17in;height:11in;break-after:page}</style></head><body>
 ${sheets.join('\n')}</body></html>`;

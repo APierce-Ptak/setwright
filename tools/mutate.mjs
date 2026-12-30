@@ -3,7 +3,8 @@
 //
 // Usage:
 //   node tools/mutate.mjs <file> <find> <replace> -- <test command...>
-//   e.g. node tools/mutate.mjs src/ui/props-tab.js "if (stillNamed) {" "if (false) {" -- npx electron e2e/props.test.mjs
+//   e.g. node tools/mutate.mjs src/ui/props-tab.js "if (stillNamed) {" "if (false) {" \
+//          -- npx electron e2e/props.test.mjs
 //
 // <find> must occur exactly once. The file is restored from a copy in memory whatever happens,
 // including a crash or Ctrl+C, and never from git, so uncommitted work is safe.

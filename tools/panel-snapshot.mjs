@@ -1,5 +1,5 @@
-// Record the exact HTML of every side-panel tab in many states, to prove a rewrite of the panel code
-// changes nothing on screen. Run before and after, then compare.
+// Record the exact HTML of every side-panel tab in many states, to prove a rewrite of the panel
+// code changes nothing on screen. Run before and after, then compare.
 //
 // Usage:
 //   npx electron tools/panel-snapshot.mjs <out.json>
@@ -27,7 +27,8 @@ async function record(out) {
       const take = name => { for (const tab of Object.keys(PANELS)) takeTab(name, tab); };
       const reset = () => {
         app.selectedPieceId = 0; app.selectedPropId = 0; app.lightIndex = 0;
-        app.buildScope = 'scene'; app.editingLineId = 0; app.scriptStatus = ''; app.readProgress = '';
+        app.buildScope = 'scene'; app.editingLineId = 0;
+        app.scriptStatus = ''; app.readProgress = '';
       };
       // Every state of every scene in the open project.
       const pass = prefix => {
@@ -35,14 +36,24 @@ async function record(out) {
           const at = prefix + ' scene ' + i;
           app.sceneIndex = i; reset();
           take(at);
-          for (const piece of scene.pieces) { app.selectedPieceId = piece.id; takeTab(at + ' piece ' + piece.id, 'set'); }
+          for (const piece of scene.pieces) {
+            app.selectedPieceId = piece.id;
+            takeTab(at + ' piece ' + piece.id, 'set');
+          }
           app.selectedPieceId = 0;
           scene.l.forEach((_, n) => { app.lightIndex = n; takeTab(at + ' light ' + n, 'light'); });
           app.lightIndex = 0;
-          for (const prop of scene.props || []) { app.selectedPropId = prop.id; takeTab(at + ' prop ' + prop.id, 'props'); }
+          for (const prop of scene.props || []) {
+            app.selectedPropId = prop.id;
+            takeTab(at + ' prop ' + prop.id, 'props');
+          }
           app.selectedPropId = 0;
           app.buildScope = 'all'; takeTab(at + ' all scenes', 'build'); app.buildScope = 'scene';
-          if (scene.text.length) { app.editingLineId = scene.text[0].id; takeTab(at + ' editing', 'script'); app.editingLineId = 0; }
+          if (scene.text.length) {
+            app.editingLineId = scene.text[0].id;
+            takeTab(at + ' editing', 'script');
+            app.editingLineId = 0;
+          }
         });
         app.sceneIndex = 0; reset();
         app.scriptStatus = 'read'; app.readProgress = 'Reading part 2 of 3.';

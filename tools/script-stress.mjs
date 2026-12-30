@@ -47,15 +47,18 @@ function report(file) {
     .map(row => row.trim())
     .filter(Boolean);
   console.log(
-    `\n=== ${path.basename(file)}: ${text.length.toLocaleString()} characters, ${rows.length} lines`,
+    `\n=== ${path.basename(file)}: ` +
+      `${text.length.toLocaleString()} characters, ${rows.length} lines`,
   );
   if (text.length > DESKTOP_LIMIT)
     console.log(
-      `  Over the desktop limit of ${DESKTOP_LIMIT.toLocaleString()} characters: the app asks for it an act at a time.`,
+      `  Over the desktop limit of ${DESKTOP_LIMIT.toLocaleString()} characters: ` +
+        'the app asks for it an act at a time.',
     );
   const headings = rows.filter(row => HEADING.test(row));
   console.log(
-    `  Scene headings recognized: ${headings.length} (first: ${JSON.stringify(headings.slice(0, 3))})`,
+    `  Scene headings recognized: ${headings.length} ` +
+      `(first: ${JSON.stringify(headings.slice(0, 3))})`,
   );
 
   let started = performance.now();
@@ -67,8 +70,9 @@ function report(file) {
   const total = parts.reduce((sum, part) => sum + part.rows.length, 0);
   const atHeading = parts.filter((part, i) => i === 0 || HEADING.test(part.rows[0])).length;
   console.log(
-    `  Split into ${parts.length} parts in ${splitMs.toFixed(1)} ms; line numbers continuous: ${continuous}; ` +
-      `every line kept: ${total === rows.length}; parts starting at a scene heading: ${atHeading} of ${parts.length}`,
+    `  Split into ${parts.length} parts in ${splitMs.toFixed(1)} ms; ` +
+      `line numbers continuous: ${continuous}; every line kept: ${total === rows.length}; ` +
+      `parts starting at a scene heading: ${atHeading} of ${parts.length}`,
   );
   let inputTokens = 0;
   for (const part of parts) {
@@ -89,7 +93,9 @@ function report(file) {
   const propsMs = performance.now() - started;
   const named = props.map(prop => prop.name);
   console.log(
-    `  Props found offline: ${props.length} in ${propsMs.toFixed(0)} ms: ${named.slice(0, 25).join(', ')}${named.length > 25 ? ', …' : ''}`,
+    `  Props found offline: ${props.length} in ${propsMs.toFixed(0)} ms: ` +
+      named.slice(0, 25).join(', ') +
+      (named.length > 25 ? ', …' : ''),
   );
   const withSpeaker = props.filter(prop => prop.who).length;
   console.log(`  Props with a likely handler: ${withSpeaker} of ${props.length}`);
@@ -100,7 +106,8 @@ function report(file) {
   const wordsMs = performance.now() - started;
   const top = [...pieces].sort((a, b) => b[1] - a[1]).slice(0, 12);
   console.log(
-    `  Set-piece words (${wordsMs.toFixed(0)} ms): ${top.map(([type, count]) => `${type} ${count}`).join(', ')}`,
+    `  Set-piece words (${wordsMs.toFixed(0)} ms): ` +
+      top.map(([type, count]) => `${type} ${count}`).join(', '),
   );
 }
 
@@ -131,7 +138,8 @@ function showStress() {
   });
   time('Take-off, all scenes, shared pieces counted once', () => {
     const list = takeoff(buildOnce(project.scenes).scenes, project.prices);
-    return `${list.cuts.length} cut lines, $${Math.round(list.total).toLocaleString()} placeholder total`;
+    const total = Math.round(list.total).toLocaleString();
+    return `${list.cuts.length} cut lines, $${total} placeholder total`;
   });
   time('Ground plans for every scene', () => `${(planHtml(project).length / 1024).toFixed(0)} KB`);
   time(

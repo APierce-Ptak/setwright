@@ -33,7 +33,8 @@ const PANEL_X = 11; // left edge of the right-hand panel
 const CUT_LIST_BOTTOM = 6.6;
 const TITLE_BLOCK_Y = 8.6;
 const STYLE =
-  '.lum{fill:#f3e3c3;stroke:#000;stroke-width:.008}.ply{fill:#e4cfa6;stroke:#000;stroke-width:.008}' +
+  '.lum{fill:#f3e3c3;stroke:#000;stroke-width:.008}' +
+  '.ply{fill:#e4cfa6;stroke:#000;stroke-width:.008}' +
   '.dec{fill:none;stroke:#666;stroke-width:.006;stroke-dasharray:.04 .03}' +
   '.dim{stroke:#000;stroke-width:.006}.tb{fill:none;stroke:#000;stroke-width:.015}';
 const LABEL = 'font-weight="700" fill="#555"';
@@ -152,7 +153,8 @@ function dimensionLine(x1, y1, x2, y2, text, vertical) {
   const middleX = (x1 + x2) / 2;
   const middleY = (y1 + y2) / 2;
   const line = (ax, ay, bx, by) =>
-    `<line x1="${svgNumber(ax)}" y1="${svgNumber(ay)}" x2="${svgNumber(bx)}" y2="${svgNumber(by)}" ` +
+    `<line x1="${svgNumber(ax)}" y1="${svgNumber(ay)}" ` +
+    `x2="${svgNumber(bx)}" y2="${svgNumber(by)}" ` +
     `class="dim"/>`;
   const tick = ([x, y]) =>
     vertical ? line(x - 0.06, y, x + 0.06, y) : line(x, y - 0.06, x, y + 0.06);

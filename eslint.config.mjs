@@ -30,6 +30,27 @@ export default [
     rules: {
       'no-unused-vars': ['error', { args: 'none', caughtErrors: 'none' }],
       'no-empty': ['error', { allowEmptyCatch: true }],
+      // Lines of 100 characters or fewer (CLAUDE.md). Prettier wraps code; this catches the text,
+      // comments and templates it leaves alone. Web addresses and regular expressions cannot be
+      // split safely.
+      'max-len': ['error', { code: 100, ignoreUrls: true, ignoreRegExpLiterals: true }],
+    },
+  },
+  {
+    // In tests, text and templates hold page scripts the tests run in the app, and file fixtures:
+    // they read best whole. Code and comments in tests still keep to 100.
+    files: ['test/**/*.js', 'e2e/**/*.mjs'],
+    rules: {
+      'max-len': [
+        'error',
+        {
+          code: 100,
+          ignoreUrls: true,
+          ignoreRegExpLiterals: true,
+          ignoreStrings: true,
+          ignoreTemplateLiterals: true,
+        },
+      ],
     },
   },
 ];

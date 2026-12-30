@@ -57,7 +57,8 @@ const PROP_GROUPS = {
   'christmas tree': 'christmas_tree',
   parcel: 'parcel parcels package',
 };
-// Prop word to prop name. An underscore stands for a space. Words that name set pieces are left out.
+// Prop word to prop name. An underscore stands for a space. Words that name set pieces are left
+// out.
 export const PROP_WORDS = {};
 for (const [name, words] of Object.entries(PROP_GROUPS))
   for (const word of words.split(' ')) {

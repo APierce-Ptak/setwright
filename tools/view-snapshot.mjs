@@ -32,7 +32,11 @@ async function record(out, imageFolder) {
         const { scene3d, renderNow, canvas } = await import('./ui/view-3d.js');
         const { drawScreen } = await import('./ui/panels.js');
         const shots = {};
-        const take = name => { scene3d(); renderNow(); shots[name] = canvas.toDataURL('image/png'); };
+        const take = name => {
+          scene3d();
+          renderNow();
+          shots[name] = canvas.toDataURL('image/png');
+        };
         const preset = name => document.querySelector('#views [data-v=' + name + ']').click();
         const pass = prefix => app.project.scenes.forEach((scene, i) => {
           app.sceneIndex = i; app.selectedPieceId = 0; app.tab = 'set'; drawScreen();
@@ -40,13 +44,20 @@ async function record(out, imageFolder) {
             preset(view); take(prefix + ' scene ' + i + ' ' + view);
           }
           preset('three');
-          if (scene.pieces[0]) { app.selectedPieceId = scene.pieces[0].id; take(prefix + ' scene ' + i + ' selected'); }
+          if (scene.pieces[0]) {
+            app.selectedPieceId = scene.pieces[0].id;
+            take(prefix + ' scene ' + i + ' selected');
+          }
           app.selectedPieceId = 0;
           app.tab = 'light'; app.lightIndex = 0; take(prefix + ' scene ' + i + ' lights tab');
-          // From above, the light markers (hung over the stage) are in view, the selected one tinted.
+          // From above, the light markers (hung over the stage) are in view, the selected one
+          // tinted.
           // Each light selected in turn, since some hang outside the frame.
           preset('plan');
-          scene.l.forEach((_, n) => { app.lightIndex = n; take(prefix + ' scene ' + i + ' light ' + n + ' from above'); });
+          scene.l.forEach((_, n) => {
+            app.lightIndex = n;
+            take(prefix + ' scene ' + i + ' light ' + n + ' from above');
+          });
           app.lightIndex = 0; preset('three');
           app.tab = 'set';
           for (const option of ['grid', 'work', 'man']) {
