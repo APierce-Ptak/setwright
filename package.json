@@ -23,7 +23,8 @@
     "electron-builder": "^26.18.0",
     "eslint": "^10.17.0",
     "globals": "^17.15.1",
-    "prettier": "^3.10.3"
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3"
   },
   "build": {
     "appId": "app.setstage.desktop",
