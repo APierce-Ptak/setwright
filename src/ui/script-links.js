@@ -1,207 +1,281 @@
-// The two-way link between script words and the set: script edits carried to pieces and props, and
-// set changes carried to the script only after asking.
-
+// The two-way link between script words and the set. Script edits are carried to the pieces and
+// props they name. Set edits are carried to the script only after asking, and the person sees and
+// can edit every changed line first (CLAUDE.md: changing the script from the set always asks).
 import { has, at, nouns, become, cap, swap, rx, VOC } from '../engine/link.js';
 import { TYPES } from '../engine/parts.js';
 import { propWords } from '../engine/props.js';
 import { esc } from '../engine/units.js';
 import { showDialog, typeOptions, byId } from './dom.js';
+import { each } from './html.js';
 import { currentScene, app, draw, commitChange, sceneProps, scriptLineOf } from './state.js';
 
-// the script changed: carry it to the set
-export function editLine(l, t) {
-  const s = currentScene(),
-    old = l.t;
-  t = t.trim().slice(0, 800);
+const MAX_LINE_LENGTH = 800;
+const KEPT_REASON = 'Kept by the designer after the script changed.';
+
+// ---------- script to set ----------
+
+// A script line was edited to newText. Pieces whose word is gone follow the nearest new word for a
+// piece; pieces with no word to follow, and pieces from a deleted line, are asked about.
+export function editLine(line, newText) {
+  const scene = currentScene();
+  const oldText = line.t;
+  const text = newText.trim().slice(0, MAX_LINE_LENGTH);
   app.editingLineId = 0;
-  if (t === old) return draw();
-  const link = s.pieces.filter(p => p.line === l.id && p.word),
-    words = [...new Set(link.map(p => p.word))],
-    said = [],
-    lost = [];
-  if (!t) {
-    s.text = s.text.filter(q => q !== l);
-    s.pieces.forEach(p => {
-      if (p.line === l.id && !p.word) p.line = 0;
-    });
-    const pm = propsAfter(s, l, old, '');
-    commitChange(false, pm);
-    if (link.length) askLost(link, true);
-    return;
-  }
-  l.t = t;
-  const used = new Set();
-  for (const w of words) {
-    const g = link.filter(p => p.word === w);
-    if (has(t, w)) {
-      g.forEach(p => (p.off = false));
+  if (text === oldText) return draw();
+  const linked = scene.pieces.filter(piece => piece.line === line.id && piece.word);
+  if (!text) return deleteLine(scene, line, linked);
+
+  line.t = text;
+  const messages = [];
+  const lost = [];
+  const takenWords = new Set();
+  for (const word of new Set(linked.map(piece => piece.word))) {
+    const group = linked.filter(piece => piece.word === word);
+    if (has(text, word)) {
+      group.forEach(piece => (piece.off = false));
       continue;
     }
-    const i = at(old, w),
-      c = nouns(t)
-        .filter(q => !has(old, q.w) && !used.has(q.w))
-        .sort((a, b) => Math.abs(a.i - i) - Math.abs(b.i - i))[0];
-    if (c) {
-      used.add(c.w);
-      g.forEach(p => become(p, c.w, c.t));
-      const left = s.text.filter(q => has(q.t, w)).length;
-      said.push(
-        `The script now says “${c.w}”, so the ${w} on stage changed to match.${left ? ` ${left} other line${left > 1 ? 's' : ''} still say${left > 1 ? '' : 's'} “${w}”.` : ''}`,
-      );
-      app.selectedPieceId = g[0].id;
-    } else lost.push(...g);
+    const replacement = nearestNewWord(nouns(text), oldText, word, takenWords);
+    if (!replacement) {
+      lost.push(...group);
+      continue;
+    }
+    takenWords.add(replacement.w);
+    group.forEach(piece => become(piece, replacement.w, replacement.t));
+    messages.push(followedMessage(scene, word, replacement.w));
+    app.selectedPieceId = group[0].id;
   }
-  said.push(propsAfter(s, l, old, t));
-  commitChange(false, said.filter(Boolean).join(' '));
-  if (lost.length) askLost(lost);
+  messages.push(propsAfterEdit(scene, line, oldText, text));
+  commitChange(false, messages.filter(Boolean).join(' '));
+  if (lost.length) askAboutLostPieces(lost, false);
 }
+
+function deleteLine(scene, line, linked) {
+  scene.text = scene.text.filter(l => l !== line);
+  for (const piece of scene.pieces) if (piece.line === line.id && !piece.word) piece.line = 0;
+  commitChange(false, propsAfterEdit(scene, line, line.t, ''));
+  if (linked.length) askAboutLostPieces(linked, true);
+}
+
+// Of the words in the new text (from nouns() or propWords()), the one nearest to where the old
+// word was, skipping words the old text already had and words already taken.
+function nearestNewWord(candidates, oldText, oldWord, taken = new Set()) {
+  const oldAt = at(oldText, oldWord);
+  return candidates
+    .filter(c => !has(oldText, c.w) && !taken.has(c.w))
+    .sort((a, b) => Math.abs(a.i - oldAt) - Math.abs(b.i - oldAt))[0];
+}
+
+function followedMessage(scene, oldWord, newWord) {
+  const others = scene.text.filter(l => has(l.t, oldWord)).length;
+  const stillSay =
+    others > 1 ? `${others} other lines still say` : others ? '1 other line still says' : '';
+  return (
+    `The script now says “${newWord}”, so the ${oldWord} on stage changed to match.` +
+    (stillSay ? ` ${stillSay} “${oldWord}”.` : '')
+  );
+}
+
 // "a envelope" becomes "an envelope", and the other way round, keeping a capital A.
-export const fixArticle = (t, w) =>
-  t.replace(
-    new RegExp('\\b(an?) (?=' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b)', 'gi'),
-    (m, a) => {
-      const n = /^[aeiou]/i.test(w) ? 'an' : 'a';
-      return (a[0] === 'A' ? cap(n) : n) + ' ';
+export const fixArticle = (text, word) =>
+  text.replace(
+    new RegExp('\\b(an?) (?=' + word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b)', 'gi'),
+    (match, article) => {
+      const right = /^[aeiou]/i.test(word) ? 'an' : 'a';
+      return (article[0] === 'A' ? cap(right) : right) + ' ';
     },
   );
-// The script changed: carry it to the props on that line. Returns a message for the user, or ''.
-function propsAfter(s, l, old, t) {
-  const out = [];
-  for (const p of sceneProps(s).filter(p => p.line === l.id)) {
-    if (!t) {
-      p.line = 0;
-      p.word = '';
-      out.push(`The line for the prop ${p.name} was deleted. It is now unlinked.`);
+
+// The script line changed: carry it to the props linked to that line. A prop follows the nearest
+// new prop word; a prop whose word is gone is flagged. Returns a message for the person, or ''.
+function propsAfterEdit(scene, line, oldText, text) {
+  const messages = [];
+  for (const prop of sceneProps(scene).filter(p => p.line === line.id)) {
+    if (!text) {
+      prop.line = 0;
+      prop.word = '';
+      messages.push(`The line for the prop ${prop.name} was deleted. It is now unlinked.`);
       continue;
     }
-    if (!p.word || has(t, p.word)) {
-      p.off = false;
+    if (!prop.word || has(text, prop.word)) {
+      prop.off = false;
       continue;
     }
-    const i = at(old, p.word),
-      c = propWords(t)
-        .filter(q => !has(old, q.w))
-        .sort((a, b) => Math.abs(a.i - i) - Math.abs(b.i - i))[0];
-    if (c) {
-      const w = t.substr(c.i, c.w.length);
-      out.push(`The script now says “${w}”, so the prop ${p.name} is now ${cap(w.toLowerCase())}.`);
-      p.word = w;
-      p.name = cap(w.toLowerCase());
-    } else
-      out.push(
-        `The script no longer says “${p.word}”, so the prop ${p.name} is flagged on the Props tab.`,
+    const replacement = nearestNewWord(propWords(text), oldText, prop.word);
+    if (!replacement) {
+      messages.push(
+        `The script no longer says “${prop.word}”, so the prop ${prop.name} is flagged on the ` +
+          'Props tab.',
       );
+      continue;
+    }
+    const word = text.substr(replacement.i, replacement.w.length);
+    const name = cap(word.toLowerCase());
+    messages.push(`The script now says “${word}”, so the prop ${prop.name} is now ${name}.`);
+    prop.word = word;
+    prop.name = name;
   }
-  return out.join(' ');
+  return messages.join(' ');
 }
-async function askLost(g, gone) {
-  const p = g[0],
-    s = currentScene(),
-    w = p.word;
-  const v = await showDialog(
-    gone ? 'That line put a piece on stage' : `The script no longer says “${esc(w)}”`,
-    `<p>${g.map(q => esc(q.name)).join(', ')} ${g.length > 1 ? 'were' : 'was'} linked to it. What should happen on stage?</p>${gone ? '' : `<label>Change it to<select id="lostT">${typeOptions(p.type)}</select></label>`}`,
+
+// Pieces whose script word is gone (lineDeleted false) or whose line was deleted: change them,
+// keep them unlinked from the word, or take them off the stage. Closing the dialog changes nothing.
+async function askAboutLostPieces(pieces, lineDeleted) {
+  const scene = currentScene();
+  const first = pieces[0];
+  const names = pieces.map(piece => esc(piece.name)).join(', ');
+  const choice = await showDialog(
+    lineDeleted
+      ? 'That line put a piece on stage'
+      : `The script no longer says “${esc(first.word)}”`,
+    `<p>${names} ${pieces.length > 1 ? 'were' : 'was'} linked to it. What should happen on stage?</p>${
+      lineDeleted
+        ? ''
+        : `<label>Change it to<select id="lostT">${typeOptions(first.type)}</select></label>`
+    }`,
     [
-      ...(gone ? [] : [['chg', 'Change the piece']]),
+      ...(lineDeleted ? [] : [['chg', 'Change the piece']]),
       ['keep', 'Keep it as is'],
       ['del', 'Remove from the set'],
     ],
   );
-  if (v === 'del') {
-    s.pieces = s.pieces.filter(q => !g.includes(q));
+  if (choice === 'del') {
+    scene.pieces = scene.pieces.filter(piece => !pieces.includes(piece));
     app.selectedPieceId = 0;
-    commitChange();
-  } else if (v === 'chg') {
-    const t = byId('lostT').value;
-    g.forEach(q => {
-      swap(q, t);
-      q.name = TYPES[t][0];
-      q.word = '';
-      q.off = false;
-    });
-    app.selectedPieceId = p.id;
-    commitChange();
-  } else if (v === 'keep') {
-    g.forEach(q => {
-      q.word = '';
-      q.src = 'idea';
-      q.why = q.why || 'Kept by the designer after the script changed.';
-      if (gone) q.line = 0;
-    });
-    commitChange();
-  } else draw();
+  } else if (choice === 'chg') {
+    const type = byId('lostT').value;
+    for (const piece of pieces) {
+      swap(piece, type);
+      piece.name = TYPES[type][0];
+      piece.word = '';
+      piece.off = false;
+    }
+    app.selectedPieceId = first.id;
+  } else if (choice === 'keep') {
+    for (const piece of pieces) {
+      piece.word = '';
+      piece.src = 'idea';
+      piece.why = piece.why || KEPT_REASON;
+      if (lineDeleted) piece.line = 0;
+    }
+  } else {
+    return draw();
+  }
+  commitChange();
 }
-// the set changed: offer to carry it to the script
-export async function askScript(p, type) {
-  const s = currentScene(),
-    w = p.word,
-    del = !type,
-    nw = type ? Object.keys(VOC).find(k => VOC[k] === type) : '';
-  const ls = s.text.filter(l => has(l.t, w)),
-    also = s.pieces.filter(q => q !== p && q.word === w && ls.some(l => l.id === q.line)),
-    keepCase = m =>
-      m === m.toUpperCase() ? nw.toUpperCase() : m[0] === m[0].toUpperCase() ? cap(nw) : nw;
-  const next = t =>
-    del
-      ? t
-      : t
-          .replace(new RegExp(rx(w).source, 'giu'), (m, a, b) => a + keepCase(b))
-          .replace(
-            new RegExp('\\b(an?) (?=' + nw + '\\b)', 'gi'),
-            (m, a) =>
-              (/^[aeiou]/i.test(nw) ? 'an' : 'a')[a[0] === 'A' ? 'replace' : 'toString'](
-                /^a/,
-                'A',
-              ) + ' ',
-          );
-  const v = await showDialog(
-    del ? 'The script still mentions this' : 'Change the matching script too?',
-    `<p>${del ? `You're removing <b>${esc(p.name)}</b>, but the script says “${esc(w)}”. Edit the wording if it should go.` : `You're changing <b>${esc(p.name)}</b> to <b>${esc(TYPES[type][0].toLowerCase())}</b>. The script says “${esc(w)}”.`}</p>${ls.map((l, i) => `<label>${del ? 'Script line' : `Was: ${esc(l.t)}`}<textarea id="ln${i}" rows="2">${esc(next(l.t))}</textarea></label>`).join('')}${also.length && !del ? `<p class="s">Also linked to this wording: ${also.map(q => esc(q.name)).join(', ')}. ${also.length > 1 ? 'They' : 'It'} will change too if you update the script.</p>` : ''}`,
-    del
+
+// ---------- set to script ----------
+
+// A piece the script names is being changed to newType, or removed (newType empty). Ask whether to
+// change the script too, showing every line with the word as it would read, editable.
+export async function askScript(piece, newType) {
+  const scene = currentScene();
+  const word = piece.word;
+  const removing = !newType;
+  const newWord = removing ? '' : Object.keys(VOC).find(w => VOC[w] === newType);
+  const lines = scene.text.filter(line => has(line.t, word));
+  const alsoLinked = scene.pieces.filter(
+    other => other !== piece && other.word === word && lines.some(l => l.id === other.line),
+  );
+  const proposed = text => (removing ? text : renameInLine(text, word, newWord));
+
+  const choice = await showDialog(
+    removing ? 'The script still mentions this' : 'Change the matching script too?',
+    askScriptBody(piece, newType, word, lines, alsoLinked, proposed),
+    removing
       ? [
           ['both', 'Remove and save script'],
           ['set', 'Remove from set only'],
-          ['', 'Cancel'],
-        ].map(x => (x[0] ? x : ['cancel', 'Cancel']))
+          ['cancel', 'Cancel'],
+        ]
       : [
           ['both', 'Change set and script'],
           ['set', 'Change set only'],
           ['cancel', 'Cancel'],
         ],
   );
-  if (v !== 'both' && v !== 'set') return draw();
-  if (del) {
-    s.pieces = s.pieces.filter(q => q !== p);
+  if (choice !== 'both' && choice !== 'set') return draw();
+
+  if (removing) {
+    scene.pieces = scene.pieces.filter(p => p !== piece);
     app.selectedPieceId = 0;
-  } else if (v === 'set') {
-    swap(p, type);
-    p.name = TYPES[type][0];
-    p.off = true;
+  } else if (choice === 'set') {
+    swap(piece, newType);
+    piece.name = TYPES[newType][0];
+    piece.off = true;
     return commitChange(
       false,
-      `Set changed. The script still says “${w}”, so this piece is flagged.`,
+      `Set changed. The script still says “${word}”, so this piece is flagged.`,
     );
   }
-  ls.forEach((l, i) => {
-    const t = byId('ln' + i)
+  saveEditedLines(lines);
+  if (!removing)
+    for (const linked of [piece, ...alsoLinked])
+      followNewType(linked, piece, newType, word, newWord);
+  commitChange(false, removing ? 'Piece removed and script saved.' : 'Set and script now match.');
+}
+
+function askScriptBody(piece, newType, word, lines, alsoLinked, proposed) {
+  const removing = !newType;
+  const intro = removing
+    ? `You're removing <b>${esc(piece.name)}</b>, but the script says “${esc(word)}”. Edit the
+      wording if it should go.`
+    : `You're changing <b>${esc(piece.name)}</b> to <b>${esc(TYPES[newType][0].toLowerCase())}</b>.
+      The script says “${esc(word)}”.`;
+  const lineBoxes = each(
+    lines,
+    (line, i) =>
+      `<label>${removing ? 'Script line' : `Was: ${esc(line.t)}`}<textarea id="ln${i}" rows="2">${esc(
+        proposed(line.t),
+      )}</textarea></label>`,
+  );
+  const alsoNote =
+    alsoLinked.length && !removing
+      ? `<p class="s">Also linked to this wording: ${alsoLinked.map(p => esc(p.name)).join(', ')}.
+        ${alsoLinked.length > 1 ? 'They' : 'It'} will change too if you update the script.</p>`
+      : '';
+  return `<p>${intro}</p>${lineBoxes}${alsoNote}`;
+}
+
+// The line with every oldWord replaced by newWord in the same case (ALL CAPS, Capitalized or
+// lower), and a/an fixed before it.
+function renameInLine(text, oldWord, newWord) {
+  const sameCase = found =>
+    found === found.toUpperCase()
+      ? newWord.toUpperCase()
+      : found[0] === found[0].toUpperCase()
+        ? cap(newWord)
+        : newWord;
+  const renamed = text.replace(
+    new RegExp(rx(oldWord).source, 'giu'),
+    (match, before, found) => before + sameCase(found),
+  );
+  return fixArticle(renamed, newWord);
+}
+
+// Save the lines as the person left them in the dialog. An emptied box keeps the line.
+function saveEditedLines(lines) {
+  lines.forEach((line, i) => {
+    const text = byId('ln' + i)
       .value.trim()
-      .slice(0, 800);
-    if (t) l.t = t;
+      .slice(0, MAX_LINE_LENGTH);
+    if (text) line.t = text;
   });
-  if (!del)
-    for (const q of [p, ...also]) {
-      const t = scriptLineOf(q)?.t || '',
-        n = has(t, nw) ? nw : nouns(t).find(x => x.t === type)?.w;
-      if (n) become(q, n, type);
-      else if (q === p) {
-        swap(q, type);
-        q.name = TYPES[type][0];
-        if (has(t, w)) q.off = true;
-        else {
-          q.word = '';
-          q.off = false;
-        }
-      }
-    }
-  commitChange(false, del ? 'Piece removed and script saved.' : 'Set and script now match.');
+}
+
+// After the script changed: a piece links to its line's new word for the type. If the line has
+// none, the changed piece takes the new type anyway; it is flagged if the line still says the old
+// word, and unlinked from the word otherwise.
+function followNewType(linkedPiece, changedPiece, newType, oldWord, newWord) {
+  const text = scriptLineOf(linkedPiece)?.t || '';
+  const word = has(text, newWord) ? newWord : nouns(text).find(n => n.t === newType)?.w;
+  if (word) return become(linkedPiece, word, newType);
+  if (linkedPiece !== changedPiece) return;
+  swap(linkedPiece, newType);
+  linkedPiece.name = TYPES[newType][0];
+  if (has(text, oldWord)) linkedPiece.off = true;
+  else {
+    linkedPiece.word = '';
+    linkedPiece.off = false;
+  }
 }
