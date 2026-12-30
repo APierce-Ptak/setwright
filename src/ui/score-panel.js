@@ -4,7 +4,7 @@ import { score, RATE } from '../engine/benchmark.js';
 import { TESTS } from '../engine/test-plays.js';
 import { esc } from '../engine/units.js';
 import { when, each, flag } from './html.js';
-import { app, currentScene, platform } from './state.js';
+import { app, currentScene, platform, STORAGE } from './state.js';
 
 // Names for the four parts of a score.
 const SCORE_PARTS = {
@@ -20,7 +20,7 @@ export function scorePanel() {
   if (!testScenes.length) return openTestsPrompt();
   let savedProject = null;
   try {
-    savedProject = localStorage.getItem('setbuilder.prev');
+    savedProject = localStorage.getItem(STORAGE.beforeTests);
   } catch {}
   const result = TESTS[scene.test] && score(scene, app.project.stage);
   return `<h2>Scorecard</h2><div class="list">${each(testScenes, s => scorecardRow(s, scene))}</div>

@@ -12,6 +12,14 @@ export const setRedraw = fn => {
   redrawScreen = fn;
 };
 export const draw = () => redrawScreen();
+// Browser storage keys. Changing one loses what users have stored under the old name.
+export const STORAGE = {
+  project: 'setbuilder.v2', // the open project, after every change
+  beforeTests: 'setbuilder.prev', // the person's project while the test plays are open
+  seenTests: 'setbuilder.tests', // the Score tab was shown once, on the first visit
+  aiProvider: 'setstage.ai', // which AI service the desktop app reads scripts with
+};
+
 // Connections to the outside world. Each is null where it does not exist.
 export const platform = {
   desktop: window.setstage ?? null, // the desktop app's bridge (desktop/preload.cjs)
@@ -68,7 +76,7 @@ export const sceneProps = (s = currentScene()) => s.props || (s.props = []),
 export const saveState = () => {
   const j = JSON.stringify(app.project);
   try {
-    localStorage.setItem('setbuilder.v2', j);
+    localStorage.setItem(STORAGE.project, j);
   } catch {}
   platform.desktop?.changed(j, app.nextChangeIsSaved);
   app.nextChangeIsSaved = false;

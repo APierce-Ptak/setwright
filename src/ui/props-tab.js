@@ -6,7 +6,7 @@ import { propBroken, findProps, propsCsv, propWords, PROP_VOC } from '../engine/
 import { ids } from '../engine/sample.js';
 import { esc } from '../engine/units.js';
 import { byId, scrollPanelToTop, showDialog } from './dom.js';
-import { saveOrDownload } from './files.js';
+import { fileName, saveOrDownload } from './files.js';
 import { when, each, flag, options } from './html.js';
 import { fixArticle } from './script-links.js';
 import { currentScene, sceneProps, selectedProp, app, draw, commitChange } from './state.js';
@@ -180,8 +180,7 @@ const PROP_ACTIONS = {
   },
 
   csv() {
-    const title = app.project.name.replace(/[^\p{L}\d _-]/gu, '').trim() || 'Set';
-    saveOrDownload(`${title} props list.csv`, propsCsv(app.project.scenes), 'text/csv');
+    saveOrDownload(fileName('csv', 'props list'), propsCsv(app.project.scenes), 'text/csv');
   },
 };
 

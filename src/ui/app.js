@@ -17,6 +17,7 @@ import {
   platform,
   resetNextId,
   setRedraw,
+  STORAGE,
 } from './state.js';
 import { checkKey } from './reading.js';
 import { openAny, openText, showMessage } from './files.js';
@@ -24,9 +25,6 @@ import { drawScreen, PANELS } from './panels.js';
 // These two only register event handlers, so they are imported for that alone.
 import './panel-events.js';
 import './controls-3d.js';
-
-const SAVED_PROJECT_KEY = 'setbuilder.v2'; // browser storage: the project, after every change
-const SEEN_TESTS_KEY = 'setbuilder.tests'; // browser storage: the Score tab was shown once
 
 byId('file').onchange = async e => {
   const file = e.target.files[0];
@@ -49,7 +47,7 @@ if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) exposeEngineForConsole
 function start(hotData) {
   setRedraw(drawScreen);
   try {
-    const saved = hotData?.P || JSON.parse(localStorage.getItem(SAVED_PROJECT_KEY) || 'null');
+    const saved = hotData?.P || JSON.parse(localStorage.getItem(STORAGE.project) || 'null');
     if (saved) {
       app.project = clean(saved);
       app.selectedPieceId = 0;
@@ -58,9 +56,9 @@ function start(hotData) {
   if (!hotData) {
     // The first visit opens on the Score tab, once.
     try {
-      if (!localStorage.getItem(SEEN_TESTS_KEY)) {
+      if (!localStorage.getItem(STORAGE.seenTests)) {
         app.tab = 'score';
-        localStorage.setItem(SEEN_TESTS_KEY, '1');
+        localStorage.setItem(STORAGE.seenTests, '1');
       }
     } catch {}
   } else {
@@ -93,7 +91,7 @@ function connectDesktop() {
     if (e.target.id !== 'aiprov') return;
     app.aiProvider = e.target.value;
     try {
-      localStorage.setItem('setstage.ai', app.aiProvider);
+      localStorage.setItem(STORAGE.aiProvider, app.aiProvider);
     } catch {}
     app.aiKeySaved = false;
     checkKey();

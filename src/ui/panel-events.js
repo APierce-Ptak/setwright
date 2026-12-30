@@ -1,5 +1,12 @@
-// What clicks, edits and keys in the side panel do, plus the undo and redo shortcuts.
-
+// What clicks, edits and keys in the side panel do, plus the tabs, the scene list, and undo and
+// redo. The panels' HTML (the *-panel.js files) names these with data- attributes:
+//   data-a     a button's action, in PANEL_ACTIONS
+//   data-p     a field of the selected piece        data-l   a field of the selected light
+//   data-find  select a piece by id                 data-li  select a light by index
+//   data-c     paint chip (main paint)              data-g   gel chip (light color)
+//   data-go    open a test scene by index           data-r   one video rating, by question
+//   data-st    stage width (0) or depth (1)         data-k   a price, by item key
+// A field with an id but no data- attribute is handled in FIELD_CHANGES.
 import { RATE, testScene } from '../engine/benchmark.js';
 import { TESTS } from '../engine/test-plays.js';
 import { pack, csv } from '../engine/exchange.js';
@@ -11,6 +18,7 @@ import { buildOnce, shiftCsv } from '../engine/shift.js';
 import { hex, parseFt, clamp, ft } from '../engine/units.js';
 import { scrollPanelToTop, byId } from './dom.js';
 import { openAny, printPdf, saveDesk, saveOrDownload, fileName } from './files.js';
+import { percent } from './html.js';
 import { readScript, stopReading } from './reading.js';
 import { askScript, editLine } from './script-links.js';
 import {
@@ -25,20 +33,29 @@ import {
   resetNextId,
   platform,
   exportContext,
+  STORAGE,
 } from './state.js';
 import { scene3d } from './view-3d.js';
 
-// ---------- panel events ----------
+// Pieces drawn as walls; painting one to match paints them all. (Pattern kept exactly as it was.)
+const WALL_LIKE = /flat|door|window|arch$/;
+const MAX_HEIGHT_OFF_FLOOR = 120; // inches
+const STAGE_LIMITS = { width: [120, 720], depth: [96, 480] }; // inches
+const NEW_PIECE_PAINT = ['#8a8378', '#4a443c'];
+const COPY_OFFSET = 12; // a duplicate lands this far right and downstage, in inches
+
+// ---------- tabs, scenes, undo ----------
+
 document.querySelector('nav').onclick = e => {
-  const t = e.target.dataset.t;
-  if (t) {
-    app.tab = t;
-    app.message = '';
-    app.editingLineId = 0;
-    draw();
-    scrollPanelToTop();
-  }
+  const tab = e.target.dataset.t;
+  if (!tab) return;
+  app.tab = tab;
+  app.message = '';
+  app.editingLineId = 0;
+  draw();
+  scrollPanelToTop();
 };
+
 byId('scene').onchange = e => {
   app.message = '';
   app.editingLineId = 0;
@@ -48,355 +65,451 @@ byId('scene').onchange = e => {
   draw();
   scrollPanelToTop();
 };
+
 byId('undo').onclick = () => goToHistory(app.historyIndex - 1);
 byId('redo').onclick = () => goToHistory(app.historyIndex + 1);
-const setPieceField = (k, v, live) => {
-  const p = selectedPiece();
-  if (!p) return;
-  const [, , a, b] = TYPES[p.type],
-    i = { w: 0, h: 1, d: 2 }[k];
-  if (k === 'c1' || k === 'c2') p[k] = hex(v, p[k]);
-  else if (k === 'detail') p.detail = v ? 'wainscot' : 'plain';
-  else if (k === 'owned') p.owned = v;
-  else if (k === 'rot') p.rot = +v;
-  else {
-    const n = parseFt(v);
-    if (Number.isFinite(n))
-      p[k] =
-        i !== undefined
-          ? clamp(n, a[i], b[i])
-          : k === 'y'
-            ? clamp(n, 0, 120)
-            : clamp(
-                n,
-                -app.project.stage[k === 'x' ? 0 : 1] / 2,
-                app.project.stage[k === 'x' ? 0 : 1] / 2,
-              );
-  }
-  live ? scene3d() : commitChange();
-};
-byId('panel').addEventListener('input', e => {
-  const t = e.target,
-    d = t.dataset;
-  if (t.id === 'draft') {
-    app.project.draft = t.value;
-    saveState();
-    return;
-  }
-  if (t.type !== 'color' && t.type !== 'range') return;
-  if (d.p) {
-    setPieceField(d.p, t.value, true);
-    if (d.p === 'rot') byId('rv').textContent = t.value + '°';
-  } else if (d.l) {
-    currentScene().l[app.lightIndex][d.l] = d.l === 'c' ? t.value : +t.value;
-    scene3d();
-    showSliderValue(t, d.l);
-  } else if (t.id === 'amb') {
-    currentScene().amb = +t.value;
-    scene3d();
-    showSliderValue(t, 'i');
-  }
-});
-const showSliderValue = (t, k) => {
-  const s = t.parentNode.querySelector('span');
-  if (s)
-    s.textContent =
-      k === 'i' ? Math.round(t.value * 100) + '%' : k === 'b' ? t.value + '°' : ft(+t.value);
-};
-byId('panel').addEventListener('change', e => {
-  const t = e.target,
-    d = t.dataset;
-  if (d.p) setPieceField(d.p, t.type === 'checkbox' ? t.checked : t.value);
-  else if (d.l) {
-    currentScene().l[app.lightIndex][d.l] =
-      d.l === 'on' ? t.checked : d.l === 'c' ? t.value : +t.value;
-    commitChange(currentScene().approved);
-  } else if (t.id === 'amb') commitChange(currentScene().approved);
-  else if (t.id === 'mood' && t.value) {
-    Object.assign(currentScene(), mood(t.value));
-    app.lightIndex = 0;
-    commitChange(currentScene().approved);
-  } else if (t.id === 'pal') {
-    app.paletteName = t.value;
-    draw();
-  } else if (t.id === 'scope') {
-    app.buildScope = t.value;
-    draw();
-  } else if (d.r) {
-    const s = currentScene();
-    s.rate = RATE.map((_, i) => (i === +d.r ? +t.value || 0 : s.rate[i] || 0));
-    commitChange(true);
-  } else if (t.id === 'chg') {
-    const p = selectedPiece();
-    if (p.word && currentScene().text.some(l => has(l.t, p.word))) askScript(p, t.value);
-    else {
-      swap(p, t.value);
-      p.name = TYPES[t.value][0];
-      commitChange();
-    }
-  } else if (t.id === 'lk') {
-    const p = selectedPiece();
-    p.line = +t.value;
-    p.off = false;
-    p.word = nouns(scriptLineOf(p)?.t || '').find(n => n.t === p.type)?.w || '';
-    p.src = p.word ? 'script' : 'idea';
-    commitChange();
-  } else if (t.id === 'lw') {
-    const p = selectedPiece(),
-      w = t.value.trim();
-    if (!w || has(scriptLineOf(p)?.t || '', w)) {
-      p.word = w;
-      p.off = false;
-      p.src = w ? 'script' : 'idea';
-      commitChange();
-    } else {
-      app.message = `“${w}” is not in that line.`;
-      draw();
-    }
-  } else if (t.id === 'addp' && t.value) {
-    const p = mk(t.value, TYPES[t.value][0], 0, 30, 0, '#8a8378', '#4a443c', 'idea', '');
-    currentScene().pieces.push(p);
-    app.selectedPieceId = p.id;
-    commitChange();
-    scrollPanelToTop();
-  } else if (d.st) {
-    const n = parseFt(t.value);
-    if (n) app.project.stage[+d.st] = clamp(n, +d.st ? 96 : 120, +d.st ? 480 : 720);
-    commitChange();
-  } else if (d.k) {
-    const n = parseFloat(t.value);
-    if (n >= 0) app.project.prices[d.k] = n;
-    commitChange(true);
-  }
-});
-byId('panel').addEventListener('click', async e => {
-  const t = e.target.closest('button');
-  if (!t) return;
-  const d = t.dataset,
-    s = currentScene();
-  if (d.find) {
-    app.selectedPieceId = +d.find;
-    app.tab = 'set';
-    draw();
-    scrollPanelToTop();
-  } else if (d.c) setPieceField('c1', d.c);
-  else if (d.g) {
-    s.l[app.lightIndex].c = d.g;
-    commitChange(s.approved);
-  } else if (d.li) {
-    app.lightIndex = +d.li;
-    draw();
-  }
-  if (d.go) {
-    app.sceneIndex = +d.go;
-    app.selectedPieceId = 0;
-    app.lightIndex = 0;
-    app.editingLineId = 0;
-    app.scriptStatus = app.scriptStatus === 'read' ? app.scriptStatus : '';
-    draw();
-    return;
-  }
-  const p = selectedPiece(),
-    A = {
-      tests() {
-        try {
-          localStorage.setItem('setbuilder.prev', JSON.stringify(app.project));
-        } catch {}
-        app.project = clean({
-          name: 'Test plays',
-          stage: [360, 240],
-          prices: app.project.prices,
-          scenes: Object.keys(TESTS).map(testScene),
-        });
-        resetNextId();
-        app.sceneIndex = 0;
-        app.selectedPieceId = 0;
-        app.lightIndex = 0;
-        commitChange(true);
-      },
-      back() {
-        try {
-          app.project = clean(JSON.parse(localStorage.getItem('setbuilder.prev')));
-          localStorage.removeItem('setbuilder.prev');
-        } catch {
-          return;
-        }
-        resetNextId();
-        app.sceneIndex = 0;
-        app.selectedPieceId = 0;
-        commitChange(true);
-      },
-      live() {
-        readScript(s.test);
-      },
-      undo() {
-        goToHistory(app.historyIndex - 1);
-      },
-      edit() {
-        app.editingLineId = +d.id;
-        draw();
-        byId('le')?.focus();
-      },
-      cancelEdit() {
-        app.editingLineId = 0;
-        draw();
-      },
-      saveLine() {
-        const l = s.text.find(l => l.id === app.editingLineId);
-        if (l) editLine(l, byId('le').value);
-      },
-      goline() {
-        app.tab = 'script';
-        app.editingLineId = 0;
-        draw();
-        byId('L' + p.line)?.scrollIntoView({ block: 'center' });
-      },
-      fix() {
-        askScript(p, p.type);
-      },
-      none() {
-        app.selectedPieceId = 0;
-        draw();
-        scrollPanelToTop();
-      },
-      same() {
-        s.pieces.forEach(q => {
-          if (
-            q.type === p.type ||
-            (/flat|door|window|arch$/.test(q.type) && /flat|door|window|arch$/.test(p.type))
-          ) {
-            q.c1 = p.c1;
-            q.c2 = p.c2;
-          }
-        });
-        commitChange();
-      },
-      copy() {
-        const q = {
-          ...p,
-          id: ids.next++,
-          name: (p.name + ' copy').slice(0, 60),
-          x: p.x + 12,
-          z: p.z + 12,
-        };
-        s.pieces.push(q);
-        app.selectedPieceId = q.id;
-        commitChange();
-      },
-      del() {
-        if (p.word && s.text.some(l => has(l.t, p.word))) return askScript(p, '');
-        s.pieces = s.pieces.filter(q => q !== p);
-        app.selectedPieceId = 0;
-        commitChange();
-        scrollPanelToTop();
-      },
-      addl() {
-        s.l.push(L('Light ' + (s.l.length + 1), '#ffffff', 0.7, 35, 0, 210, 180, 0, 0));
-        app.lightIndex = s.l.length - 1;
-        commitChange(s.approved);
-      },
-      dell() {
-        s.l.splice(app.lightIndex, 1);
-        app.lightIndex = 0;
-        commitChange(s.approved);
-      },
-      ok() {
-        s.approved = !s.approved;
-        commitChange(true);
-      },
-      reset() {
-        const k = app.project.draft;
-        app.project = sample();
-        app.project.draft = k;
-        resetNextId();
-        app.sceneIndex = 0;
-        app.selectedPieceId = 0;
-        commitChange();
-      },
-      open() {
-        openAny();
-      },
-      read() {
-        readScript();
-      },
-      stop() {
-        stopReading();
-      },
-      async planpdf() {
-        printPdf('plans', 'Ground plans');
-      },
-      async sheetpdf() {
-        printPdf('sheets', 'Build sheets');
-      },
-      async savekey() {
-        const k = byId('aikey').value.trim();
-        if (!k) return;
-        try {
-          await platform.desktop.keys.set(app.aiProvider, k);
-          app.aiKeySaved = true;
-          app.scriptStatus = '';
-        } catch {
-          app.scriptStatus = 'The key could not be stored securely on this computer.';
-        }
-        draw();
-      },
-      async dropkey() {
-        try {
-          await platform.desktop.keys.clear(app.aiProvider);
-        } catch {}
-        app.aiKeySaved = false;
-        draw();
-      },
-      save() {
-        if (platform.desktop) return saveDesk(false);
-        saveOrDownload(fileName('json'), JSON.stringify(app.project, null, 1), 'application/json');
-      },
-      pack() {
-        saveOrDownload(fileName('zip'), pack(currentScene(), exportContext()));
-      },
-      csv() {
-        saveOrDownload(
-          fileName('csv'),
-          csv(
-            app.buildScope === 'all' ? buildOnce(app.project.scenes).scenes : [currentScene()],
-            app.project.prices,
-          ),
-          'text/csv',
-        );
-      },
-      shiftcsv() {
-        saveOrDownload(
-          (app.project.name.replace(/[^\p{L}\d _-]/gu, '').trim() || 'Set') + ' shift plot.csv',
-          '\ufeff' + shiftCsv(app.project.scenes),
-          'text/csv',
-        );
-      },
-      async copycsv() {
-        try {
-          await navigator.clipboard.writeText(
-            csv(
-              app.buildScope === 'all' ? buildOnce(app.project.scenes).scenes : [currentScene()],
-              app.project.prices,
-            )
-              .replace(/","/g, '"\t"')
-              .replace(/"/g, ''),
-          );
-          byId('msg').textContent = 'Copied. Paste it into a spreadsheet.';
-        } catch {
-          byId('msg').textContent = 'The browser blocked copying.';
-        }
-      },
-    };
-  if (d.a) A[d.a]();
-});
+
+// Ctrl+Z and Ctrl+Shift+Z (Cmd on a Mac), except while typing, where they undo the typing.
 addEventListener('keydown', e => {
-  if (
-    (e.metaKey || e.ctrlKey) &&
-    e.key.toLowerCase() === 'z' &&
-    !/^(text|)$/.test(e.target.type ?? 'x') &&
-    e.target.tagName !== 'TEXTAREA'
-  ) {
+  const typing = /^(text|)$/.test(e.target.type ?? 'x') || e.target.tagName === 'TEXTAREA';
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !typing) {
     e.preventDefault();
     goToHistory(app.historyIndex + (e.shiftKey ? 1 : -1));
   }
 });
+
+// ---------- the selected piece's fields ----------
+
+// Set one field of the selected piece from what was typed or picked. Sizes are kept within the
+// piece type's limits, positions on the stage. While a slider moves (live), only the 3D view
+// updates; the change is committed when the slider is let go.
+function setPieceField(key, value, live) {
+  const piece = selectedPiece();
+  if (!piece) return;
+  if (key === 'c1' || key === 'c2') piece[key] = hex(value, piece[key]);
+  else if (key === 'detail') piece.detail = value ? 'wainscot' : 'plain';
+  else if (key === 'owned') piece.owned = value;
+  else if (key === 'rot') piece.rot = +value;
+  else {
+    const inches = parseFt(value);
+    if (Number.isFinite(inches)) piece[key] = clampPieceField(piece, key, inches);
+  }
+  if (live) scene3d();
+  else commitChange();
+}
+
+function clampPieceField(piece, key, inches) {
+  const [, , smallest, largest] = TYPES[piece.type];
+  const size = { w: 0, h: 1, d: 2 }[key];
+  if (size !== undefined) return clamp(inches, smallest[size], largest[size]);
+  if (key === 'y') return clamp(inches, 0, MAX_HEIGHT_OFF_FLOOR);
+  const half = app.project.stage[key === 'x' ? 0 : 1] / 2;
+  return clamp(inches, -half, half);
+}
+
+// ---------- typing and sliding (input) ----------
+
+byId('panel').addEventListener('input', e => {
+  const input = e.target;
+  const { p: pieceKey, l: lightKey } = input.dataset;
+  if (input.id === 'draft') {
+    app.project.draft = input.value;
+    saveState();
+    return;
+  }
+  if (input.type !== 'color' && input.type !== 'range') return;
+  if (pieceKey) {
+    setPieceField(pieceKey, input.value, true);
+    if (pieceKey === 'rot') byId('rv').textContent = input.value + '°';
+  } else if (lightKey) {
+    currentScene().l[app.lightIndex][lightKey] = lightKey === 'c' ? input.value : +input.value;
+    scene3d();
+    showSliderValue(input, lightKey);
+  } else if (input.id === 'amb') {
+    currentScene().amb = +input.value;
+    scene3d();
+    showSliderValue(input, 'i');
+  }
+});
+
+// The number beside a slider, while it moves: brightness (i) as a percent, beam (b) in degrees,
+// anything else in feet and inches.
+function showSliderValue(slider, key) {
+  const label = slider.parentNode.querySelector('span');
+  if (!label) return;
+  label.textContent =
+    key === 'i' ? percent(slider.value) : key === 'b' ? slider.value + '°' : ft(+slider.value);
+}
+
+// ---------- finished edits (change) ----------
+
+byId('panel').addEventListener('change', e => {
+  const input = e.target;
+  const data = input.dataset;
+  const scene = currentScene();
+  if (data.p) setPieceField(data.p, input.type === 'checkbox' ? input.checked : input.value);
+  else if (data.l) setLightField(scene, data.l, input);
+  else if (data.r) setRating(scene, +data.r, +input.value || 0);
+  else if (data.st) setStageSize(+data.st, parseFt(input.value));
+  else if (data.k) setPrice(data.k, parseFloat(input.value));
+  else if (Object.hasOwn(FIELD_CHANGES, input.id)) FIELD_CHANGES[input.id](input, scene);
+});
+
+function setLightField(scene, key, input) {
+  const value = key === 'on' ? input.checked : key === 'c' ? input.value : +input.value;
+  scene.l[app.lightIndex][key] = value;
+  // Lighting is not part of the build, so it keeps the scene's approval.
+  commitChange(scene.approved);
+}
+
+function setRating(scene, question, rating) {
+  scene.rate = RATE.map((_, i) => (i === question ? rating : scene.rate[i] || 0));
+  commitChange(true);
+}
+
+function setStageSize(dimension, inches) {
+  const [smallest, largest] = dimension ? STAGE_LIMITS.depth : STAGE_LIMITS.width;
+  if (inches) app.project.stage[dimension] = clamp(inches, smallest, largest);
+  commitChange();
+}
+
+function setPrice(itemKey, dollars) {
+  if (dollars >= 0) app.project.prices[itemKey] = dollars;
+  commitChange(true);
+}
+
+const FIELD_CHANGES = {
+  // Room glow: the slider already moved it; commit when let go.
+  amb(input, scene) {
+    commitChange(scene.approved);
+  },
+
+  // Start the scene's lights from a named look.
+  mood(input, scene) {
+    if (!input.value) return;
+    Object.assign(scene, mood(input.value));
+    app.lightIndex = 0;
+    commitChange(scene.approved);
+  },
+
+  pal(input) {
+    app.paletteName = input.value;
+    draw();
+  },
+
+  scope(input) {
+    app.buildScope = input.value;
+    draw();
+  },
+
+  // Change the selected piece's type. If the script names it, ask about the script first.
+  chg(input, scene) {
+    const piece = selectedPiece();
+    const type = input.value;
+    if (piece.word && scene.text.some(line => has(line.t, piece.word)))
+      return askScript(piece, type);
+    swap(piece, type);
+    piece.name = TYPES[type][0];
+    commitChange();
+  },
+
+  // Link the piece to another line, and find its word there if the line names one for its type.
+  lk(input) {
+    const piece = selectedPiece();
+    piece.line = +input.value;
+    piece.off = false;
+    piece.word = nouns(scriptLineOf(piece)?.t || '').find(n => n.t === piece.type)?.w || '';
+    piece.src = piece.word ? 'script' : 'idea';
+    commitChange();
+  },
+
+  // Set the piece's script word by hand. It must be in the linked line.
+  lw(input) {
+    const piece = selectedPiece();
+    const word = input.value.trim();
+    if (word && !has(scriptLineOf(piece)?.t || '', word)) {
+      app.message = `“${word}” is not in that line.`;
+      return draw();
+    }
+    piece.word = word;
+    piece.off = false;
+    piece.src = word ? 'script' : 'idea';
+    commitChange();
+  },
+
+  // Add a piece of the chosen type at center stage. It is the designer's idea, not the script's.
+  addp(input, scene) {
+    const type = input.value;
+    if (!type) return;
+    const piece = mk(type, TYPES[type][0], 0, 30, 0, ...NEW_PIECE_PAINT, 'idea', '');
+    scene.pieces.push(piece);
+    app.selectedPieceId = piece.id;
+    commitChange();
+    scrollPanelToTop();
+  },
+};
+
+// ---------- buttons (click) ----------
+
+byId('panel').addEventListener('click', async e => {
+  const button = e.target.closest('button');
+  if (!button) return;
+  const data = button.dataset;
+  const scene = currentScene();
+  if (data.find) {
+    app.selectedPieceId = +data.find;
+    app.tab = 'set';
+    draw();
+    scrollPanelToTop();
+  } else if (data.c) setPieceField('c1', data.c);
+  else if (data.g) {
+    scene.l[app.lightIndex].c = data.g;
+    commitChange(scene.approved);
+  } else if (data.li) {
+    app.lightIndex = +data.li;
+    draw();
+  }
+  if (data.go) return openTestScene(+data.go);
+  // Own keys only, so a name like toString can never reach a built-in.
+  if (Object.hasOwn(PANEL_ACTIONS, data.a)) PANEL_ACTIONS[data.a](scene, selectedPiece(), button);
+});
+
+function openTestScene(index) {
+  app.sceneIndex = index;
+  app.selectedPieceId = 0;
+  app.lightIndex = 0;
+  app.editingLineId = 0;
+  if (app.scriptStatus !== 'read') app.scriptStatus = '';
+  draw();
+}
+
+// The build list as CSV, for this scene or all scenes together (shared pieces counted once).
+function buildListCsv() {
+  const scenes = app.buildScope === 'all' ? buildOnce(app.project.scenes).scenes : [currentScene()];
+  return csv(scenes, app.project.prices);
+}
+
+// Each takes (scene, selected piece, button).
+const PANEL_ACTIONS = {
+  // The Undo button in the message after a change.
+  undo() {
+    goToHistory(app.historyIndex - 1);
+  },
+
+  // ----- the test plays (Score tab) -----
+
+  // Open the three test plays. The person's project is kept in browser storage until Back.
+  tests() {
+    try {
+      localStorage.setItem(STORAGE.beforeTests, JSON.stringify(app.project));
+    } catch {}
+    app.project = clean({
+      name: 'Test plays',
+      stage: [360, 240],
+      prices: app.project.prices,
+      scenes: Object.keys(TESTS).map(testScene),
+    });
+    resetNextId();
+    app.sceneIndex = 0;
+    app.selectedPieceId = 0;
+    app.lightIndex = 0;
+    commitChange(true);
+  },
+
+  back() {
+    try {
+      app.project = clean(JSON.parse(localStorage.getItem(STORAGE.beforeTests)));
+      localStorage.removeItem(STORAGE.beforeTests);
+    } catch {
+      return;
+    }
+    resetNextId();
+    app.sceneIndex = 0;
+    app.selectedPieceId = 0;
+    commitChange(true);
+  },
+
+  live(scene) {
+    readScript(scene.test);
+  },
+
+  // ----- the script (Script tab) -----
+
+  edit(scene, piece, button) {
+    app.editingLineId = +button.dataset.id;
+    draw();
+    byId('le')?.focus();
+  },
+
+  cancelEdit() {
+    app.editingLineId = 0;
+    draw();
+  },
+
+  saveLine(scene) {
+    const line = scene.text.find(l => l.id === app.editingLineId);
+    if (line) editLine(line, byId('le').value);
+  },
+
+  open() {
+    openAny();
+  },
+
+  read() {
+    readScript();
+  },
+
+  stop() {
+    stopReading();
+  },
+
+  // Keep the pasted script, and go back to the sample project.
+  reset() {
+    const draft = app.project.draft;
+    app.project = sample();
+    app.project.draft = draft;
+    resetNextId();
+    app.sceneIndex = 0;
+    app.selectedPieceId = 0;
+    commitChange();
+  },
+
+  // ----- the selected piece (Set tab) -----
+
+  goline(scene, piece) {
+    app.tab = 'script';
+    app.editingLineId = 0;
+    draw();
+    byId('L' + piece.line)?.scrollIntoView({ block: 'center' });
+  },
+
+  // The script no longer matches the piece: offer to change the script to match.
+  fix(scene, piece) {
+    askScript(piece, piece.type);
+  },
+
+  none() {
+    app.selectedPieceId = 0;
+    draw();
+    scrollPanelToTop();
+  },
+
+  // Paint every piece of the same type (or every wall) to match this one.
+  same(scene, piece) {
+    const matches = other =>
+      other.type === piece.type || (WALL_LIKE.test(other.type) && WALL_LIKE.test(piece.type));
+    for (const other of scene.pieces.filter(matches)) {
+      other.c1 = piece.c1;
+      other.c2 = piece.c2;
+    }
+    commitChange();
+  },
+
+  copy(scene, piece) {
+    const copy = {
+      ...piece,
+      id: ids.next++,
+      name: (piece.name + ' copy').slice(0, 60),
+      x: piece.x + COPY_OFFSET,
+      z: piece.z + COPY_OFFSET,
+    };
+    scene.pieces.push(copy);
+    app.selectedPieceId = copy.id;
+    commitChange();
+  },
+
+  // Removing a piece the script names asks about the script first.
+  del(scene, piece) {
+    if (piece.word && scene.text.some(line => has(line.t, piece.word))) return askScript(piece, '');
+    scene.pieces = scene.pieces.filter(p => p !== piece);
+    app.selectedPieceId = 0;
+    commitChange();
+    scrollPanelToTop();
+  },
+
+  // ----- lights (Lights tab). Lighting keeps the scene's build approval. -----
+
+  addl(scene) {
+    scene.l.push(L('Light ' + (scene.l.length + 1), '#ffffff', 0.7, 35, 0, 210, 180, 0, 0));
+    app.lightIndex = scene.l.length - 1;
+    commitChange(scene.approved);
+  },
+
+  dell(scene) {
+    scene.l.splice(app.lightIndex, 1);
+    app.lightIndex = 0;
+    commitChange(scene.approved);
+  },
+
+  // ----- the build (Build tab) -----
+
+  ok(scene) {
+    scene.approved = !scene.approved;
+    commitChange(true);
+  },
+
+  csv() {
+    saveOrDownload(fileName('csv'), buildListCsv(), 'text/csv');
+  },
+
+  // Tab-separated, without quotes, so it pastes into a spreadsheet's cells.
+  async copycsv() {
+    const message = byId('msg');
+    try {
+      await navigator.clipboard.writeText(buildListCsv().replace(/","/g, '"\t"').replace(/"/g, ''));
+      message.textContent = 'Copied. Paste it into a spreadsheet.';
+    } catch {
+      message.textContent = 'The browser blocked copying.';
+    }
+  },
+
+  // With a byte order mark, so spreadsheets read the arrows and accents correctly.
+  shiftcsv() {
+    saveOrDownload(
+      fileName('csv', 'shift plot'),
+      '\ufeff' + shiftCsv(app.project.scenes),
+      'text/csv',
+    );
+  },
+
+  pack(scene) {
+    saveOrDownload(fileName('zip'), pack(scene, exportContext()));
+  },
+
+  planpdf() {
+    printPdf('plans', 'Ground plans');
+  },
+
+  sheetpdf() {
+    printPdf('sheets', 'Build sheets');
+  },
+
+  // ----- project files and the AI key -----
+
+  save() {
+    if (platform.desktop) return saveDesk(false);
+    saveOrDownload(fileName('json'), JSON.stringify(app.project, null, 1), 'application/json');
+  },
+
+  // The key goes to the desktop app's main process, which encrypts it. The page never sees it again.
+  async savekey() {
+    const key = byId('aikey').value.trim();
+    if (!key) return;
+    try {
+      await platform.desktop.keys.set(app.aiProvider, key);
+      app.aiKeySaved = true;
+      app.scriptStatus = '';
+    } catch {
+      app.scriptStatus = 'The key could not be stored securely on this computer.';
+    }
+    draw();
+  },
+
+  async dropkey() {
+    try {
+      await platform.desktop.keys.clear(app.aiProvider);
+    } catch {}
+    app.aiKeySaved = false;
+    draw();
+  },
+};

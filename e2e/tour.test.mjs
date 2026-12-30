@@ -78,6 +78,17 @@ await run(
       'the screenshot asked where to save',
     );
     asked.length = 0;
+    // The Undo button in the message after a change undoes that change.
+    await js(change('#scene', '0'));
+    await js(tab('props'));
+    const props = `document.querySelectorAll('.list [data-prop]').length`;
+    const before = await js(props);
+    await js(click('[data-pa=find]'));
+    await wait(50);
+    ok((await js(props)) > before, 'props found in the first scene');
+    await js(click('#panel [data-a=undo]'));
+    await wait(50);
+    eq(await js(props), before, 'the message Undo button undoes the change');
     // Undo and redo everything the tour changed.
     for (let i = 0; i < 5; i++) await js(`document.getElementById('undo').click()`);
     for (let i = 0; i < 5; i++) await js(`document.getElementById('redo').click()`);

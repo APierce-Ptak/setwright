@@ -6,7 +6,7 @@ import { checkScene } from '../engine/check.js';
 import { ingest, clean } from '../engine/project.js';
 import { draftPrompt } from '../engine/prompt.js';
 import { repairScene } from '../engine/repair.js';
-import { app, platform, draw, commitChange, currentScene, resetNextId } from './state.js';
+import { app, platform, draw, commitChange, currentScene, resetNextId, STORAGE } from './state.js';
 
 export let readAbort = null;
 // Stop a script read or repair in progress. The current set is kept.
@@ -15,7 +15,7 @@ export const stopReading = () => readAbort?.abort();
 // script.
 export const AI_NAME = { anthropic: 'Claude', openai: 'ChatGPT' };
 try {
-  const v = localStorage.getItem('setstage.ai');
+  const v = localStorage.getItem(STORAGE.aiProvider);
   if (AI_NAME[v]) app.aiProvider = v;
 } catch {}
 export const checkKey = () =>

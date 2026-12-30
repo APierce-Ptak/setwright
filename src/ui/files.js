@@ -15,17 +15,12 @@ export async function printPdf(kind, what) {
     showMessage(what + ' were not saved.');
   }
 }
-export const fileName = x =>
-  (app.project.name.replace(/[^\p{L}\d _-]/gu, '').trim() || 'Set') +
-  (x === 'csv'
-    ? ' build list'
-    : x === 'zip'
-      ? ' production package'
-      : x === 'png'
-        ? ' stage view'
-        : ' project') +
-  '.' +
-  x;
+// The project's name made safe for a file name, or 'Set'.
+const projectTitle = () => app.project.name.replace(/[^\p{L}\d _-]/gu, '').trim() || 'Set';
+const DESCRIPTIONS = { csv: 'build list', zip: 'production package', png: 'stage view' };
+// A name to save a file as: '<project> build list.csv'. The description defaults by extension.
+export const fileName = (extension, description = DESCRIPTIONS[extension] ?? 'project') =>
+  `${projectTitle()} ${description}.${extension}`;
 export const showMessage = t => {
   byId('tag').textContent = t;
   setTimeout(() => showPieceTag(), 4000);
