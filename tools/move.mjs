@@ -125,6 +125,15 @@ for (const f of changed) {
   if (!dry) fs.writeFileSync(f, files.get(f));
 }
 
+// Code that only registers handlers exports nothing the old file uses, so TypeScript adds no
+// import for it, and it would never run. Nothing else catches this, so say it.
+const imported = new RegExp(`import[^;]*'[^']*/${target}'`).test(read(from));
+if (!imported)
+  console.log(
+    `Note: ${fromArg} does not import ${path.basename(to)}. If it must run (event handlers), ` +
+      `add: import './${path.basename(to)}';`,
+  );
+
 function declarationRange(name) {
   const statement = topLevelStatement(name);
   if (!statement) fail(`No top-level declaration named "${name}" in ${fromArg}.`);

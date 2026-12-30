@@ -1,6 +1,6 @@
 // Script reading with an AI service: the desktop app's own key, or claude.ai. Drafts a set, then asks the AI to repair what the set checker flags.
 
-import { TESTS } from '../engine/benchmark.js';
+import { TESTS } from '../engine/test-plays.js';
 import { checkScene } from '../engine/check.js';
 import { ingest, clean } from '../engine/project.js';
 import { draftPrompt } from '../engine/prompt.js';

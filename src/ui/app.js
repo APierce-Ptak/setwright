@@ -1,1082 +1,72 @@
-import { esc, clamp, num, hex, frac, ft, parseFt } from '../engine/units.js';
-import { MAT, matName, parts, TYPES } from '../engine/parts.js';
-import { rx, at, has, nouns, cap, swap } from '../engine/link.js';
-import { ids, mk, L, MOOD, mood, sample } from '../engine/sample.js';
+// Startup: loads every part of the screen, connects the desktop app or claude.ai, restores the
+// last project, and draws the first screen. Each part's own file says what it does.
+import { clamp, num, ft, parseFt } from '../engine/units.js';
+import { parts, TYPES } from '../engine/parts.js';
+import { nouns } from '../engine/link.js';
 import { clean } from '../engine/project.js';
-import { TESTS, testScene, score, RATE } from '../engine/benchmark.js';
+import { score } from '../engine/benchmark.js';
+import { TESTS } from '../engine/test-plays.js';
 import { takeoff } from '../engine/takeoff.js';
-import { csv, IO, pack, scriptText } from '../engine/exchange.js';
-import { buildOnce, shifts, shiftCsv } from '../engine/shift.js';
-import { findProps, propBroken, propsCsv, propWords, PROP_VOC } from '../engine/props.js';
-import { byId, scrollPanelToTop, showDialog, typeOptions } from './dom.js';
+import { pack, scriptText } from '../engine/exchange.js';
+import { byId } from './dom.js';
 import {
   app,
   commitChange,
-  currentScene,
   draw,
   exportContext,
-  goToHistory,
-  isLinkBroken,
   platform,
   resetNextId,
-  saveState,
-  sceneChecks,
-  sceneProps,
-  scriptLineOf,
-  selectedPiece,
-  selectedProp,
   setRedraw,
 } from './state.js';
-import {
-  scene3d,
-  cameraBasis,
-  fieldOfView,
-  canvas,
-  requestRender,
-  pick,
-  pointerOnPlane,
-  pointerRay,
-  gl,
-  renderNow,
-} from './view-3d.js';
-import { AI_NAME, stopReading, checkKey, readScript } from './reading.js';
-import {
-  fileName,
-  openAny,
-  openText,
-  printPdf,
-  saveDesk,
-  saveOrDownload,
-  showMessage,
-} from './files.js';
-import { askScript, editLine, fixArticle } from './script-links.js';
-// ---------- panel ----------
-const PAL = {
-  Victorian: ['#46624f', '#7c2531', '#2f3b5c', '#c9a24a', '#e2d8c0', '#6e4526'],
-  '1920s–30s': ['#1f4a4a', '#d7b46a', '#b9c7b5', '#2a2a2e', '#e9dcc6', '#9b4a3c'],
-  '1940s–50s': ['#9cc3b5', '#e7b8a8', '#f0e3b0', '#5f7f95', '#a33b32', '#f4efe4'],
-  '1970s': ['#b5651d', '#8a8b3c', '#d9a441', '#6b4a35', '#efe2c4', '#a34a28'],
-  Modern: ['#f4f4f2', '#c9cbc9', '#6d7376', '#2c2e30', '#7a9183', '#b8a48c'],
-};
-const GEL = [
-  ['Warm white', '#ffe6c2'],
-  ['Straw', '#ffd08a'],
-  ['Amber', '#ffa040'],
-  ['Rose', '#ff9fb0'],
-  ['Red', '#ff3b30'],
-  ['Steel blue', '#a9c4ff'],
-  ['Deep blue', '#4a6bff'],
-  ['Green', '#5fd38a'],
-];
-const money = v => '$' + Math.round(v).toLocaleString('en-US');
-const PANELS = {
-  script() {
-    const s = currentScene();
-    const seg = l => {
-      let out = '',
-        t = l.t,
-        ps = [
-          ...s.pieces
-            .filter(p => p.line === l.id && p.word && has(t, p.word))
-            .map(p => ({ p, i: at(t, p.word), w: p.word })),
-          ...sceneProps(s)
-            .filter(r => r.line === l.id && r.word && has(t, r.word))
-            .map(r => ({ r, i: at(t, r.word), w: r.word })),
-        ].sort((a, b) => a.i - b.i),
-        c = 0;
-      for (const { p, r, i, w } of ps) {
-        if (i < c) continue;
-        out +=
-          esc(t.slice(c, i)) +
-          (p
-            ? `<button class="lk ${isLinkBroken(p) ? 'bad' : ''}" data-find="${p.id}">`
-            : `<button class="lk pr" data-prop="${r.id}" title="Prop">`) +
-          esc(t.substr(i, w.length)) +
-          '</button>';
-        c = i + w.length;
-      }
-      return out + esc(t.slice(c));
-    };
-    return `<h2>${esc(s.title)}</h2>${
-      s.text.length
-        ? `<p class="s">Underlined words are pieces on stage; dotted ones are props. Edit a line and the set follows.${app.project.name === 'The Last Letter' ? ' Sample script written for this demo.' : s.test ? ' Set directions and key lines from the Project Gutenberg text.' : ''}</p><div class="scr">${s.text
-            .map(l => {
-              const also = s.pieces.filter(p => p.line === l.id && (!p.word || !has(l.t, p.word)));
-              return app.editingLineId === l.id
-                ? `<div class="ed"><textarea id="le" rows="3" aria-label="Edit script line">${esc(l.t)}</textarea><div class="row"><button class="go" data-a="saveLine">Save line</button><button data-a="cancelEdit">Cancel</button></div></div>`
-                : `<div class="ln" id="L${l.id}"><p>${seg(l)}${also.length ? `<br><small>Suggested from this: ${also.map(p => `<button class="lk" data-find="${p.id}">${esc(p.name)}</button>`).join(', ')}</small>` : ''}</p><button data-a="edit" data-id="${l.id}" aria-label="Edit line: ${esc(l.t)}">Edit</button></div>`;
-            })
-            .join('')}</div>`
-        : ''
-    }
-  <h3>Read another script</h3><p class="s">Paste a scene or a whole play. ${platform.desktop ? esc(AI_NAME[app.aiProvider]) : 'Claude'} drafts a set for each scene, follows any set description, and fills the gaps to suit the story and period.</p>
-  <button data-a="open">Open a script file: ${platform.desktop ? 'PDF, ' : ''}Final Draft, Fountain or text</button>
-  <textarea id="draft" aria-label="Script text" placeholder="INT. KITCHEN, 1958. MORNING.">${esc(app.project.draft)}</textarea>
-  ${app.scriptStatus === 'read' ? `<button data-a="stop">Stop reading</button><p role="status">${esc(app.readProgress || 'Reading the script. This can take a minute.')}</p>` : `<button class="go" data-a="read" ${platform.claudeAi || (platform.desktop && app.aiKeySaved) ? '' : 'disabled'}>Draft sets from this script</button>`}
-  ${app.scriptStatus && app.scriptStatus !== 'read' ? `<p role="alert">${esc(app.scriptStatus)}</p>` : ''}${platform.claudeAi || platform.desktop ? '' : `<p class="s">Script reading is not available in this copy yet. It works in the desktop app and the version on claude.ai.</p>`}
-  ${
-    platform.desktop
-      ? `<details ${app.aiKeySaved ? '' : 'open'}><summary>AI service: ${app.aiKeySaved ? esc(AI_NAME[app.aiProvider]) + ', key saved' : 'add a key to read scripts'}</summary>
-   <label>Service<select id="aiprov">${Object.entries(AI_NAME)
-     .map(
-       ([k, n]) => `<option value="${k}" ${k === app.aiProvider ? 'selected' : ''}>${n}</option>`,
-     )
-     .join('')}</select></label>
-   <label>API key<input id="aikey" type="password" autocomplete="off" spellcheck="false" placeholder="${app.aiKeySaved ? 'Saved. Paste a new key to replace it.' : 'Paste your API key'}"></label>
-   <div class="row"><button data-a="savekey">Save key</button>${app.aiKeySaved ? '<button data-a="dropkey">Remove key</button>' : ''}</div>
-   <p class="s">The key is encrypted by your computer and never leaves it except to reach ${esc(AI_NAME[app.aiProvider])}. While a script is read, its text goes to ${esc(AI_NAME[app.aiProvider])} and the cost is billed to your account.</p></details>`
-      : ''
-  }
-  <div class="row">${platform.fileSaver ? '<button data-a="save">Save project file</button>' : ''}<button data-a="open">Open project file</button></div><button data-a="reset">Go back to the sample</button>`;
-  },
-  set() {
-    const s = currentScene(),
-      p = selectedPiece(),
-      row = q =>
-        `<button data-find="${q.id}" aria-current="${q.id === app.selectedPieceId}"><span class="sw" style="background:${q.c1}"></span><span>${esc(q.name)}</span><small class="${isLinkBroken(q) ? 'warn' : ''}">${isLinkBroken(q) ? 'Check script' : q.word ? 'Script' : q.line ? 'Suggested' : 'No link'}</small></button>`;
-    const dim = (k, l) =>
-      `<label>${l}<input id="f-${k}" data-p="${k}" value="${esc(ft(p[k]))}"></label>`;
-    return (
-      (p
-        ? `<div class="row"><h2>${esc(p.name)}</h2><button class="x" data-a="none">Done</button></div>
-  ${sceneChecks()
-    .filter(c => c.ids.includes(p.id))
-    .map(
-      c =>
-        `<p class="why"><b class="${c.fix ? 'warn' : ''}">${c.fix ? 'Fix' : 'Check'}:</b> ${esc(c.text)}</p>`,
-    )
-    .join('')}
-  <div class="why">${scriptLineOf(p) ? `<b>${p.word ? 'In the script' : 'Suggested from'}:</b> “${esc(scriptLineOf(p).t)}”` : '<b>Not linked to the script yet.</b>'}${p.why ? `<br>${esc(p.why)}` : ''}${isLinkBroken(p) ? `<br><b class="warn">The script still says “${esc(p.word)}”.</b>` : ''}
-   <div class="row" style="margin-top:8px">${scriptLineOf(p) ? '<button data-a="goline">Go to line</button>' : ''}${isLinkBroken(p) ? '<button class="go" data-a="fix">Update script</button>' : ''}</div></div>
-  <label>Change this piece to<select id="chg">${typeOptions(p.type)}</select></label>
-  <details><summary>Script link</summary><label>Line<select id="lk"><option value="0">None</option>${s.text.map(l => `<option value="${l.id}" ${l.id === p.line ? 'selected' : ''}>${esc(l.t.slice(0, 90))}</option>`).join('')}</select></label><label>Word for this piece in that line<input id="lw" value="${esc(p.word)}"></label></details>
-  <div class="row"><label>${p.type === 'platform' || p.type === 'steps' ? 'Top paint' : 'Main paint'}<input type="color" id="c1" data-p="c1" value="${p.c1}"></label><label>${p.type === 'chair' || p.type === 'bench' ? 'Seat color' : 'Trim paint'}<input type="color" id="c2" data-p="c2" value="${p.c2}"></label></div>
-  <div class="row"><label>Main code<input id="h1" data-p="c1" value="${p.c1}"></label><label>Trim code<input id="h2" data-p="c2" value="${p.c2}"></label></div>
-  <label>Period palette<select id="pal">${Object.keys(PAL)
-    .map(k => `<option ${k === app.paletteName ? 'selected' : ''}>${k}</option>`)
-    .join('')}</select></label>
-  <div class="chips">${PAL[app.paletteName].map(c => `<button style="background:${c}" data-c="${c}" aria-label="Use ${c} as main paint" title="${c}"></button>`).join('')}</div>
-  <button data-a="same">Paint all ${esc(TYPES[p.type][0].toLowerCase())} pieces to match</button>
-  <div class="g3">${dim('w', 'Width')}${dim('h', 'Height')}${/flat|door|window|arch$/.test(p.type) ? '' : dim('d', 'Depth')}</div>
-  <div class="g3">${dim('x', 'From center')}${dim('z', 'To audience')}${dim('y', 'Off floor')}</div>
-  <label>Turn <span id="rv">${Math.round(p.rot)}°</span><input type="range" id="rot" data-p="rot" min="-180" max="180" step="5" value="${p.rot > 180 ? p.rot - 360 : p.rot}"></label>
-  ${/flat|door|window|bench|arch$/.test(p.type) ? `<label class="ck"><input type="checkbox" id="det" data-p="detail" ${p.detail === 'wainscot' ? 'checked' : ''}>${p.type === 'bench' ? 'Upholstered' : 'Wood paneling and cornice'}</label>` : ''}
-  <label class="ck"><input type="checkbox" id="own" data-p="owned" ${p.owned ? 'checked' : ''}>Already in stock, leave off the build list</label>
-  <div class="row"><button data-a="copy">Duplicate</button><button data-a="del">Remove</button></div>`
-        : `<h2>Pieces on stage</h2><p class="s">Select a piece here or in the 3D view. Drag a selected piece to move it.</p>${checkList(s)}`) +
-      `<label>Add a piece<select id="addp"><option value="">Choose what to add</option>${Object.entries(
-        TYPES,
-      )
-        .map(([k, v]) => `<option value="${k}">${v[0]}</option>`)
-        .join('')}</select></label>
-  <div class="list">${s.pieces.map(row).join('')}</div>
-  <h3>Stage size</h3><div class="row"><label>Width<input id="sw" data-st="0" value="${esc(ft(app.project.stage[0]))}"></label><label>Depth<input id="sd" data-st="1" value="${esc(ft(app.project.stage[1]))}"></label></div>`
-    );
-  },
-  light() {
-    const s = currentScene(),
-      l = s.l[(app.lightIndex = Math.min(app.lightIndex, s.l.length - 1))],
-      r = (k, n, a, b, st, f) =>
-        `<label>${n} <span>${f(l[k])}</span><input type="range" id="l-${k}" data-l="${k}" min="${a}" max="${b}" step="${st}" value="${l[k]}"></label>`,
-      pc = v => Math.round(v * 100) + '%',
-      F = v => ft(v);
-    return `<h2>Lights</h2><label>Start from a look<select id="mood"><option value="">Choose a look</option>${Object.keys(
-      MOOD,
-    )
-      .map(k => `<option>${k}</option>`)
-      .join('')}</select></label>
-  <label>Room glow <span>${pc(s.amb)}</span><input type="range" id="amb" min="0" max="1" step=".02" value="${s.amb}"></label>
-  <div class="list">${s.l.map((q, i) => `<button data-li="${i}" aria-current="${i === app.lightIndex}"><span class="sw" style="background:${q.c}"></span><span>${esc(q.n)}</span><small>${q.on ? pc(q.i) : 'Off'}</small></button>`).join('')}</div>
-  <div class="row"><button data-a="addl" ${s.l.length > 5 ? 'disabled' : ''}>Add light</button><button data-a="dell" ${s.l.length < 2 ? 'disabled' : ''}>Remove light</button></div>
-  <h3>${esc(l.n)}</h3><div class="row"><label class="ck"><input type="checkbox" id="lon" data-l="on" ${l.on ? 'checked' : ''}>On</label><label>Color<input type="color" id="lc" data-l="c" value="${l.c}"></label></div>
-  <div class="chips">${GEL.map(([n, c]) => `<button style="background:${c}" data-g="${c}" aria-label="${n}" title="${n}"></button>`).join('')}</div>
-  ${r('i', 'Brightness', 0, 2, 0.05, pc)}${r('b', 'Beam angle', 10, 90, 1, v => v + '°')}
-  <h3>Where it hangs</h3>${r('x', 'Left to right', -300, 300, 6, F)}${r('y', 'Height', 24, 320, 6, F)}${r('z', 'Back to audience', -300, 300, 6, F)}<h3>Where it points</h3>${r('tx', 'Left to right', -200, 200, 6, F)}${r('tz', 'Back to audience', -160, 160, 6, F)}`;
-  },
-  score() {
-    const s = currentScene(),
-      ts = app.project.scenes.filter(x => x.test);
-    let prev = null;
-    try {
-      prev = localStorage.getItem('setbuilder.prev');
-    } catch {}
-    if (!ts.length)
-      return `<h2>Test against real plays</h2><p>Three public domain scenes, each with an answer key taken from the script: one with lots of set detail, one with some, and one with very little.</p><button class="go" data-a="tests">Open the three test plays</button><p class="s">Your current project is kept. You can return to it from this tab.</p>`;
-    const nm = {
-        found: 'Script items on stage',
-        placed: 'In the right place',
-        linked: 'Linked to the script',
-        design: 'Works as a stage set',
-      },
-      T = TESTS[s.test],
-      q = T && score(s, app.project.stage),
-      ln = l => s.text.find(x => x.id === l)?.t || '';
-    return `<h2>Scorecard</h2><div class="list">${ts
-      .map(x => {
-        const k = score(x, app.project.stage);
-        return `<button data-go="${app.project.scenes.indexOf(x)}" aria-current="${x === s}"><b style="font-size:26px;width:58px;text-align:right">${k.all}</b><span>${esc(TESTS[x.test].title.split(/, Act|:/)[0])}<br><small>${TESTS[x.test].detail}${x.live ? ', drafted live' : ', first draft'}</small></span></button>`;
-      })
-      .join('')}</div>
-  ${
-    q
-      ? `<h3>${esc(s.title)}</h3><div class="bars">${Object.entries(q.g)
-          .map(
-            ([k, [a, b]]) =>
-              `<div><span>${nm[k]}</span><b>${a} of ${b}</b><i><u style="width:${(a / b) * 100}%"></u></i></div>`,
-          )
-          .join(
-            '',
-          )}</div><p class="s">The score out of 100 is the average of these four. ${q.old < q.key.length ? `With the first version's pieces, only ${q.old} of ${q.key.length} items could have been built.` : ''}</p>
-  <button class="go" data-a="live" ${platform.claudeAi && app.scriptStatus !== 'read' ? '' : 'disabled'}>${app.scriptStatus === 'read' ? 'Drafting this scene' : 'Draft this scene again with Claude'}</button>${app.scriptStatus === 'read' ? '<button data-a="stop">Stop</button>' : ''}${app.scriptStatus && app.scriptStatus !== 'read' ? `<p role="alert">${esc(app.scriptStatus)}</p>` : ''}<p class="s">Claude gets only the script lines, not the answer key. This is the fairest test. Undo brings back the current set.</p>
-  <h3>What the script asks for</h3><table><tbody>${q.key.map(k => `<tr><td>${esc(k.n)}<br><small>“${esc(ln(k.l).length > 70 ? ln(k.l).slice(0, 68) + '…' : ln(k.l))}”</small></td><td class="n ${k.placed ? '' : 'warn'}">${k.placed ? 'Yes' : k.found ? 'Wrong place' : 'Missing'}</td></tr>`).join('')}</tbody></table>
-  <h3>Does it work as a set?</h3><table><tbody>${q.design.map(k => `<tr><td>${k.n}${k.ok ? '' : `<br><small>${k.b.slice(0, 4).map(esc).join('; ')}</small>`}</td><td class="n ${k.ok ? '' : 'warn'}">${k.ok ? 'Yes' : 'No'}</td></tr>`).join('')}</tbody></table>
-  <h3>Compare with the video</h3><p><a href="${T.video.url}" target="_blank" rel="noopener">${esc(T.video.what)}</a></p>${T.video.notes.map(([t, u, n]) => `<p class="why">${esc(t)} <a href="${u}" target="_blank" rel="noopener">${esc(n)}</a></p>`).join('')}
-  <p class="s">Watch it, then rate how close this set comes. 5 means just as effective, even if the design is different.</p><div class="rate">${RATE.map((n, i) => `<label>${n}<select id="rt${i}" data-r="${i}"><option value="0">Not rated</option>${[1, 2, 3, 4, 5].map(v => `<option ${s.rate[i] === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`).join('')}</div>${s.rate.some(Boolean) ? `<p><b>Your video rating: ${(s.rate.filter(Boolean).reduce((a, b) => a + b, 0) / s.rate.filter(Boolean).length).toFixed(1)} of 5</b></p>` : ''}`
-      : '<p>Select a test play above.</p>'
-  }
-  ${prev ? '<button data-a="back">Return to my project</button>' : ''}`;
-  },
-  build() {
-    const s = currentScene(),
-      once = app.buildScope === 'all' ? buildOnce(app.project.scenes) : null,
-      t = takeoff(once ? once.scenes : [s], app.project.prices),
-      ok = app.buildScope === 'all' ? app.project.scenes.every(x => x.approved) : s.approved;
-    return `<div class="row"><h2>${ok ? 'Approved for build' : 'Draft build list'}</h2>${app.buildScope === 'scene' ? `<button class="x ${ok ? '' : 'go'}" data-a="ok">${ok ? 'Reopen' : 'Approve set'}</button>` : ''}</div>
-  <label>Show<select id="scope"><option value="scene">This scene</option><option value="all" ${app.buildScope === 'all' ? 'selected' : ''}>All scenes together</option></select></label>
-  <p><span class="big" id="tot">${money(t.total)}</span><br><span class="s">Placeholder prices, before tax and labor. Type your supplier's price in any row.</span></p>
-  ${once?.reused ? `<p class="why"><b>Counted once:</b> ${once.reused} piece${once.reused > 1 ? 's appear' : ' appears'} again in a later scene and ${once.reused > 1 ? 'are' : 'is'} not built twice. A piece counts as the same when its type and size match and its name or paint matches.</p>` : ''}
-  ${t.warn.length ? `<p class="why"><b>Have a technical director check:</b> ${t.warn.map(esc).join(', ')}. These carry people or stand tall. This tool does not verify strength.</p>` : ''}
-  <h3>To buy</h3><table><thead><tr><th>Item</th><th class="n">Qty</th><th class="n">Each, $</th><th class="n">Total</th></tr></thead><tbody>${t.items.map((i, n) => `<tr><td>${i.c ? `<span class="sw" style="background:${i.c};display:inline-block;width:14px;height:14px;vertical-align:-2px"></span> ` : ''}${esc(i.n)}</td><td class="n">${i.q}</td><td class="n"><input id="pr${n}" inputmode="decimal" aria-label="Price of ${esc(i.n)}" data-k="${esc(i.k)}" value="${+i.p.toFixed(2)}"></td><td class="n">${money(i.q * i.p)}</td></tr>`).join('')}</tbody></table>
-  <p class="s">Paint covers ${Math.round(t.area)} sq ft, two coats. Screws, glue and braces are estimates.</p>
-  <div class="row">${platform.fileSaver ? '<button class="go" data-a="csv">Download as CSV</button>' : ''}<button data-a="copycsv">Copy build list</button></div><p class="s" id="msg" role="status"></p>
-  ${once && app.project.scenes.length > 1 ? sceneChanges() : ''}
-  <h3>Hand off to other tools</h3><p class="s">One .zip for this scene, with a file for each department.</p><table><tbody>${IO.filter(
-    x => x.who,
-  )
-    .map(x => `<tr><td><b>${x.file}</b><br><small>${x.what}</small></td><td>${x.who}</td></tr>`)
-    .join(
-      '',
-    )}</tbody></table>${platform.fileSaver ? '<button class="go" data-a="pack">Download production package</button>' : ''}${platform.desktop ? '<button data-a="planpdf">Save ground plans for every scene (PDF, 11 × 17)</button><button data-a="sheetpdf">Save build sheets for every piece (PDF, 11 × 17)</button>' : ''}
-  <h3>Plywood layouts</h3><p class="s">Each block is a 4 × 8 ft sheet, with ⅛ in saw cuts allowed.</p>${t.lay.map(([m, b]) => `<div><b>${MAT[m]}</b>, ${b.length} sheet${b.length > 1 ? 's' : ''}</div><div class="sheets">${b.map(x => `<svg viewBox="-.5 -.5 97 49" role="img" aria-label="Sheet with ${x.c.length} parts"><rect width="96" height="48" fill="none" stroke="currentColor" stroke-width=".5"/>${x.c.map(([X, Y, a, c]) => `<rect x="${X}" y="${Y}" width="${a}" height="${c}" fill="#d9b382" stroke="#4a3319" stroke-width=".5"/>${a > 16 && c > 6 ? `<text x="${X + a / 2}" y="${Y + c / 2 + 1.6}" font-size="4.6" text-anchor="middle" fill="#2a1c0c">${frac(a)}×${frac(c)}</text>` : ''}`).join('')}</svg>`).join('')}</div>`).join('')}
-  <h3>Cut list</h3>${[...new Set(t.cuts.map(c => c.s + '|' + c.p))]
-    .map(k => {
-      const c = t.cuts.filter(c => c.s + '|' + c.p === k);
-      return `<table><thead><tr><th colspan="3">${esc(c[0].p)}${app.buildScope === 'all' ? ` <small>${esc(c[0].s)}</small>` : ''}</th></tr></thead><tbody>${c.map(c => `<tr><td style="width:36px">${c.q}</td><td>${esc(c.n)}<br><small>${esc(matName(c.m))}</small></td><td class="n">${c.size.map(v => frac(v) + '"').join(' × ')}</td></tr>`).join('')}</tbody></table>`;
-    })
-    .join('')}`;
-  },
-};
-// ---------- Props tab: hand props, each linked to the script line that calls for it ----------
-PANELS.props = function () {
-  const s = currentScene(),
-    ps = sceneProps(s),
-    p = selectedProp(),
-    line = p && s.text.find(l => l.id === p.line),
-    bad = p && propBroken(p, s.text);
-  const status = q =>
-    propBroken(q, s.text)
-      ? '<small class="warn">Check script</small>'
-      : `<small>${q.word ? 'Script' : 'Suggested'}</small>`;
-  const row = q =>
-    `<button data-prop="${q.id}" aria-current="${q.id === app.selectedPropId}"><span>${esc(q.name)}</span><small>${esc(q.who)}</small>${status(q)}</button>`;
-  const f = (k, l, ph = '') =>
-    `<label>${l}<input data-pp="${k}" value="${esc(p[k])}" placeholder="${esc(ph)}"></label>`;
-  return (
-    (p
-      ? `<div class="row"><h2>${esc(p.name)}</h2><button class="x" data-pa="done">Done</button></div>
-  <div class="why">${line ? `<b>${p.word ? 'In the script' : 'Suggested from'}:</b> “${esc(line.t)}”` : '<b>Not linked to the script yet.</b>'}${p.also?.length ? `<br>Also in line${p.also.length > 1 ? 's' : ''} ${p.also.join(', ')}.` : ''}${p.why ? `<br>${esc(p.why)}` : ''}${bad ? `<br><b class="warn">The script no longer says “${esc(p.word)}”.</b>` : ''}
-   ${line ? '<div class="row" style="margin-top:8px"><button data-pa="goline">Go to line</button></div>' : ''}</div>
-  ${f('name', 'Name')}${f('who', 'Used by', 'Character')}${f('preset', 'Starts at', 'On the writing desk, stage left')}
-  <label>Notes<textarea data-pp="notes" rows="3">${esc(p.notes)}</textarea></label>
-  <label class="ck"><input type="checkbox" data-pp="owned" ${p.owned ? 'checked' : ''}>Already in stock</label>
-  <details><summary>Script link</summary><label>Line<select data-pp="line"><option value="0">None</option>${s.text.map(l => `<option value="${l.id}" ${l.id === p.line ? 'selected' : ''}>${esc(l.t.slice(0, 90))}</option>`).join('')}</select></label>${f('word', 'Word for this prop in that line')}</details>
-  <div class="row"><button data-pa="del">Remove prop</button></div>`
-      : `<h2>Props</h2><p class="s">Things the actors carry or use, each linked to the line that calls for it. In the script they have a dotted underline.</p>`) +
-    `<div class="row"><button data-pa="find">Find props in the script</button><button data-pa="add">Add a prop</button></div>
-  <div class="list">${ps.map(row).join('')}</div>${ps.length ? '' : '<p class="s">No props in this scene yet.</p>'}
-  <h3>Props list</h3><p class="s">Every scene: each prop, who uses it, its script line and where it starts.</p><button data-pa="csv">Save props list for a spreadsheet</button>`
-  );
-};
-byId('panel').addEventListener('click', async e => {
-  const t = e.target.closest('button');
-  if (!t) return;
-  const d = t.dataset,
-    s = currentScene();
-  if (d.prop) {
-    app.selectedPropId = +d.prop;
-    app.tab = 'props';
-    draw();
-    scrollPanelToTop();
-    return;
-  }
-  if (!d.pa) return;
-  const p = selectedProp();
-  if (d.pa === 'done') {
-    app.selectedPropId = 0;
-    draw();
-    scrollPanelToTop();
-  } else if (d.pa === 'goline') {
-    app.tab = 'script';
-    app.editingLineId = 0;
-    draw();
-    byId('L' + p.line)?.scrollIntoView({ block: 'center' });
-  } else if (d.pa === 'find') {
-    const n = findProps(s.text, sceneProps(s));
-    n.forEach(q => {
-      q.id = ids.next++;
-      sceneProps(s).push(q);
-    });
-    commitChange(
-      true,
-      n.length
-        ? `Found ${n.length} prop${n.length > 1 ? 's' : ''} in the script.`
-        : 'No new props found in this scene’s script.',
-    );
-  } else if (d.pa === 'add') {
-    const q = {
-      id: ids.next++,
-      name: 'New prop',
-      line: 0,
-      word: '',
-      also: [],
-      who: '',
-      preset: '',
-      notes: '',
-      owned: false,
-      src: 'idea',
-      why: '',
-      off: false,
-    };
-    sceneProps(s).push(q);
-    app.selectedPropId = q.id;
-    commitChange(true);
-    scrollPanelToTop();
-  } else if (d.pa === 'del') {
-    if (
-      p.word &&
-      s.text.some(l => has(l.t, p.word)) &&
-      (await showDialog(
-        'The script still mentions this',
-        `<p>You're removing the prop <b>${esc(p.name)}</b>, but the script says “${esc(p.word)}”. The script will not change.</p>`,
-        [
-          ['del', 'Remove the prop'],
-          ['cancel', 'Cancel'],
-        ],
-      )) !== 'del'
-    )
-      return draw();
-    s.props = sceneProps(s).filter(q => q !== p);
-    app.selectedPropId = 0;
-    commitChange(true);
-  } else if (d.pa === 'csv')
-    saveOrDownload(
-      (app.project.name.replace(/[^\p{L}\d _-]/gu, '').trim() || 'Set') + ' props list.csv',
-      propsCsv(app.project.scenes),
-      'text/csv',
-    );
-});
-byId('panel').addEventListener('change', async e => {
-  const t = e.target,
-    k = t.dataset.pp,
-    p = selectedProp();
-  if (!k || !p) return;
-  const s = currentScene(),
-    v = t.type === 'checkbox' ? t.checked : t.value.trim();
-  if (k === 'line') {
-    p.line = +v;
-    const l = s.text.find(x => x.id === p.line);
-    p.word = l ? propWords(l.t).find(q => PROP_VOC[q.w] === p.name.toLowerCase())?.w || '' : '';
-    p.off = false;
-    p.src = p.word ? 'script' : 'idea';
-    return commitChange(true);
-  }
-  if (k === 'word') {
-    const l = s.text.find(x => x.id === p.line);
-    if (!v || has(l?.t || '', v)) {
-      p.word = v;
-      p.off = false;
-      p.src = v ? 'script' : 'idea';
-      return commitChange(true);
-    }
-    app.message = `“${v}” is not in that line.`;
-    return draw();
-  }
-  if (k === 'name' && v && p.word && !has(v, p.word)) {
-    const l = s.text.find(x => x.id === p.line);
-    // Renaming a prop away from its script word: offer to change the script too. Always ask first.
-    if (l && has(l.t, p.word)) {
-      const nw = v.toLowerCase(),
-        next = fixArticle(
-          l.t.replace(
-            new RegExp(rx(p.word).source, 'iu'),
-            (m, a, b) => a + (b[0] === b[0].toUpperCase() ? cap(nw) : nw),
-          ),
-          nw,
-        );
-      const c = await showDialog(
-        'Change the script too?',
-        `<p>You renamed the prop to <b>${esc(v)}</b>. The script says “${esc(p.word)}”.</p><label>Was: ${esc(l.t)}<textarea id="pln" rows="2">${esc(next)}</textarea></label>`,
-        [
-          ['both', 'Change prop and script'],
-          ['prop', 'Change prop only'],
-          ['cancel', 'Cancel'],
-        ],
-      );
-      if (c === 'cancel' || !c) return draw();
-      if (c === 'both') {
-        const nt = byId('pln').value.trim().slice(0, 800);
-        if (nt) {
-          l.t = nt;
-          p.word = has(nt, nw) ? nt.substr(at(nt, nw), nw.length) : '';
-          p.src = p.word ? 'script' : 'idea';
-        }
-      }
-    }
-  }
-  p[k] = k === 'owned' ? !!v : String(v).slice(0, k === 'notes' ? 300 : k === 'preset' ? 120 : 60);
-  commitChange(true);
-});
-// Redraw the side panel, the scene list and the 3D view from the app state.
-function drawScreen() {
-  byId('scene').innerHTML = app.project.scenes
-    .map(
-      (s, i) =>
-        `<option value="${i}" ${i === app.sceneIndex ? 'selected' : ''}>${esc(s.title)}</option>`,
-    )
-    .join('');
-  document
-    .querySelectorAll('[data-t]')
-    .forEach(b => b.setAttribute('aria-selected', b.dataset.t === app.tab));
-  byId('undo').disabled = app.historyIndex < 1;
-  byId('redo').disabled = app.historyIndex >= app.history.length - 1;
-  const el = byId('panel'),
-    y = el.scrollTop,
-    f = document.activeElement?.id;
-  el.innerHTML =
-    (app.message
-      ? `<div class="why row" role="status"><span>${esc(app.message)}</span><button class="x" data-a="undo">Undo</button></div>`
-      : '') + PANELS[app.tab]();
-  el.scrollTop = y;
-  if (f && el.contains(byId(f))) byId(f).focus({ preventScroll: true });
-  scene3d();
-}
-// ---------- panel events ----------
-document.querySelector('nav').onclick = e => {
-  const t = e.target.dataset.t;
-  if (t) {
-    app.tab = t;
-    app.message = '';
-    app.editingLineId = 0;
-    draw();
-    scrollPanelToTop();
-  }
-};
-byId('scene').onchange = e => {
-  app.message = '';
-  app.editingLineId = 0;
-  app.sceneIndex = +e.target.value;
-  app.selectedPieceId = 0;
-  app.lightIndex = 0;
-  draw();
-  scrollPanelToTop();
-};
-byId('undo').onclick = () => goToHistory(app.historyIndex - 1);
-byId('redo').onclick = () => goToHistory(app.historyIndex + 1);
-const setPieceField = (k, v, live) => {
-  const p = selectedPiece();
-  if (!p) return;
-  const [, , a, b] = TYPES[p.type],
-    i = { w: 0, h: 1, d: 2 }[k];
-  if (k === 'c1' || k === 'c2') p[k] = hex(v, p[k]);
-  else if (k === 'detail') p.detail = v ? 'wainscot' : 'plain';
-  else if (k === 'owned') p.owned = v;
-  else if (k === 'rot') p.rot = +v;
-  else {
-    const n = parseFt(v);
-    if (Number.isFinite(n))
-      p[k] =
-        i !== undefined
-          ? clamp(n, a[i], b[i])
-          : k === 'y'
-            ? clamp(n, 0, 120)
-            : clamp(
-                n,
-                -app.project.stage[k === 'x' ? 0 : 1] / 2,
-                app.project.stage[k === 'x' ? 0 : 1] / 2,
-              );
-  }
-  live ? scene3d() : commitChange();
-};
-byId('panel').addEventListener('input', e => {
-  const t = e.target,
-    d = t.dataset;
-  if (t.id === 'draft') {
-    app.project.draft = t.value;
-    saveState();
-    return;
-  }
-  if (t.type !== 'color' && t.type !== 'range') return;
-  if (d.p) {
-    setPieceField(d.p, t.value, true);
-    if (d.p === 'rot') byId('rv').textContent = t.value + '°';
-  } else if (d.l) {
-    currentScene().l[app.lightIndex][d.l] = d.l === 'c' ? t.value : +t.value;
-    scene3d();
-    showSliderValue(t, d.l);
-  } else if (t.id === 'amb') {
-    currentScene().amb = +t.value;
-    scene3d();
-    showSliderValue(t, 'i');
-  }
-});
-const showSliderValue = (t, k) => {
-  const s = t.parentNode.querySelector('span');
-  if (s)
-    s.textContent =
-      k === 'i' ? Math.round(t.value * 100) + '%' : k === 'b' ? t.value + '°' : ft(+t.value);
-};
-byId('panel').addEventListener('change', e => {
-  const t = e.target,
-    d = t.dataset;
-  if (d.p) setPieceField(d.p, t.type === 'checkbox' ? t.checked : t.value);
-  else if (d.l) {
-    currentScene().l[app.lightIndex][d.l] =
-      d.l === 'on' ? t.checked : d.l === 'c' ? t.value : +t.value;
-    commitChange(currentScene().approved);
-  } else if (t.id === 'amb') commitChange(currentScene().approved);
-  else if (t.id === 'mood' && t.value) {
-    Object.assign(currentScene(), mood(t.value));
-    app.lightIndex = 0;
-    commitChange(currentScene().approved);
-  } else if (t.id === 'pal') {
-    app.paletteName = t.value;
-    draw();
-  } else if (t.id === 'scope') {
-    app.buildScope = t.value;
-    draw();
-  } else if (d.r) {
-    const s = currentScene();
-    s.rate = RATE.map((_, i) => (i === +d.r ? +t.value || 0 : s.rate[i] || 0));
-    commitChange(true);
-  } else if (t.id === 'chg') {
-    const p = selectedPiece();
-    if (p.word && currentScene().text.some(l => has(l.t, p.word))) askScript(p, t.value);
-    else {
-      swap(p, t.value);
-      p.name = TYPES[t.value][0];
-      commitChange();
-    }
-  } else if (t.id === 'lk') {
-    const p = selectedPiece();
-    p.line = +t.value;
-    p.off = false;
-    p.word = nouns(scriptLineOf(p)?.t || '').find(n => n.t === p.type)?.w || '';
-    p.src = p.word ? 'script' : 'idea';
-    commitChange();
-  } else if (t.id === 'lw') {
-    const p = selectedPiece(),
-      w = t.value.trim();
-    if (!w || has(scriptLineOf(p)?.t || '', w)) {
-      p.word = w;
-      p.off = false;
-      p.src = w ? 'script' : 'idea';
-      commitChange();
-    } else {
-      app.message = `“${w}” is not in that line.`;
-      draw();
-    }
-  } else if (t.id === 'addp' && t.value) {
-    const p = mk(t.value, TYPES[t.value][0], 0, 30, 0, '#8a8378', '#4a443c', 'idea', '');
-    currentScene().pieces.push(p);
-    app.selectedPieceId = p.id;
-    commitChange();
-    scrollPanelToTop();
-  } else if (d.st) {
-    const n = parseFt(t.value);
-    if (n) app.project.stage[+d.st] = clamp(n, +d.st ? 96 : 120, +d.st ? 480 : 720);
-    commitChange();
-  } else if (d.k) {
-    const n = parseFloat(t.value);
-    if (n >= 0) app.project.prices[d.k] = n;
-    commitChange(true);
-  }
-});
-byId('panel').addEventListener('click', async e => {
-  const t = e.target.closest('button');
-  if (!t) return;
-  const d = t.dataset,
-    s = currentScene();
-  if (d.find) {
-    app.selectedPieceId = +d.find;
-    app.tab = 'set';
-    draw();
-    scrollPanelToTop();
-  } else if (d.c) setPieceField('c1', d.c);
-  else if (d.g) {
-    s.l[app.lightIndex].c = d.g;
-    commitChange(s.approved);
-  } else if (d.li) {
-    app.lightIndex = +d.li;
-    draw();
-  }
-  if (d.go) {
-    app.sceneIndex = +d.go;
-    app.selectedPieceId = 0;
-    app.lightIndex = 0;
-    app.editingLineId = 0;
-    app.scriptStatus = app.scriptStatus === 'read' ? app.scriptStatus : '';
-    draw();
-    return;
-  }
-  const p = selectedPiece(),
-    A = {
-      tests() {
-        try {
-          localStorage.setItem('setbuilder.prev', JSON.stringify(app.project));
-        } catch {}
-        app.project = clean({
-          name: 'Test plays',
-          stage: [360, 240],
-          prices: app.project.prices,
-          scenes: Object.keys(TESTS).map(testScene),
-        });
-        resetNextId();
-        app.sceneIndex = 0;
-        app.selectedPieceId = 0;
-        app.lightIndex = 0;
-        commitChange(true);
-      },
-      back() {
-        try {
-          app.project = clean(JSON.parse(localStorage.getItem('setbuilder.prev')));
-          localStorage.removeItem('setbuilder.prev');
-        } catch {
-          return;
-        }
-        resetNextId();
-        app.sceneIndex = 0;
-        app.selectedPieceId = 0;
-        commitChange(true);
-      },
-      live() {
-        readScript(s.test);
-      },
-      undo() {
-        goToHistory(app.historyIndex - 1);
-      },
-      edit() {
-        app.editingLineId = +d.id;
-        draw();
-        byId('le')?.focus();
-      },
-      cancelEdit() {
-        app.editingLineId = 0;
-        draw();
-      },
-      saveLine() {
-        const l = s.text.find(l => l.id === app.editingLineId);
-        if (l) editLine(l, byId('le').value);
-      },
-      goline() {
-        app.tab = 'script';
-        app.editingLineId = 0;
-        draw();
-        byId('L' + p.line)?.scrollIntoView({ block: 'center' });
-      },
-      fix() {
-        askScript(p, p.type);
-      },
-      none() {
-        app.selectedPieceId = 0;
-        draw();
-        scrollPanelToTop();
-      },
-      same() {
-        s.pieces.forEach(q => {
-          if (
-            q.type === p.type ||
-            (/flat|door|window|arch$/.test(q.type) && /flat|door|window|arch$/.test(p.type))
-          ) {
-            q.c1 = p.c1;
-            q.c2 = p.c2;
-          }
-        });
-        commitChange();
-      },
-      copy() {
-        const q = {
-          ...p,
-          id: ids.next++,
-          name: (p.name + ' copy').slice(0, 60),
-          x: p.x + 12,
-          z: p.z + 12,
-        };
-        s.pieces.push(q);
-        app.selectedPieceId = q.id;
-        commitChange();
-      },
-      del() {
-        if (p.word && s.text.some(l => has(l.t, p.word))) return askScript(p, '');
-        s.pieces = s.pieces.filter(q => q !== p);
-        app.selectedPieceId = 0;
-        commitChange();
-        scrollPanelToTop();
-      },
-      addl() {
-        s.l.push(L('Light ' + (s.l.length + 1), '#ffffff', 0.7, 35, 0, 210, 180, 0, 0));
-        app.lightIndex = s.l.length - 1;
-        commitChange(s.approved);
-      },
-      dell() {
-        s.l.splice(app.lightIndex, 1);
-        app.lightIndex = 0;
-        commitChange(s.approved);
-      },
-      ok() {
-        s.approved = !s.approved;
-        commitChange(true);
-      },
-      reset() {
-        const k = app.project.draft;
-        app.project = sample();
-        app.project.draft = k;
-        resetNextId();
-        app.sceneIndex = 0;
-        app.selectedPieceId = 0;
-        commitChange();
-      },
-      open() {
-        openAny();
-      },
-      read() {
-        readScript();
-      },
-      stop() {
-        stopReading();
-      },
-      async planpdf() {
-        printPdf('plans', 'Ground plans');
-      },
-      async sheetpdf() {
-        printPdf('sheets', 'Build sheets');
-      },
-      async savekey() {
-        const k = byId('aikey').value.trim();
-        if (!k) return;
-        try {
-          await platform.desktop.keys.set(app.aiProvider, k);
-          app.aiKeySaved = true;
-          app.scriptStatus = '';
-        } catch {
-          app.scriptStatus = 'The key could not be stored securely on this computer.';
-        }
-        draw();
-      },
-      async dropkey() {
-        try {
-          await platform.desktop.keys.clear(app.aiProvider);
-        } catch {}
-        app.aiKeySaved = false;
-        draw();
-      },
-      save() {
-        if (platform.desktop) return saveDesk(false);
-        saveOrDownload(fileName('json'), JSON.stringify(app.project, null, 1), 'application/json');
-      },
-      pack() {
-        saveOrDownload(fileName('zip'), pack(currentScene(), exportContext()));
-      },
-      csv() {
-        saveOrDownload(
-          fileName('csv'),
-          csv(
-            app.buildScope === 'all' ? buildOnce(app.project.scenes).scenes : [currentScene()],
-            app.project.prices,
-          ),
-          'text/csv',
-        );
-      },
-      shiftcsv() {
-        saveOrDownload(
-          (app.project.name.replace(/[^\p{L}\d _-]/gu, '').trim() || 'Set') + ' shift plot.csv',
-          '\ufeff' + shiftCsv(app.project.scenes),
-          'text/csv',
-        );
-      },
-      async copycsv() {
-        try {
-          await navigator.clipboard.writeText(
-            csv(
-              app.buildScope === 'all' ? buildOnce(app.project.scenes).scenes : [currentScene()],
-              app.project.prices,
-            )
-              .replace(/","/g, '"\t"')
-              .replace(/"/g, ''),
-          );
-          byId('msg').textContent = 'Copied. Paste it into a spreadsheet.';
-        } catch {
-          byId('msg').textContent = 'The browser blocked copying.';
-        }
-      },
-    };
-  if (d.a) A[d.a]();
-});
-// Scene changes for the Build tab: one block per change, strikes first, positions in stage directions.
-function sceneChanges() {
-  return `<h3>Scene changes</h3><p class="s">What the crew strikes, sets and moves between scenes. Stage left and right are the actor's, facing the audience; distances are from center.</p>
-  ${shifts(app.project.scenes)
-    .map(
-      c => `<details><summary>${esc(c.from)} → ${esc(c.to)}: ${c.moves.length ? `${c.moves.length} change${c.moves.length > 1 ? 's' : ''}` : 'no changes'}${c.stays ? `, ${c.stays} stay${c.stays > 1 ? '' : 's'} put` : ''}</summary>
-   <table><tbody>${c.moves.map(m => `<tr><td><b>${m.do}</b></td><td>${esc(m.piece)}</td><td><small>${esc(m.do === 'Strike' ? m.from : m.do === 'Set' ? m.to : `${m.from} → ${m.to}`)}</small></td></tr>`).join('')}</tbody></table></details>`,
-    )
-    .join('')}
-  ${platform.fileSaver ? '<button data-a="shiftcsv">Save shift plot for a spreadsheet</button>' : ''}`;
-}
-// The Set check list: each problem selects the piece it is about.
-function checkList(s) {
-  const c = sceneChecks(s);
-  if (!c.length)
-    return `<p class="why"><b>Set check:</b> nothing overlaps, every entrance is clear, everything fits on the stage, the audience can see the entrances and the pieces the script names, and every piece links to the script.</p>`;
-  return `<h3>Set check: ${c.length} to look at</h3><div class="list">${c.map(x => `<button data-find="${x.ids[0]}"><span class="${x.fix ? 'warn' : ''}">${x.fix ? 'Fix' : 'Check'}</span><span>${esc(x.text)}</span></button>`).join('')}</div>
-  <p class="s">Sightlines are a guide: twenty seats across a raked house, eye height fixed, no balcony and no heads in front. The tool does not check structural strength.</p>`;
-}
+import { checkKey } from './reading.js';
+import { openAny, openText, showMessage } from './files.js';
+import { drawScreen, PANELS } from './panels.js';
+// These two only register event handlers, so they are imported for that alone.
+import './panel-events.js';
+import './controls-3d.js';
+
+const SAVED_PROJECT_KEY = 'setbuilder.v2'; // browser storage: the project, after every change
+const SEEN_TESTS_KEY = 'setbuilder.tests'; // browser storage: the Score tab was shown once
+
 byId('file').onchange = async e => {
-  const f = e.target.files[0];
+  const file = e.target.files[0];
   e.target.value = '';
-  if (f) openText(f.name, await f.text());
-};
-if (platform.desktop) {
-  platform.fileSaver = {
-    async save({ filename, data }) {
-      if (
-        (await platform.desktop.saveFile(filename, new Uint8Array(await data.arrayBuffer()))) ===
-        'saved'
-      )
-        showMessage('Saved.');
-    },
-  };
-  checkKey();
-  byId('panel').addEventListener('change', e => {
-    if (e.target.id === 'aiprov') {
-      app.aiProvider = e.target.value;
-      try {
-        localStorage.setItem('setstage.ai', app.aiProvider);
-      } catch {}
-      app.aiKeySaved = false;
-      checkKey();
-      draw();
-    }
-  });
-  platform.desktop.onMenu((cmd, arg) => {
-    if (cmd === 'progress') {
-      app.readProgress =
-        arg?.parts > 1
-          ? `Reading part ${arg.part} of ${arg.parts}. Each part can take a minute or two.`
-          : '';
-      if (app.scriptStatus === 'read' && app.tab === 'script') draw();
-    } else if (cmd === 'open') openAny();
-    else if (cmd === 'restore') {
-      try {
-        app.project = clean(JSON.parse(arg));
-        resetNextId();
-        app.sceneIndex = 0;
-        app.selectedPieceId = 0;
-        app.scriptStatus = '';
-        commitChange(true, 'Unsaved work restored.');
-      } catch {
-        showMessage('The unsaved work could not be restored.');
-      }
-    }
-  });
-}
-const activePointers = new Map();
-let drag = null,
-  moved = 0,
-  pinch = 0,
-  pressedHit = null;
-const pan = (dx, dy) => {
-  const { b } = cameraBasis(),
-    k = (app.camera.dist * 2 * Math.tan(fieldOfView() / 2)) / canvas.clientHeight;
-  app.camera.t = app.camera.t.map((v, i) =>
-    clamp(v - b.x[i] * dx * k + b.y[i] * dy * k, -500, 500),
-  );
-  requestRender();
-};
-const zoom = f => {
-  app.camera.dist = clamp(app.camera.dist * f, 50, 1200);
-  requestRender();
-};
-canvas.addEventListener('pointerdown', e => {
-  canvas.setPointerCapture(e.pointerId);
-  activePointers.set(e.pointerId, [e.clientX, e.clientY]);
-  canvas.focus({ preventScroll: true });
-  if (activePointers.size > 1) {
-    drag = null;
-    pinch = 0;
-    moved = 99;
-    return;
-  }
-  moved = 0;
-  const h = pick(e);
-  pressedHit = h;
-  const p = selectedPiece();
-  if (h && p && h.id === app.selectedPieceId && !e.shiftKey && e.button === 0) {
-    let q = pointerOnPlane(e, h.y);
-    if (q && Math.abs(pointerRay(e).d[1]) > 0.03) drag = { y: h.y, dx: p.x - q[0], dz: p.z - q[1] };
-  }
-});
-canvas.addEventListener('pointermove', e => {
-  const l = activePointers.get(e.pointerId);
-  if (!l) {
-    const h = pick(e);
-    canvas.classList.toggle('mv', !!h && h.id === app.selectedPieceId);
-    return;
-  }
-  const dx = e.clientX - l[0],
-    dy = e.clientY - l[1];
-  if (activePointers.size === 2) {
-    const o = [...activePointers].find(([k]) => k !== e.pointerId)[1],
-      n = Math.hypot(e.clientX - o[0], e.clientY - o[1]);
-    if (pinch) zoom(pinch / n);
-    pinch = n;
-    pan(dx / 2, dy / 2);
-    activePointers.set(e.pointerId, [e.clientX, e.clientY]);
-    return;
-  }
-  moved += Math.abs(dx) + Math.abs(dy);
-  activePointers.set(e.pointerId, [e.clientX, e.clientY]);
-  if (moved < 5) return;
-  if (drag) {
-    const q = pointerOnPlane(e, drag.y),
-      p = selectedPiece();
-    if (q && p) {
-      p.x = clamp(
-        Math.round((q[0] + drag.dx) / 3) * 3,
-        -app.project.stage[0] / 2,
-        app.project.stage[0] / 2,
-      );
-      p.z = clamp(
-        Math.round((q[1] + drag.dz) / 3) * 3,
-        -app.project.stage[1] / 2,
-        app.project.stage[1] / 2,
-      );
-      scene3d();
-    }
-  } else if (e.shiftKey || e.buttons & 6) pan(dx, dy);
-  else {
-    app.camera.az -= dx * 0.35;
-    app.camera.el = clamp(app.camera.el + dy * 0.3, -2, 90);
-    requestRender();
-  }
-});
-const onPointerUp = e => {
-  if (!activePointers.delete(e.pointerId)) return;
-  pinch = 0;
-  if (moved < 5 && e.type === 'pointerup') {
-    app.selectedPieceId = pressedHit?.id || 0;
-    app.tab = 'set';
-    draw();
-    scrollPanelToTop();
-  } else if (drag && moved >= 5) commitChange();
-  drag = null;
-};
-canvas.addEventListener('pointerup', onPointerUp);
-canvas.addEventListener('pointercancel', onPointerUp);
-canvas.addEventListener('contextmenu', e => e.preventDefault());
-canvas.addEventListener(
-  'wheel',
-  e => {
-    e.preventDefault();
-    zoom(Math.exp(clamp(e.deltaY, -120, 120) * 0.0014));
-  },
-  { passive: false },
-);
-canvas.addEventListener('keydown', e => {
-  const k = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key],
-    p = selectedPiece();
-  if (k) {
-    e.preventDefault();
-    if (p) {
-      p.x = clamp(p.x + k[0] * 3, -app.project.stage[0] / 2, app.project.stage[0] / 2);
-      p.z = clamp(p.z + k[1] * 3, -app.project.stage[1] / 2, app.project.stage[1] / 2);
-      commitChange();
-    } else {
-      app.camera.az += k[0] * 6;
-      app.camera.el = clamp(app.camera.el - k[1] * 4, -2, 90);
-      requestRender();
-    }
-  } else if (e.key === '+' || e.key === '=') zoom(0.85);
-  else if (e.key === '-') zoom(1.18);
-});
-addEventListener('keydown', e => {
-  if (
-    (e.metaKey || e.ctrlKey) &&
-    e.key.toLowerCase() === 'z' &&
-    !/^(text|)$/.test(e.target.type ?? 'x') &&
-    e.target.tagName !== 'TEXTAREA'
-  ) {
-    e.preventDefault();
-    goToHistory(app.historyIndex + (e.shiftKey ? 1 : -1));
-  }
-});
-const VIEW_PRESETS = {
-  house: [0, 6, 470],
-  three: [22, 13, 430],
-  plan: [0, 90, 520],
-  side: [90, 8, 470],
-  back: [200, 16, 470],
-};
-byId('views').onclick = e => {
-  const b = e.target.closest('button');
-  if (!b) return;
-  const v = VIEW_PRESETS[b.dataset.v];
-  if (v) {
-    [app.camera.az, app.camera.el, app.camera.dist] = v;
-    app.camera.dist *= Math.max(app.project.stage[0] / 360, app.project.stage[1] / 240);
-    app.camera.t = v[1] === 90 ? [0, 0, 0] : [0, 48, -22];
-    requestRender();
-  } else if (b.dataset.z) zoom(+b.dataset.z);
-  else if (b.id in app.viewOptions) {
-    app.viewOptions[b.id] = !app.viewOptions[b.id];
-    b.setAttribute('aria-pressed', app.viewOptions[b.id]);
-    scene3d();
-  }
-};
-byId('shot').onclick = () => {
-  if (!gl) return;
-  const k = app.selectedPieceId;
-  app.selectedPieceId = 0;
-  scene3d();
-  renderNow();
-  canvas.toBlob(b => {
-    app.selectedPieceId = k;
-    scene3d();
-    saveOrDownload(fileName('png'), b);
-  }, 'image/png');
+  if (file) openText(file.name, await file.text());
 };
 
-// ---------- start ----------
-function start(d) {
+if (platform.desktop) connectDesktop();
+window.claude?.hot?.snapshot?.(() => ({
+  P: app.project,
+  si: app.sceneIndex,
+  tab: app.tab,
+  view: app.camera,
+}));
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
+connectClaudeAi();
+if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) exposeEngineForConsole();
+
+// Restore the last project, or claude.ai's hot-reload snapshot (hotData), then draw.
+function start(hotData) {
   setRedraw(drawScreen);
   try {
-    const j = d?.P || JSON.parse(localStorage.getItem('setbuilder.v2') || 'null');
-    if (j) {
-      app.project = clean(j);
+    const saved = hotData?.P || JSON.parse(localStorage.getItem(SAVED_PROJECT_KEY) || 'null');
+    if (saved) {
+      app.project = clean(saved);
       app.selectedPieceId = 0;
     }
   } catch {}
-  if (!d) {
+  if (!hotData) {
+    // The first visit opens on the Score tab, once.
     try {
-      if (!localStorage.getItem('setbuilder.tests')) {
+      if (!localStorage.getItem(SEEN_TESTS_KEY)) {
         app.tab = 'score';
-        localStorage.setItem('setbuilder.tests', '1');
+        localStorage.setItem(SEEN_TESTS_KEY, '1');
       }
     } catch {}
-  }
-  if (d) {
-    app.sceneIndex = clamp(num(d.si, 0), 0, app.project.scenes.length - 1);
-    if (PANELS[d.tab]) app.tab = d.tab;
-    if (d.view) app.camera = d.view;
+  } else {
+    app.sceneIndex = clamp(num(hotData.si, 0), 0, app.project.scenes.length - 1);
+    if (PANELS[hotData.tab]) app.tab = hotData.tab;
+    if (hotData.view) app.camera = hotData.view;
   }
   resetNextId();
   app.history = [JSON.stringify(app.project)];
@@ -1088,29 +78,78 @@ function start(d) {
     platform.desktop.ready();
   }
 }
-window.claude?.hot?.snapshot?.(() => ({
-  P: app.project,
-  si: app.sceneIndex,
-  tab: app.tab,
-  view: app.camera,
-}));
-window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data);
-window.claude
-  ?.use?.('sample')
-  .then(s => {
-    platform.claudeAi = s;
-    if (app.tab === 'script') draw();
-  })
-  .catch(() => {});
-window.claude
-  ?.use?.('downloads')
-  .then(s => {
-    platform.fileSaver = s;
-    byId('shot').hidden = !s;
+
+// The desktop app: saving files, the AI service choice, and messages from its menu.
+function connectDesktop() {
+  const desktop = platform.desktop;
+  platform.fileSaver = {
+    async save({ filename, data }) {
+      const bytes = new Uint8Array(await data.arrayBuffer());
+      if ((await desktop.saveFile(filename, bytes)) === 'saved') showMessage('Saved.');
+    },
+  };
+  checkKey();
+  byId('panel').addEventListener('change', e => {
+    if (e.target.id !== 'aiprov') return;
+    app.aiProvider = e.target.value;
+    try {
+      localStorage.setItem('setstage.ai', app.aiProvider);
+    } catch {}
+    app.aiKeySaved = false;
+    checkKey();
     draw();
-  })
-  .catch(() => {});
-if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname))
+  });
+  desktop.onMenu((command, arg) => {
+    if (command === 'progress') {
+      app.readProgress =
+        arg?.parts > 1
+          ? `Reading part ${arg.part} of ${arg.parts}. Each part can take a minute or two.`
+          : '';
+      if (app.scriptStatus === 'read' && app.tab === 'script') draw();
+    } else if (command === 'open') {
+      openAny();
+    } else if (command === 'restore') {
+      restoreUnsavedWork(arg);
+    }
+  });
+}
+
+// After a crash, the desktop app offers the recovery copy; arg is its project JSON.
+function restoreUnsavedWork(json) {
+  try {
+    app.project = clean(JSON.parse(json));
+    resetNextId();
+    app.sceneIndex = 0;
+    app.selectedPieceId = 0;
+    app.scriptStatus = '';
+    commitChange(true, 'Unsaved work restored.');
+  } catch {
+    showMessage('The unsaved work could not be restored.');
+  }
+}
+
+// Inside claude.ai: its AI service reads scripts, and its downloads save files.
+function connectClaudeAi() {
+  window.claude
+    ?.use?.('sample')
+    .then(service => {
+      platform.claudeAi = service;
+      if (app.tab === 'script') draw();
+    })
+    .catch(() => {});
+  window.claude
+    ?.use?.('downloads')
+    .then(service => {
+      platform.fileSaver = service;
+      byId('shot').hidden = !service;
+      draw();
+    })
+    .catch(() => {});
+}
+
+// In the local browser preview only: window.__t gives the browser console the engine, for
+// trying things by hand. Nothing in the app uses it.
+function exposeEngineForConsole() {
   window.__t = {
     score,
     takeoff,
@@ -1125,3 +164,4 @@ if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname))
     ft,
     P: () => app.project,
   };
+}

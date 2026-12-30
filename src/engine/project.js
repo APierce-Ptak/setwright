@@ -3,7 +3,7 @@ import { clamp, num, hex } from './units.js';
 import { TYPES } from './parts.js';
 import { has } from './link.js';
 import { MOOD, mood } from './sample.js';
-import { TESTS } from './benchmark.js';
+import { TESTS } from './test-plays.js';
 import { cleanProps } from './props.js';
 export function clean(j) {
   // every project, saved, opened or written by Claude, passes through here

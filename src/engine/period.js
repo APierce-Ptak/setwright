@@ -1,7 +1,7 @@
 // Period test: how much period detail can the AI get right from a script alone?
 // The AI writes a "period brief" for each test play. scorePeriod() checks it against PERIOD_KEY.
 // Code does the scoring, never the AI.
-import { TESTS } from './benchmark.js';
+import { TESTS } from './test-plays.js';
 
 const CONF = { type: 'string', enum: ['low', 'medium', 'high'] },
   S = { type: 'string' },
