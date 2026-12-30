@@ -71,6 +71,8 @@ export async function readScript(testPlay) {
       stage: app.project.stage,
       draft: app.project.draft,
       prices: app.project.prices,
+      stock: app.project.stock,
+      budget: app.project.budget,
     });
     if (!project.scenes.some(scene => scene.pieces.length)) throw Error('empty');
     if (testPlay) replaceTestScene(project.scenes[0], sceneToReplace, testPlay);

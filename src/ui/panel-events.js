@@ -12,7 +12,8 @@ import { TESTS } from '../engine/test-plays.js';
 import { productionPackage, buildCsv } from '../engine/exchange.js';
 import { hasWord, changeType, pieceWords } from '../engine/link.js';
 import { TYPES } from '../engine/parts.js';
-import { clean } from '../engine/project.js';
+import { clean, cleanStockEntry } from '../engine/project.js';
+import { stockEntry } from '../engine/stock.js';
 import { lightingMood, makePiece, pieceIds, makeLight, sample } from '../engine/sample.js';
 import { buildOnce, shiftCsv } from '../engine/shift.js';
 import { esc, validColor, parseFeetAndInches, clamp, feetAndInches } from '../engine/units.js';
@@ -161,6 +162,7 @@ byId('panel').addEventListener('change', e => {
   else if (data.r) setRating(scene, +data.r, +input.value || 0);
   else if (data.st) setStageSize(+data.st, parseFeetAndInches(input.value));
   else if (data.k) setPrice(data.k, parseFloat(input.value));
+  else if (data.sk) setStockField(data.sk, input.value);
   else if (Object.hasOwn(FIELD_CHANGES, input.id)) FIELD_CHANGES[input.id](input, scene);
 });
 
@@ -184,6 +186,18 @@ function setStageSize(dimension, inches) {
 
 function setPrice(itemKey, dollars) {
   if (dollars >= 0) app.project.prices[itemKey] = dollars;
+  commitKeepingApproval();
+}
+
+// One field of a stock entry, from data-sk 'index:field'. Sizes are in feet and inches; the entry
+// goes back through the same checks as an opened file. Stock changes the cost, not the set, so
+// approval stays.
+function setStockField(indexAndField, text) {
+  const [index, field] = indexAndField.split(':');
+  const entry = app.project.stock[+index];
+  if (!entry || !['width', 'height', 'depth', 'count'].includes(field)) return;
+  const value = field === 'count' ? parseFloat(text) : parseFeetAndInches(text);
+  if (value >= 0) app.project.stock[+index] = cleanStockEntry({ ...entry, [field]: value });
   commitKeepingApproval();
 }
 
@@ -301,7 +315,7 @@ function openTestScene(index) {
 // The build list as CSV, for this scene or all scenes together (shared pieces counted once).
 function buildListCsv() {
   const scenes = app.buildScope === 'all' ? buildOnce(app.project.scenes).scenes : [currentScene()];
-  return buildCsv(scenes, app.project.prices);
+  return buildCsv(scenes, app.project.prices, app.project.stock);
 }
 
 // Each takes (scene, selected piece, button).
@@ -326,7 +340,9 @@ const PANEL_ACTIONS = {
     app.project = clean({
       name: 'Test plays',
       stage: [360, 240],
+      // The shop's prices and stock carry over to the test plays.
       prices: app.project.prices,
+      stock: app.project.stock,
       scenes: Object.keys(TESTS).map(testScene),
     });
     resetNextId();
@@ -418,7 +434,7 @@ const PANEL_ACTIONS = {
   // Keep the pasted script, and go back to the sample project.
   reset() {
     const draft = app.project.draft;
-    app.project = sample();
+    app.project = clean(sample());
     app.project.draft = draft;
     resetNextId();
     app.sceneIndex = 0;
@@ -503,6 +519,27 @@ const PANEL_ACTIONS = {
 
   csv() {
     saveOrDownload(fileName('csv'), buildListCsv(), 'text/csv');
+  },
+
+  // New stock starts at a common size: 4 x 8 ft flats, or 8 x 4 ft platform decks.
+  addstock(scene, piece, button) {
+    const kind = button.dataset.kind === 'platform' ? 'platform' : 'flat';
+    const size = kind === 'flat' ? { height: 96 } : { depth: 48 };
+    app.project.stock.push(
+      cleanStockEntry({ kind, width: kind === 'flat' ? 48 : 96, ...size, count: 1 }),
+    );
+    commitKeepingApproval();
+  },
+
+  // "We own these": a stock size this build uses, as many as it needs.
+  ownsize(scene, piece, button) {
+    app.project.stock.push(cleanStockEntry(stockEntry(button.dataset.key, +button.dataset.count)));
+    commitKeepingApproval();
+  },
+
+  rmstock(scene, piece, button) {
+    app.project.stock.splice(+button.dataset.i, 1);
+    commitKeepingApproval();
   },
 
   drivers() {

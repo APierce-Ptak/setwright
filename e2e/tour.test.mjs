@@ -149,6 +149,22 @@ await run(
       !(await js(`document.getElementById('panel').textContent`)).includes('Whole show:'),
       'cleared',
     );
+    // Stock the shop owns comes off the build list, and removing it puts the cost back.
+    const total = `document.getElementById('tot').textContent`;
+    const built = await js(total);
+    await js(click('[data-a=ownsize]'));
+    await wait(50);
+    ok((await js(`document.querySelector('#panel summary').textContent`)) !== '', 'stock box');
+    ok(
+      (await js(`document.getElementById('panel').textContent`)).match(
+        /[1-9]\d* units? from stock/,
+      ),
+      'units come from stock',
+    );
+    ok((await js(total)) !== built, 'stock lowers the total');
+    await js(click('[data-a=rmstock]'));
+    await wait(50);
+    eq(await js(total), built, 'removing the stock puts the cost back');
     // Undo and redo everything the tour changed.
     for (let i = 0; i < 5; i++) await js(`document.getElementById('undo').click()`);
     for (let i = 0; i < 5; i++) await js(`document.getElementById('redo').click()`);

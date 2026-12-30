@@ -1,6 +1,6 @@
 // Files other tools can open, bundled as the production package. Add a format by writing one
 // function and adding one entry to PACKAGE_FILES. context = { stage: [width, depth] in inches,
-// prices, name }. No DOM.
+// prices, stock: the shop's stock list, name }. No DOM.
 import { csvCell, linearRgb } from './units.js';
 import { MATERIALS, materialName } from './parts.js';
 import { WALL_TYPES } from './link.js';
@@ -13,8 +13,8 @@ import { breakdownCsv } from './breakdown.js';
 import { tapeOutCsv } from './tape-out.js';
 import { ascii, dxf, dxfNumber, dxfPolyline, dxfText } from './dxf.js';
 import { zip } from './zip.js';
-export function buildCsv(scenes, prices) {
-  const t = takeoff(scenes, prices),
+export function buildCsv(scenes, prices, stock = []) {
+  const t = takeoff(scenes, prices, stock),
     rows = [
       ['To buy', 'Quantity', 'Each', 'Total'],
       ...t.items.map(i => [i.n, i.q, i.p.toFixed(2), (i.q * i.p).toFixed(2)]),
@@ -90,7 +90,7 @@ function groundPlanDxf(scene, context) {
 function plywoodCutsDxf(scene, context) {
   const entities = [];
   let sheetTop = 0;
-  for (const [material, sheets] of takeoff([scene], context.prices).lay)
+  for (const [material, sheets] of takeoff([scene], context.prices, context.stock).lay)
     sheets.forEach((sheet, i) => {
       entities.push(
         dxfPolyline('SHEET', [
@@ -299,7 +299,7 @@ function buildSheetsHtml(scene, context) {
 
 // build-list.csv: Materials, prices and cut list.
 function buildListCsv(scene, context) {
-  return '\ufeff' + buildCsv([scene], context.prices);
+  return '\ufeff' + buildCsv([scene], context.prices, context.stock);
 }
 
 // props-list.csv: Hand props with script lines and who uses them.

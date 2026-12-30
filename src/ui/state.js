@@ -4,6 +4,7 @@
 import { checkScene } from '../engine/check.js';
 import { hasWord } from '../engine/link.js';
 import { pieceIds, sample } from '../engine/sample.js';
+import { clean } from '../engine/project.js';
 
 // Redraw the screen after a change. Startup plugs in the real drawing function, so code that
 // changes state can ask for a redraw without depending on the panels that do the drawing.
@@ -32,7 +33,7 @@ export const platform = {
 // Everything the screen remembers, in one place. Change it, then call commitChange() (an undoable
 // change to the project) or draw() (a change to what is shown).
 export const app = {
-  project: sample(), // the open project; saved, exported and undone as a whole
+  project: clean(sample()), // the open project; saved, exported and undone as a whole
   sceneIndex: 2,
   tab: 'script', // which panel tab is showing
   selectedPieceId: 0, // 0 when no piece is selected
@@ -144,5 +145,6 @@ export const isLinkBroken = piece =>
 export const exportContext = () => ({
   stage: app.project.stage,
   prices: app.project.prices,
+  stock: app.project.stock,
   name: app.project.name,
 });

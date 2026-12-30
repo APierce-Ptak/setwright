@@ -2,11 +2,12 @@
 // other tools, plywood layouts and the cut list. All numbers come from takeoff(); none are typed
 // here.
 import { budgetStatus, costByPiece } from '../engine/budget.js';
+import { sizesUsed, stockKey, stockLabel } from '../engine/stock.js';
 import { PACKAGE_FILES } from '../engine/exchange.js';
 import { MATERIALS, materialName } from '../engine/parts.js';
 import { buildOnce, shifts } from '../engine/shift.js';
 import { takeoff } from '../engine/takeoff.js';
-import { esc, formatFraction } from '../engine/units.js';
+import { esc, feetAndInches, formatFraction } from '../engine/units.js';
 import { when, each, flag, money } from './html.js';
 import { app, currentScene, platform } from './state.js';
 
@@ -25,7 +26,7 @@ export function buildPanel() {
   const scene = currentScene();
   const allScenes = app.buildScope === 'all';
   const { scenes, once } = scenesToBuild();
-  const list = takeoff(scenes, app.project.prices);
+  const list = takeoff(scenes, app.project.prices, app.project.stock);
   const approved = allScenes ? app.project.scenes.every(s => s.approved) : scene.approved;
   return `<div class="row"><h2>${approved ? 'Approved for build' : 'Draft build list'}</h2>${when(
     !allScenes,
@@ -38,6 +39,7 @@ export function buildPanel() {
   <p><span class="big" id="tot">${money(list.total)}</span><br><span class="s">Placeholder
     prices, before tax and labor. Type your supplier's price in any row.</span></p>
   ${budgetBox(allScenes ? list.total : null)}
+  ${stockBox(list, scenes)}
   ${when(once?.reused, countedOnceNote(once?.reused))}
   ${when(list.warn.length, technicalDirectorNote(list.warn))}
   ${toBuy(list)}
@@ -59,7 +61,8 @@ export function buildPanel() {
 function budgetBox(showTotal) {
   const budget = app.project.budget;
   const total =
-    showTotal ?? takeoff(buildOnce(app.project.scenes).scenes, app.project.prices).total;
+    showTotal ??
+    takeoff(buildOnce(app.project.scenes).scenes, app.project.prices, app.project.stock).total;
   const status = budgetStatus(total, budget);
   const verdict = !status
     ? ''
@@ -77,7 +80,9 @@ function budgetBox(showTotal) {
 // The pieces that add the most to the build list shown, and what plain walls would save. Worked
 // out on request: it runs the take-off again once per piece, too slow for every redraw.
 export function costDrivers() {
-  const rows = costByPiece(scenesToBuild().scenes, app.project.prices).filter(row => row.cost > 0);
+  const rows = costByPiece(scenesToBuild().scenes, app.project.prices, app.project.stock).filter(
+    row => row.cost > 0,
+  );
   if (!rows.length) return '<p class="s">Nothing here is built, so nothing adds cost.</p>';
   const paneled = rows.filter(row => row.plainSaves > 0);
   const plainTotal = paneled.reduce((sum, row) => sum + row.plainSaves, 0);
@@ -92,6 +97,51 @@ export function costDrivers() {
       `<p class="why"><b>Savings idea:</b> plain walls instead of paneling would save about
       ${money(plainTotal)} on ${paneled.map(row => esc(row.name)).join(', ')}.</p>`,
     )}`;
+}
+
+// The shop's stock list, editable, and the stock sizes this build uses with how many come from
+// stock. Open when the shop has entered stock.
+function stockBox(list, scenes) {
+  const stock = app.project.stock;
+  const fromStock = new Map(list.fromStock.map(size => [size.stock, size]));
+  const pulled = list.fromStock.reduce((sum, size) => sum + size.used, 0);
+  const used = sizesUsed(scenes);
+  return `<details${flag('open', stock.length)}><summary>Shop stock${when(
+    stock.length,
+    `: ${pulled} unit${pulled === 1 ? '' : 's'} from stock`,
+  )}</summary><p class="s">Hard flats and platform decks your shop already owns. A unit of exactly
+    the same size comes from stock: it is painted, not built. Each is used once.</p>${when(
+      stock.length,
+      `<table><thead><tr><th>Stock</th><th>Width</th><th>Height or depth</th><th class="n">How many
+      </th><th></th></tr></thead><tbody>${each(stock, stockRow)}</tbody></table>`,
+    )}<div class="row"><button data-a="addstock" data-kind="flat">Add stock flats</button><button
+    data-a="addstock" data-kind="platform">Add stock platform decks</button></div>${when(
+      used.length,
+      `<h4>Stock sizes this build uses</h4><table><thead><tr><th>Size</th><th class="n">Needed</th>
+      <th class="n">From stock</th><th></th></tr></thead><tbody>${each(
+        used,
+        size => `<tr><td>${esc(stockLabel(size.stock))}</td><td class="n">${size.count}</td>
+          <td class="n">${fromStock.get(size.stock)?.used ?? 0}</td><td>${when(
+            !fromStock.has(size.stock),
+            `<button class="x" data-a="ownsize" data-key="${esc(size.stock)}"
+              data-count="${size.count}">We own these</button>`,
+          )}</td></tr>`,
+      )}</tbody></table>`,
+    )}</details>`;
+}
+
+// One stock entry: its kind, sizes in feet and inches, a count, and Remove.
+function stockRow(entry, index) {
+  const other = entry.kind === 'flat' ? 'height' : 'depth';
+  const label = stockLabel(stockKey(entry));
+  const size = (field, value) =>
+    `<input data-sk="${index}:${field}" aria-label="${field} of ${label}" size="6"
+      value="${feetAndInches(value)}">`;
+  return `<tr><td>${entry.kind === 'flat' ? 'Hard flats' : 'Platform decks'}</td>
+    <td>${size('width', entry.width)}</td><td>${size(other, entry[other])}</td>
+    <td class="n"><input data-sk="${index}:count" inputmode="numeric" size="4"
+      aria-label="How many of ${label}" value="${entry.count}"></td>
+    <td><button class="x" data-a="rmstock" data-i="${index}">Remove</button></td></tr>`;
 }
 
 function countedOnceNote(reused) {
