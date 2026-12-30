@@ -199,6 +199,8 @@ export async function askScript(piece, newType) {
   if (removing) {
     scene.pieces = scene.pieces.filter(p => p !== piece);
     app.selectedPieceId = 0;
+    // Set only: the script stays as it was, even if a line was edited in the dialog.
+    if (choice === 'set') return commitChange(false, 'Piece removed. The script is unchanged.');
   } else if (choice === 'set') {
     swap(piece, newType);
     piece.name = TYPES[newType][0];

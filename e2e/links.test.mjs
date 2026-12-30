@@ -86,5 +86,17 @@ await run(async ({ js }) => {
   await steps(answer('cancel'), click('[data-a=none]'));
   ok((await js(pieceNames)).includes('Bushes'), 'cancel keeps the bushes');
 
+  // "Remove from set only" removes the piece and leaves the script alone, even if a line was
+  // edited in the dialog.
+  await steps(selectPiece('Bushes'), click('[data-a=del]'));
+  await steps(`document.getElementById('ln0').value='BOB is hiding somewhere.'`, answer('set'));
+  await steps(click('nav [data-t=script]'));
+  ok(
+    (await js(lineText(4))).startsWith('BOB is hiding in the bushes.'),
+    'set only leaves the script as it was',
+  );
+  await steps(click('nav [data-t=set]'));
+  ok(!(await js(pieceNames)).includes('Bushes'), 'set only removes the piece');
+
   ok(!asked.length, 'no native dialogs');
 });
