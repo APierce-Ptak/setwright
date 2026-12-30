@@ -21,7 +21,9 @@ export function scorePanel() {
   let savedProject = null;
   try {
     savedProject = localStorage.getItem(STORAGE.beforeTests);
-  } catch {}
+  } catch {
+    // Storage switched off: there is no saved project to offer going back to.
+  }
   const result = TESTS[scene.test] && score(scene, app.project.stage);
   return `<h2>Scorecard</h2><div class="list">${each(testScenes, s => scorecardRow(s, scene))}</div>
   ${result ? sceneResult(scene, result) : '<p>Select a test play above.</p>'}

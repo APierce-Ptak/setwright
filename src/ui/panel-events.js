@@ -307,7 +307,9 @@ const PANEL_ACTIONS = {
   tests() {
     try {
       localStorage.setItem(STORAGE.beforeTests, JSON.stringify(app.project));
-    } catch {}
+    } catch {
+      // KNOWN PROBLEM, to fix: if this fails the switch goes ahead and the project is lost.
+    }
     app.project = clean({
       name: 'Test plays',
       stage: [360, 240],
@@ -515,7 +517,9 @@ const PANEL_ACTIONS = {
   async dropkey() {
     try {
       await platform.desktop.keys.clear(app.aiProvider);
-    } catch {}
+    } catch {
+      // KNOWN PROBLEM, to fix: a failed removal still shows the key as removed.
+    }
     app.aiKeySaved = false;
     draw();
   },

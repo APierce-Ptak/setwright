@@ -28,7 +28,9 @@ let readAbort = null;
 try {
   const saved = localStorage.getItem(STORAGE.aiProvider);
   if (Object.hasOwn(AI_NAME, saved ?? '')) app.aiProvider = saved;
-} catch {}
+} catch {
+  // Storage switched off: start with the default service.
+}
 
 // Stop a script read or repair in progress. The current set is kept.
 export const stopReading = () => readAbort?.abort();
@@ -41,7 +43,7 @@ export const checkKey = () =>
       app.aiKeySaved = saved;
       if (app.tab === 'script') draw();
     })
-    .catch(() => {});
+    .catch(() => {}); // unknown is shown as no key saved, which asks for one
 
 // Read the script in the draft box and replace the project with the drafted set; or, given the
 // name of a test play, draft that play's scene again in place, to score the AI live.

@@ -43,7 +43,9 @@ const suggestedFileName = () => {
   let n = 'Untitled';
   try {
     n = String(JSON.parse(latestJson).name || n);
-  } catch {}
+  } catch {
+    // No readable name yet: suggest Untitled.
+  }
   return safeName(n + ' project.json', 'Untitled project.json');
 };
 
@@ -130,19 +132,21 @@ function schedule() {
         {
           backup: false,
         },
-      ).catch(() => {}),
+      ).catch(() => {}), // KNOWN PROBLEM, to fix: a failed recovery copy is not reported
     1500,
   );
 }
 function dropRecovery() {
   clearTimeout(recoveryTimer);
-  unlink(recoveryFile()).catch(() => {});
+  unlink(recoveryFile()).catch(() => {}); // already gone is fine
 }
 function dropRecoverySync() {
   clearTimeout(recoveryTimer);
   try {
     unlinkSync(recoveryFile());
-  } catch {}
+  } catch {
+    // Already gone is fine.
+  }
 }
 async function offerRecovery() {
   try {

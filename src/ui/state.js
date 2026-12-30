@@ -87,7 +87,10 @@ export const saveState = () => {
   const json = JSON.stringify(app.project);
   try {
     localStorage.setItem(STORAGE.project, json);
-  } catch {}
+  } catch {
+    // KNOWN PROBLEM, to fix: in a browser, full storage stops keeping the project with no word.
+    // (The desktop app saves real files, reported just below.)
+  }
   platform.desktop?.changed(json, app.nextChangeIsSaved);
   app.nextChangeIsSaved = false;
 };

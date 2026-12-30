@@ -36,7 +36,7 @@ export async function writeAtomic(path, data, { backup = true } = {}) {
       }
     }
   } catch (e) {
-    await unlink(tmp).catch(() => {});
+    await unlink(tmp).catch(() => {}); // tidy up if we can; the real error goes on below
     throw e;
   }
 }

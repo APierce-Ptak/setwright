@@ -53,7 +53,10 @@ function start(hotData) {
       app.project = clean(saved);
       app.selectedPieceId = 0;
     }
-  } catch {}
+  } catch {
+    // KNOWN PROBLEM, to fix: a saved project that cannot be read is replaced by the sample with
+    // no message. (Storage switched off also lands here, and the sample is right then.)
+  }
   if (!hotData) {
     // The first visit opens on the Score tab, once.
     try {
@@ -61,7 +64,9 @@ function start(hotData) {
         app.tab = 'score';
         localStorage.setItem(STORAGE.seenTests, '1');
       }
-    } catch {}
+    } catch {
+      // Storage switched off: the Score tab just opens first again next time.
+    }
   } else {
     app.sceneIndex = clamp(numberOr(hotData.si, 0), 0, app.project.scenes.length - 1);
     if (PANELS[hotData.tab]) app.tab = hotData.tab;
@@ -93,7 +98,9 @@ function connectDesktop() {
     app.aiProvider = e.target.value;
     try {
       localStorage.setItem(STORAGE.aiProvider, app.aiProvider);
-    } catch {}
+    } catch {
+      // Not remembered for next time; this session still uses the choice.
+    }
     app.aiKeySaved = false;
     checkKey();
     draw();
@@ -135,7 +142,7 @@ function connectClaudeAi() {
       platform.claudeAi = service;
       if (app.tab === 'script') draw();
     })
-    .catch(() => {});
+    .catch(() => {}); // not inside claude.ai, or it said no: reading is shown as unavailable
   window.claude
     ?.use?.('downloads')
     .then(service => {
@@ -143,7 +150,7 @@ function connectClaudeAi() {
       byId('shot').hidden = !service;
       draw();
     })
-    .catch(() => {});
+    .catch(() => {}); // as above: saving says it is unavailable
 }
 
 // In the local browser preview only: window.__t gives the browser console the engine, for

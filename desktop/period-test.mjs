@@ -142,7 +142,9 @@ async function main() {
   let old = '';
   try {
     old = await readFile(hist, 'utf8');
-  } catch {}
+  } catch {
+    // No history yet: this run starts it.
+  }
   // Practice runs are never added to the history, so made-up scores never sit beside real ones.
   if (!practice) {
     if (!old) await writeFile(hist, historyHeader() + '\r\n');
