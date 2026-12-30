@@ -252,10 +252,17 @@ The whole codebase was rewritten for people to read, on branch `cleanup/readable
 - Bugs fixed: "Remove from set only" saved script edits made in the dialog; a test opened example.com in the user's browser; tests popped up on screen.
 - New e2e: the script-to-set links (bushes to tree), props removal and words, build approval, arrow keys, the message Undo button.
 
-Known problems, to fix next in their own branch, each with a test that fails first:
-- Script reading on full plays (`tools/script-stress.mjs`): prop handler almost never found in stage-play formats; false props from dialogue ("watch", "ring", a teapot in Hamlet); a lowercase "scene" taken as a heading; hard-wrapped lines kept as separate script lines; prop finding takes 1-2 s on a full play.
-- Five swallowed errors marked `KNOWN PROBLEM` in the code: a corrupt saved project silently replaced by the sample; opening the test plays can lose the project; Remove key can show success after failing; full browser storage silently stops saving; a failed recovery copy is not reported.
-- The build-list CSV lacks formula protection for cells starting with a tab or line break (props and shift CSVs have it).
+Fixed on December 30 (branch `fix/script-reading`, each with a test that fails without it):
+- Props' handler in stage-play formats (cue lines, "NAME.", "Enter ..."): 2 of 124 found on five full plays, now 123 of 124.
+- Props come from stage directions; in dialogue only when named as a thing ("the key"). Macbeth 21 props to 17, the false ones gone. Grammatical figures of speech still pass (Hamlet's kettle): the AI draft handles meaning.
+- An elision apostrophe (murd'ring, o'er) no longer splits a word. Scene headings must start with a capital. Prop finding 3x faster.
+- An unreadable saved project is kept and reported; the test plays refuse to open if the project cannot be put aside; Remove key reports failure; full browser storage is reported once. (e2e `storage` covers the first two.)
+- `.gitattributes` had a byte-order mark that disabled its LF rule.
+
+Still to do:
+- Hard-wrapped pasted scripts keep each wrapped line as its own script line (PDF import joins them; pasted text does not).
+- A failed desktop recovery copy is not reported (`KNOWN PROBLEM` in desktop/main.mjs).
+- The build-list CSV lacks formula protection for cells starting with a tab or line break.
 
 Not tested: pressing Stop in the middle of an AI request; one e2e run failed once without a recorded reason and did not recur in five reruns (check-all now prints the failing scenario).
 
