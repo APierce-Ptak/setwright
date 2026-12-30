@@ -5,7 +5,7 @@
 // links hold.
 import { TYPES } from './parts.js';
 import { clamp, numberOr } from './units.js';
-import { checkScene, support } from './check.js';
+import { checkScene, standingHeight } from './check.js';
 
 export const REPAIR_ROUNDS = 2; // repair attempts per scene
 
@@ -59,7 +59,7 @@ export function applyMoves(s, moves, [W, Dp]) {
   for (const p of out.pieces)
     if (p.moved) {
       delete p.moved;
-      if (!['platform', 'steps', 'picture'].includes(p.type)) p.y = support(out, p);
+      if (!['platform', 'steps', 'picture'].includes(p.type)) p.y = standingHeight(out, p);
     }
   return out;
 }

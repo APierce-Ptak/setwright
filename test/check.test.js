@@ -3,7 +3,12 @@ import assert from 'node:assert/strict';
 import { TESTS, testScene } from '../src/engine/benchmark.js';
 import { clean } from '../src/engine/project.js';
 import { sample } from '../src/engine/sample.js';
-import { checkScene, sightlines, through, audienceSeats } from '../src/engine/check.js';
+import {
+  checkScene,
+  sightlines,
+  segmentPassesThrough,
+  audienceSeats,
+} from '../src/engine/check.js';
 
 const stage = [360, 240];
 const plays = () => clean({ name: 't', stage, scenes: Object.keys(TESTS).map(testScene) }).scenes;
@@ -71,17 +76,17 @@ test('a tall cabinet right in front of a door hides it; a stool does not', () =>
 
 test('segment and box test', () => {
   const b = { c: [0, 50, 0], s: [20, 100, 20], cos: 1, sin: 0 };
-  assert.equal(through([0, 50, -100], [0, 50, 100], b), true);
-  assert.equal(through([30, 50, -100], [30, 50, 100], b), false);
-  assert.equal(through([0, 50, -100], [0, 50, -20], b), false); // stops short
+  assert.equal(segmentPassesThrough([0, 50, -100], [0, 50, 100], b), true);
+  assert.equal(segmentPassesThrough([30, 50, -100], [30, 50, 100], b), false);
+  assert.equal(segmentPassesThrough([0, 50, -100], [0, 50, -20], b), false); // stops short
   const r = {
     c: [0, 50, 0],
     s: [100, 100, 4],
     cos: Math.cos(Math.PI / 2),
     sin: Math.sin(Math.PI / 2),
   }; // a wide thin wall turned 90 degrees
-  assert.equal(through([30, 50, -100], [30, 50, 100], r), false);
-  assert.equal(through([0, 50, -100], [0, 50, 100], r), true);
+  assert.equal(segmentPassesThrough([30, 50, -100], [30, 50, 100], r), false);
+  assert.equal(segmentPassesThrough([0, 50, -100], [0, 50, 100], r), true);
 });
 
 test('seats sit in front of the stage, spread across the house', () => {
