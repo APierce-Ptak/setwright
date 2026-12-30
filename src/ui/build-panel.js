@@ -25,7 +25,7 @@ export function buildPanel() {
   const scene = currentScene();
   const allScenes = app.buildScope === 'all';
   const { scenes, once } = scenesToBuild();
-  const list = takeoff(scenes, app.project.prices);
+  const list = takeoff(scenes, app.project.prices, app.project.stock);
   const approved = allScenes ? app.project.scenes.every(s => s.approved) : scene.approved;
   return `<div class="row"><h2>${approved ? 'Approved for build' : 'Draft build list'}</h2>${when(
     !allScenes,
@@ -59,7 +59,8 @@ export function buildPanel() {
 function budgetBox(showTotal) {
   const budget = app.project.budget;
   const total =
-    showTotal ?? takeoff(buildOnce(app.project.scenes).scenes, app.project.prices).total;
+    showTotal ??
+    takeoff(buildOnce(app.project.scenes).scenes, app.project.prices, app.project.stock).total;
   const status = budgetStatus(total, budget);
   const verdict = !status
     ? ''
@@ -77,7 +78,9 @@ function budgetBox(showTotal) {
 // The pieces that add the most to the build list shown, and what plain walls would save. Worked
 // out on request: it runs the take-off again once per piece, too slow for every redraw.
 export function costDrivers() {
-  const rows = costByPiece(scenesToBuild().scenes, app.project.prices).filter(row => row.cost > 0);
+  const rows = costByPiece(scenesToBuild().scenes, app.project.prices, app.project.stock).filter(
+    row => row.cost > 0,
+  );
   if (!rows.length) return '<p class="s">Nothing here is built, so nothing adds cost.</p>';
   const paneled = rows.filter(row => row.plainSaves > 0);
   const plainTotal = paneled.reduce((sum, row) => sum + row.plainSaves, 0);

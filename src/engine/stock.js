@@ -2,6 +2,7 @@
 // pieces can come from it instead of being built. Each stock unit is used once across the show.
 // Sizes come from parts(), so a unit matches only stock of exactly its size. No DOM.
 import { parts, stockSize } from './parts.js';
+import { feetAndInches } from './units.js';
 
 // A stock entry's size key: flats by width and height, platform decks by width and depth.
 export const stockKey = entry =>
@@ -45,4 +46,24 @@ export function pullFromStock(scenes, stock = []) {
     used: count - left.get(key),
   }));
   return { pulled, sizes };
+}
+
+// Every stock-sized unit these scenes would build, by size, most used first: [{ stock, count }].
+// A shop compares this with what it owns.
+export function sizesUsed(scenes) {
+  const counts = new Map();
+  for (const scene of scenes)
+    for (const piece of scene.pieces)
+      for (const { stock } of unitsOf(piece)) counts.set(stock, (counts.get(stock) || 0) + 1);
+  return [...counts]
+    .map(([stock, count]) => ({ stock, count }))
+    .sort((a, b) => b.count - a.count || a.stock.localeCompare(b.stock));
+}
+
+// 'Hard flat 3' 4" × 10'' from the size key 'flat 40x120'.
+export function stockLabel(key) {
+  const [kind, size] = key.split(' ');
+  const [width, other] = size.split('x').map(Number);
+  const name = kind === 'flat' ? 'Hard flat' : 'Platform deck';
+  return `${name} ${feetAndInches(width)} × ${feetAndInches(other)}`;
 }

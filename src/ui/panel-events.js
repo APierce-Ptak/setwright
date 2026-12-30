@@ -301,7 +301,7 @@ function openTestScene(index) {
 // The build list as CSV, for this scene or all scenes together (shared pieces counted once).
 function buildListCsv() {
   const scenes = app.buildScope === 'all' ? buildOnce(app.project.scenes).scenes : [currentScene()];
-  return buildCsv(scenes, app.project.prices);
+  return buildCsv(scenes, app.project.prices, app.project.stock);
 }
 
 // Each takes (scene, selected piece, button).
@@ -326,7 +326,9 @@ const PANEL_ACTIONS = {
     app.project = clean({
       name: 'Test plays',
       stage: [360, 240],
+      // The shop's prices and stock carry over to the test plays.
       prices: app.project.prices,
+      stock: app.project.stock,
       scenes: Object.keys(TESTS).map(testScene),
     });
     resetNextId();

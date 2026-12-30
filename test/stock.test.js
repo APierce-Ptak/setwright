@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pullFromStock } from '../src/engine/stock.js';
+import { pullFromStock, sizesUsed, stockLabel } from '../src/engine/stock.js';
+import { feetAndInches } from '../src/engine/units.js';
 import { makePiece } from '../src/engine/sample.js';
 import { clean } from '../src/engine/project.js';
 import { takeoff } from '../src/engine/takeoff.js';
@@ -97,4 +98,22 @@ test('without stock, the take-off is unchanged', () => {
   const { fromStock: none, ...plain } = takeoff(scenes, {});
   assert.deepEqual(withEmptyStock, plain);
   assert.deepEqual([fromStock, none], [[], []]);
+});
+
+test('the sizes a show uses, most first, with readable labels', () => {
+  const riser = makePiece('platform', 'Riser', 0, 0, 0, '#808080', '#404040', 'idea', '', {
+    w: 96,
+    d: 96,
+    h: 24,
+  });
+  const sizes = sizesUsed([{ title: 'A', pieces: [wall('Back wall'), riser] }]);
+  assert.deepEqual(sizes, [
+    { stock: 'flat 40x120', count: 3 },
+    { stock: 'platform 96x48', count: 2 },
+  ]);
+  assert.equal(stockLabel('flat 40x120'), `Hard flat ${feetAndInches(40)} × ${feetAndInches(120)}`);
+  assert.equal(
+    stockLabel('platform 96x48'),
+    `Platform deck ${feetAndInches(96)} × ${feetAndInches(48)}`,
+  );
 });

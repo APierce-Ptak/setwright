@@ -4,8 +4,8 @@
 import { takeoff } from './takeoff.js';
 
 // [{ id, name, scene, cost, plainSaves }] for every piece that is built, largest cost first.
-export function costByPiece(scenes, prices = {}) {
-  const total = takeoff(scenes, prices).total;
+export function costByPiece(scenes, prices = {}, stock = []) {
+  const total = takeoff(scenes, prices, stock).total;
   const without = (id, change) =>
     takeoff(
       scenes.map(scene => ({
@@ -15,6 +15,7 @@ export function costByPiece(scenes, prices = {}) {
         ),
       })),
       prices,
+      stock,
     ).total;
   const rows = [];
   for (const scene of scenes)

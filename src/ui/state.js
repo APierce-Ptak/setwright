@@ -144,5 +144,6 @@ export const isLinkBroken = piece =>
 export const exportContext = () => ({
   stage: app.project.stage,
   prices: app.project.prices,
+  stock: app.project.stock,
   name: app.project.name,
 });
