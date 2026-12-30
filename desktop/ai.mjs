@@ -20,7 +20,7 @@ export class AIError extends Error {
 }
 
 // Map an SDK error to one of our codes. Both SDKs use the same class names.
-function why(e, SDK, signal) {
+function toAIError(e, SDK, signal) {
   if (signal?.aborted || e instanceof SDK.APIUserAbortError) return new AIError('canceled');
   if (e instanceof AIError) return e;
   if (e instanceof SDK.AuthenticationError || e instanceof SDK.PermissionDeniedError)
@@ -34,15 +34,15 @@ function why(e, SDK, signal) {
   return new AIError('failed', String(e?.message || e));
 }
 
-const answer = text => {
-  let j;
+const parseAnswer = text => {
+  let parsed;
   try {
-    j = JSON.parse(text);
+    parsed = JSON.parse(text);
   } catch {
     throw new AIError('bad_answer');
   }
-  if (!j || typeof j !== 'object') throw new AIError('bad_answer');
-  return j;
+  if (!parsed || typeof parsed !== 'object') throw new AIError('bad_answer');
+  return parsed;
 };
 
 async function claude({ apiKey, prompt, schema, signal, baseURL }) {
@@ -67,12 +67,12 @@ async function claude({ apiKey, prompt, schema, signal, baseURL }) {
       );
       msg = await stream.finalMessage();
     } catch (e) {
-      throw why(e, Anthropic, signal);
+      throw toAIError(e, Anthropic, signal);
     }
     if (msg.stop_reason === 'schema_enforcement_failed') continue; // discard and ask once more
     if (msg.stop_reason === 'refusal') throw new AIError('refused');
     if (msg.stop_reason === 'max_tokens') throw new AIError('too_long');
-    return answer(
+    return parseAnswer(
       msg.content
         .filter(b => b.type === 'text')
         .map(b => b.text)
@@ -84,9 +84,9 @@ async function claude({ apiKey, prompt, schema, signal, baseURL }) {
 
 async function chatgpt({ apiKey, prompt, schema, name, signal, baseURL }) {
   const client = new OpenAI({ apiKey, baseURL, maxRetries: 3 });
-  let r;
+  let response;
   try {
-    r = await client.responses.create(
+    response = await client.responses.create(
       {
         model: MODELS.openai,
         input: prompt,
@@ -95,13 +95,15 @@ async function chatgpt({ apiKey, prompt, schema, name, signal, baseURL }) {
       { signal },
     );
   } catch (e) {
-    throw why(e, OpenAI, signal);
+    throw toAIError(e, OpenAI, signal);
   }
-  if (r.status === 'incomplete')
-    throw new AIError(r.incomplete_details?.reason === 'content_filter' ? 'refused' : 'too_long');
-  if (r.output?.some(o => o.content?.some?.(c => c.type === 'refusal')))
+  if (response.status === 'incomplete')
+    throw new AIError(
+      response.incomplete_details?.reason === 'content_filter' ? 'refused' : 'too_long',
+    );
+  if (response.output?.some(o => o.content?.some?.(c => c.type === 'refusal')))
     throw new AIError('refused');
-  return answer(r.output_text);
+  return parseAnswer(response.output_text);
 }
 
 // One schema-constrained request. Used by draft() and by the period test (desktop/period-test.mjs).
@@ -123,23 +125,23 @@ export async function draft({ provider, apiKey, rows, stage, signal, progress, b
   if (!PROVIDERS.includes(provider)) throw new AIError('bad_request', 'Unknown AI service.');
   if (!apiKey) throw new AIError('no_key');
   const parts = splitScript(rows, PART_CHARS),
-    out = { name: '', scenes: [] },
+    whole = { name: '', scenes: [] },
     schema = draftSchema();
-  for (const [i, p] of parts.entries()) {
+  for (const [i, part] of parts.entries()) {
     if (signal?.aborted) throw new AIError('canceled');
     progress?.(i + 1, parts.length);
-    const j = await askJSON({
+    const answer = await askJSON({
       provider,
       apiKey,
-      prompt: draftPrompt(p.rows, stage, p.start),
+      prompt: draftPrompt(part.rows, stage, part.start),
       schema,
       name: 'set_draft',
       signal,
       baseURL,
     });
-    if (!Array.isArray(j.scenes)) throw new AIError('bad_answer');
-    if (!out.name && typeof j.name === 'string') out.name = j.name;
-    out.scenes.push(...j.scenes);
+    if (!Array.isArray(answer.scenes)) throw new AIError('bad_answer');
+    if (!whole.name && typeof answer.name === 'string') whole.name = answer.name;
+    whole.scenes.push(...answer.scenes);
   }
-  return out;
+  return whole;
 }
