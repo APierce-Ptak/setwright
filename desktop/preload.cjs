@@ -12,7 +12,7 @@ contextBridge.exposeInMainWorld('setstage',{
   onMenu:fn=>{menu=fn},
   draft:(provider,rows,stage)=>ipcRenderer.invoke('ai:draft',String(provider),rows,stage),
   cancelDraft:()=>ipcRenderer.invoke('ai:cancel'),
-  planPdf:project=>ipcRenderer.invoke('plan:pdf',project),
+  printPdf:(kind,project)=>ipcRenderer.invoke('print:pdf',String(kind),project),
   repair:(provider,scene,stage)=>ipcRenderer.invoke('ai:repair',String(provider),scene,stage),
   keys:{
     set:(p,k)=>ipcRenderer.invoke('keys:set',String(p),String(k)),

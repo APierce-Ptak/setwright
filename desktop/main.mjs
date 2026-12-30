@@ -12,6 +12,7 @@ import{repairPrompt,repairSchema,safeScene}from'../src/engine/repair.js';
 import{checkScene}from'../src/engine/check.js';
 import{clean}from'../src/engine/project.js';
 import{planHtml}from'../src/engine/plan.js';
+import{sheetsHtml}from'../src/engine/sheets.js';
 
 const ORIGIN='app://setstage',DEV=!app.isPackaged,MAC=process.platform==='darwin';
 const TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.png':'image/png','.svg':'image/svg+xml'};
@@ -149,15 +150,17 @@ handle('ai:repair',async(provider,scene,stage)=>{
   finally{if(reading===ctl)reading=null}
 });
 
-// Ground plans as a PDF, one 11 x 17 sheet per scene. The page sends the project; this process cleans it,
+// Ground plans or build sheets as a PDF on 11 x 17. The page sends the project; this process cleans it,
 // draws the sheets itself, and prints them in a hidden window with scripts and network off.
-handle('plan:pdf',async project=>{
+const PRINT={plans:[planHtml,'ground plans'],sheets:[sheetsHtml,'build sheets']};
+handle('print:pdf',async(kind,project)=>{
+  if(!Object.hasOwn(PRINT,kind))return'error';const[draw,what]=PRINT[kind];
   let p;try{p=clean(project)}catch{return'error'}
-  const r=await dialog.showSaveDialog(win,{defaultPath:join(app.getPath('documents'),safeName(p.name+' ground plans.pdf','Ground plans.pdf')),filters:[{name:'PDF',extensions:['pdf']}]});
+  const r=await dialog.showSaveDialog(win,{defaultPath:join(app.getPath('documents'),safeName(`${p.name} ${what}.pdf`,`${what}.pdf`)),filters:[{name:'PDF',extensions:['pdf']}]});
   if(r.canceled||!r.filePath)return'canceled';
   const w=new BrowserWindow({show:false,width:1632,height:1056,webPreferences:{javascript:false,sandbox:true,contextIsolation:true,nodeIntegration:false,images:false}});
   try{
-    await w.loadURL('data:text/html;charset=utf-8;base64,'+Buffer.from(planHtml(p)).toString('base64'));
+    await w.loadURL('data:text/html;charset=utf-8;base64,'+Buffer.from(draw(p)).toString('base64'));
     const pdf=await w.webContents.printToPDF({pageSize:{width:17,height:11},margins:{marginType:'none'},printBackground:true});
     await writeAtomic(r.filePath,pdf,{backup:false});return'saved';
   }finally{w.destroy()}

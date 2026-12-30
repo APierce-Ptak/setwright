@@ -103,7 +103,7 @@ Eight workers were briefed on these and stopped before producing anything.
 1. **Desktop app. Mostly done, December 29.** See "Desktop app status" below. Original brief: Electron with context isolation and sandbox, a custom `app://` scheme because ES modules do not load from file://, strict content security policy, blocked navigation. Open, Save, Save As, atomic saves with a backup, recovery copy, unsaved-changes prompt. Windows NSIS installer first; Mac dmg from the same config. Keys in `safeStorage`, main process only.
 2. **AI layer. Mostly done, December 29.** See "Script reading status" below. Original brief: One `draft({provider, apiKey, relayUrl, prompt, signal})` for Claude and OpenAI, with schema-constrained answers, clear error codes, retry and cancel. Split long scripts at scene headings and keep line numbers. Relay server with license tokens and spending limits.
 3. **Script import. Done December 29** (see "Script import" below). Original brief: PDF through pdf.js, joining wrapped lines and dropping page numbers. A strict .fdx reader with no DOM.
-4. **Shop drawings. Ground plans done December 29; build sheets per piece still to do.** 11x17 PDF: scaled ground plan, one build sheet per piece, cut lists, plywood layouts, and a note that structure is not engineered.
+4. **Shop drawings. Ground plans and build sheets done December 29.** 11x17 PDF: scaled ground plan, one build sheet per piece, cut lists, plywood layouts, and a note that structure is not engineered.
 5. **MVR export and import** for lights and scenery. Check whether fixtures need a GDTF file.
 6. **DXF import** to show a venue's plan under the set.
 7. **Shared sets. Done December 29** (see "Scene changes" below). Original brief: Count a room once when several acts use it.
@@ -207,7 +207,9 @@ Run `npm test` after every change and `npm run e2e` before a release. The e2e ru
 
 `src/engine/plan.js` draws one 11 x 17 sheet per scene as SVG in inches. It uses the largest standard US scale that fits (1/4" = 1'-0" for the default 30 x 20 ft stage), and shows the stage outline, centerline, a 2 ft grid labelled in feet from center, footprints from `foot()` (walls solid, platforms gray with their top height, rugs dashed), numbered tags, a key (size and script line), a scale bar, and a title block saying the drawing is not engineered. `ground-plan.svg` and `props-list.csv` are now in the production package. In the desktop app, the Build tab's "Save ground plans" prints every scene to one PDF. The main process cleans the project, draws the sheets itself, and prints in a hidden window with scripts off.
 
-Not done: door swings, section views, elevations, build sheets per piece, sightline lines on the plan, venue plans underneath (item 6).
+**Build sheets** (`src/engine/sheets.js`): one 11 x 17 sheet per piece that needs building (not bought, not in stock, not reused from an earlier scene). Each has three views in third-angle projection (top above front, right side to the right) drawn from `parts()` at the largest standard scale that fits (3" down to 1/8" = 1'-0"), with overall dimensions, the piece's own cut list, paint swatches, its script line, and a title block. Pieces people sit, stand or lean on (`LOAD`, raised pieces, tall walls) say "have a technical director check it". Desktop: "Save build sheets" prints them to one PDF (the main process's `print:pdf` handles both kinds). The production package has `build-sheets.html` to print from a browser.
+
+Not done: door swings, section views, part-by-part dimensions and joinery, hidden lines, sightline lines on the plan, venue plans underneath (item 6). No carpenter has checked a sheet.
 
 ## Props (December 29)
 
