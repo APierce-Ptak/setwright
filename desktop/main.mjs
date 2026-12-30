@@ -7,6 +7,8 @@ import{join,resolve,sep,extname,basename}from'node:path';
 import{writeAtomic,readLimited,safeName,LIMIT,SAVE_EXT}from'./files.mjs';
 import*as keys from'./keys.mjs';
 import*as ai from'./ai.mjs';
+import{repairPrompt,repairSchema,safeScene}from'../src/engine/repair.js';
+import{checkScene}from'../src/engine/check.js';
 
 const ORIGIN='app://setstage',DEV=!app.isPackaged,MAC=process.platform==='darwin';
 const TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.png':'image/png','.svg':'image/svg+xml'};
@@ -98,6 +100,9 @@ listen('app:ready',()=>offerRecovery());
 // The page never gets the key, and cannot use it to send anything but a set-drafting request.
 // Answers come back as {ok, json} or {ok:false, code}, because Electron drops error details on the way to the page.
 let reading=null;
+// Developer builds only: SETSTAGE_AI_BASE_URL points AI requests at a local stand-in server for end-to-end tests.
+// The packaged app ignores it, so it can never redirect a user's key.
+const baseURL=DEV&&/^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.SETSTAGE_AI_BASE_URL||'')?process.env.SETSTAGE_AI_BASE_URL:undefined;
 handle('ai:draft',async(provider,rows,stage)=>{
   if(!ai.PROVIDERS.includes(provider))return{ok:false,code:'bad_request'};
   if(!Array.isArray(rows)||!rows.length||rows.length>20000||rows.some(r=>typeof r!=='string'))return{ok:false,code:'bad_request'};
@@ -107,12 +112,26 @@ handle('ai:draft',async(provider,rows,stage)=>{
   if(!apiKey)return{ok:false,code:'no_key'};
   reading?.abort();const ctl=reading=new AbortController();
   try{
-    const json=await ai.draft({provider,apiKey,rows,stage:size,signal:ctl.signal,progress:(part,parts)=>win?.webContents.send('menu','progress',{part,parts})});
+    const json=await ai.draft({provider,apiKey,rows,stage:size,signal:ctl.signal,baseURL,progress:(part,parts)=>win?.webContents.send('menu','progress',{part,parts})});
     return{ok:true,json};
   }catch(e){return{ok:false,code:ctl.signal.aborted?'canceled':e.code||'failed'}}
   finally{if(reading===ctl)reading=null}
 });
 handle('ai:cancel',()=>{reading?.abort()});
+// One repair round for a drafted scene. The page sends the scene; this process runs the checker,
+// builds the prompt and asks the AI for moves. The page applies them and checks again.
+handle('ai:repair',async(provider,scene,stage)=>{
+  if(!ai.PROVIDERS.includes(provider))return{ok:false,code:'bad_request'};
+  const s=safeScene(scene),st=Array.isArray(stage)?stage.map(Number):[],size=[Math.min(Math.max(st[0]||360,120),720),Math.min(Math.max(st[1]||240,96),480)];
+  if(!s||!s.pieces.length)return{ok:false,code:'bad_request'};
+  const problems=checkScene(s,size).filter(c=>c.kind!=='link');if(!problems.length)return{ok:true,json:{moves:[]}};
+  let apiKey;try{apiKey=await keys.read(provider)}catch{return{ok:false,code:'no_key'}}
+  if(!apiKey)return{ok:false,code:'no_key'};
+  reading?.abort();const ctl=reading=new AbortController();
+  try{return{ok:true,json:await ai.askJSON({provider,apiKey,prompt:repairPrompt(s,size,problems),schema:repairSchema(),name:'set_repair',signal:ctl.signal,baseURL})}}
+  catch(e){return{ok:false,code:ctl.signal.aborted?'canceled':e.code||'failed'}}
+  finally{if(reading===ctl)reading=null}
+});
 
 // ---------- window and menu ----------
 function createWindow(){

@@ -8,6 +8,7 @@ import{takeoff}from'../engine/takeoff.js';
 import{V,csv,IO,pack,scriptText}from'../engine/exchange.js';
 import{draftPrompt}from'../engine/prompt.js';
 import{checkScene}from'../engine/check.js';
+import{repairScene}from'../engine/repair.js';
 import{findProps,propBroken,propsCsv,propWords,PROP_VOC}from'../engine/props.js';
 const $=i=>document.getElementById(i),ctx=()=>({stage:P.stage,prices:P.prices,name:P.name});
 const lineOf=p=>S().text.find(l=>l.id===p.line);
@@ -235,12 +236,20 @@ if(desk){
 async function readScript(test){const text=test?TESTS[test].rows.join('\n'):P.draft.trim(),back=S();if((!ask&&!(desk&&aiHas))||busy==='read')return;if(text.length<20){busy='Paste a scene first.';return draw()}
   if(text.length>(desk?250000:40000)){busy=desk?'That script is longer than a full-length play. Read it an act at a time.':'That script is long. Paste up to about 25 pages at a time.';return draw()}
   const rows=text.split(/\r?\n/).map(t=>t.trim()).filter(Boolean);busy='read';readNote='';draw();ctl=new AbortController;
-  try{const j=desk?await deskDraft(rows):await ask.json(draftPrompt(rows,P.stage),{signal:ctl.signal,modelTier:'complex'});ingest(j,rows);const n=clean({...j,stage:P.stage,draft:P.draft,prices:P.prices});if(!n.scenes.some(s=>s.pieces.length))throw Error('empty');if(test){const i=P.scenes.indexOf(back);if(i<0)throw Error('gone');const all=[...P.scenes];all[i]={...n.scenes[0],title:back.title,test,live:true,rate:[]};P=clean({...P,scenes:all});sel=0;li=0;busy='';fixId();commit(true,'New draft scored.')}else{P=n;fixId();si=0;sel=0;busy='';tab='script';const k=P.scenes.reduce((t,s)=>t+checkScene(s,P.stage).filter(c=>c.fix).length,0);commit(true,k?`Drafted. The Set tab lists ${k} problem${k>1?'s':''} to fix.`:'Drafted. The set check found nothing to fix.')}}
+  try{const j=desk?await deskDraft(rows):await ask.json(draftPrompt(rows,P.stage),{signal:ctl.signal,modelTier:'complex'});ingest(j,rows);const n=clean({...j,stage:P.stage,draft:P.draft,prices:P.prices});if(!n.scenes.some(s=>s.pieces.length))throw Error('empty');if(test){const i=P.scenes.indexOf(back);if(i<0)throw Error('gone');const all=[...P.scenes];all[i]={...n.scenes[0],title:back.title,test,live:true,rate:[]};P=clean({...P,scenes:all});sel=0;li=0;busy='';fixId();commit(true,'New draft scored.')}else{const fixed=desk?await repairAll(n):0;P=n;fixId();si=0;sel=0;busy='';tab='script';const k=P.scenes.reduce((t,s)=>t+checkScene(s,P.stage).filter(c=>c.fix).length,0);commit(true,(fixed?`Drafted, and ${fixed} problem${fixed>1?'s':''} fixed automatically. `:'Drafted. ')+(k?`The Set tab lists ${k} still to fix.`:'The set check found nothing left to fix.'))}}
   catch(e){const who=desk?AI_NAME[aiProv]:'Claude';busy=ctl.signal.aborted||e?.code==='canceled'?'Stopped. Your current set is unchanged.':READ_ERR[e?.code]?.(who)??'That script could not be turned into a set. Try one scene at a time.';draw()}}
 // Plain messages for the error codes from desktop/ai.mjs and claude.ai.
 const READ_ERR={no_key:w=>`Add your ${w} API key first.`,bad_key:w=>`${w} did not accept the key. Check it under AI service.`,rate_limited:w=>`${w} is busy or a usage limit was reached. Try again in a minute.`,busy:w=>`${w} is overloaded right now. Try again in a minute.`,
   network:w=>`Could not reach ${w}. Check the internet connection.`,refused:w=>`${w} declined to read this script.`,too_long:()=>'That part of the script was too long to answer in one go. Try fewer scenes at a time.',
   bad_request:w=>`${w} turned the request down. Check that your account has credit.`,not_granted:w=>`${w} needs your permission to read the script.`};
+// After a desktop draft: ask the AI to repair each scene the checker flags, keeping a repair only if it helps.
+// Stop cancels everything. Any other failure keeps the draft as drafted. Returns how many must-fix problems went away.
+async function repairAll(n){let fixed=0;const must=s=>checkScene(s,P.stage).filter(c=>c.fix).length;
+  for(let i=0;i<n.scenes.length;i++){const s=n.scenes[i],b=must(s);if(!b)continue;
+    readNote=`Fixing ${b} problem${b>1?'s':''} in scene ${i+1} of ${n.scenes.length}.`;if(tab==='script')draw();
+    try{const r=await repairScene(s,P.stage,async sc=>{const a=await desk.repair(aiProv,sc,P.stage);if(!a.ok)throw Object.assign(Error(a.code),{code:a.code});return a.json});n.scenes[i]=r.scene;fixed+=b-must(r.scene)}
+    catch(e){if(ctl.signal.aborted||e.code==='canceled')throw e;break}}
+  return fixed}
 // The desktop app reads the script in its main process, which holds the key. Stop cancels the request there.
 async function deskDraft(rows){ctl.signal.addEventListener('abort',()=>desk.cancelDraft());const r=await desk.draft(aiProv,rows,P.stage);if(!r.ok)throw Object.assign(Error(r.code),{code:r.code});return r.json}
 

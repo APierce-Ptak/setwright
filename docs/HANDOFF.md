@@ -168,7 +168,11 @@ Next steps toward Austin's focus: a sourced period style library that the AI pic
 
 Sightlines sample 20 seats (five across, four rows, a raked house with the stage 30 in up) and aim at entrances (actor body and head height), at seated actors' heads, and at the tops of other script-named pieces. A piece is flagged when 40% or more of the views are blocked. Like Setplot's, it is a guide: no balcony and no heads in front.
 
-On the first drafts it finds exactly the known flaws, plus one fair catch: the stove hides the small table in A Doll's House. The sample project passes clean. After an AI draft, the message says how many problems need fixing. Next step: send the problem list back to the AI and ask it to repair the draft, then check again.
+On the first drafts it finds exactly the known flaws, plus one fair catch: the stove hides the small table in A Doll's House. The sample project passes clean. After an AI draft, the message says how many problems need fixing. The checker also flags pieces raised off the floor with nothing under them (a 3 in margin lets walls stand on a platform's edge).
+
+**Repair loop (`src/engine/repair.js`).** After a desktop draft, each scene with must-fix problems gets up to 2 repair rounds. The page sends the scene. The main process runs the checker, builds the prompt and asks for moves only: `{moves:[{id,x,z,rot,w,d}]}`, no adding or removing pieces, so links hold. The page applies the moves, clamped to size limits and the stage. Code settles moved pieces on the platform under them or on the floor. A round is kept only if `badness` drops (must-fix problems count 10, sightline notes 1). Stop cancels. Any other repair failure keeps the draft unrepaired. Each round is one more AI request.
+
+Tested with unit tests, and end to end in the real app against a local stand-in Claude (`SETSTAGE_AI_BASE_URL`, which developer builds honor only for http://127.0.0.1 and the packaged app ignores). A flawed Macbeth draft came back repaired: "Drafted, and 2 problems fixed automatically." Not tested with a real AI: whether real repairs make good design choices, not just legal ones.
 
 Shape helpers `foot` and `hit` moved to `src/engine/geom.js`, so `exchange.js` no longer imports the benchmark.
 

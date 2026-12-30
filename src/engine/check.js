@@ -15,6 +15,12 @@ export const clashes=s=>{const solid=s.pieces.filter(SOLID),out=[];solid.forEach
 export const blocked=s=>{const solid=s.pieces.filter(SOLID);return s.pieces.filter(ENTRANCE).flatMap(d=>{const a=d.rot*D,z={...d,x:d.x+Math.sin(a)*18,z:d.z+Math.cos(a)*18,w:32,d:32};return solid.filter(p=>p.y+p.h>d.y+2&&p.y<d.y+80&&hit(foot(z),foot(p))).map(p=>[p,d])})};
 export const offStage=(s,stage)=>s.pieces.filter(p=>foot(p).some(([x,z])=>Math.abs(x)>stage[0]/2+1||Math.abs(z)>stage[1]/2+1));
 export const unlinked=s=>s.pieces.filter(p=>!s.text.some(l=>l.id===p.line));
+// What a piece stands on: the top of the highest platform or steps under its center (with a 3 in margin,
+// since walls stand on a platform's edge), else the floor.
+const inside=([x,z],f)=>{let c=false;for(let i=0,j=3;i<4;j=i++){const[a,b]=f[i],[e,g]=f[j];if((b>z)!==(g>z)&&x<(e-a)*(z-b)/(g-b)+a)c=!c}return c};
+export const support=(s,p)=>Math.max(0,...s.pieces.filter(q=>q!==p&&(q.type==='platform'||q.type==='steps')&&inside([p.x,p.z],foot(q,3))).map(q=>q.y+q.h));
+// Pieces raised off the floor with nothing under them. Pictures hang on walls, so they may float.
+export const floating=s=>s.pieces.filter(p=>p.y>2&&p.type!=='picture'&&Math.abs(support(s,p)-p.y)>3);
 
 // ---------- sightlines ----------
 // Seats: five across the house (a little wider than the stage), four rows from front to back.
@@ -62,6 +68,7 @@ export function checkScene(s,stage){
   for(const[p,d]of blocked(s))add('door',true,`${p.name} blocks ${d.name}.`,[p,d]);
   for(const[a,b]of clashes(s))add('overlap',true,`${a.name} and ${b.name} overlap.`,[a,b]);
   for(const p of offStage(s,stage))add('off',true,`${p.name} runs off the stage.`,[p]);
+  for(const p of floating(s))add('float',true,`${p.name} is off the floor with nothing under it.`,[p]);
   for(const v of sightlines(s,stage))if(v.share>=HIDDEN_AT)add('sight',false,`${v.p.name} is hidden from about ${Math.round(v.share*100)}% of the audience's views${v.by?`, mostly by ${v.by.name}`:''}.`,v.by?[v.p,v.by]:[v.p]);
   for(const p of unlinked(s))add('link',false,`${p.name} has no script line.`,[p]);
   return out;
