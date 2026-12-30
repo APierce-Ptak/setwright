@@ -259,11 +259,8 @@ Fixed on December 30 (branch `fix/script-reading`, each with a test that fails w
 - An unreadable saved project is kept and reported; the test plays refuse to open if the project cannot be put aside; Remove key reports failure; full browser storage is reported once. (e2e `storage` covers the first two.)
 - `.gitattributes` had a byte-order mark that disabled its LF rule.
 
-Still to do:
-- Hard-wrapped pasted scripts keep each wrapped line as its own script line (PDF import joins them; pasted text does not).
-- A failed desktop recovery copy is not reported (`KNOWN PROBLEM` in desktop/main.mjs).
-- The build-list CSV lacks formula protection for cells starting with a tab or line break.
+Also fixed (branch `fix/remaining`): pasted scripts with wrapped paragraphs are read a paragraph per line (A Doll's House 3,828 fragments to 1,321 lines); a failed desktop recovery copy is reported once; the build-list CSV guards tab and line-break cells; the flaky links e2e test now waits for results (`waitFor` in the harness). The product is renamed **Setwright**; the settings folder, `app://setstage` and `setbuilder.*` keys keep the old name so nothing saved is lost.
 
-Not tested: pressing Stop in the middle of an AI request; one e2e run failed once without a recorded reason and did not recur in five reruns (check-all now prints the failing scenario).
+Not tested: pressing Stop in the middle of an AI request; a packaged build finding the old settings folder; the Remove-key, full-storage and recovery-failure messages. One more e2e run failed once without showing which scenario (ten reruns passed); run `npm run e2e` and read any ✖ line.
 
 Decided: the product will be named **Setwright** (rename after these fixes; keep the existing user-data folder and `setbuilder.*` storage keys). Exports still say "Set builder". Feature ideas ranked in the session: scene breakdown, props that travel, script revisions.
