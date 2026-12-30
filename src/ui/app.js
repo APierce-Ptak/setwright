@@ -253,6 +253,7 @@ const app = {
   paletteName: 'Victorian',
   aiProvider: 'anthropic', // which AI service reads scripts in the desktop app
   aiKeySaved: false,
+  nextChangeIsSaved: true, // report the next change as the saved state: after start, open or restore
 };
 const currentScene = () => app.project.scenes[app.sceneIndex],
   selectedPiece = () => currentScene().pieces.find(p => p.id === app.selectedPieceId);
@@ -277,17 +278,19 @@ const resetNextId = () => {
 };
 const sceneProps = (s = currentScene()) => s.props || (s.props = []),
   selectedProp = () => sceneProps().find(q => q.id === app.selectedPropId);
-// desktop is the desktop app's bridge (desktop/preload.cjs). It is missing in a browser.
-// nextChangeIsSaved marks the next change report as the saved state: after start, open or restore.
-const desktop = window.setstage;
-let nextChangeIsSaved = true;
+// Connections to the outside world. Each is null where it does not exist.
+const platform = {
+  desktop: window.setstage ?? null, // the desktop app's bridge (desktop/preload.cjs)
+  claudeAi: null, // claude.ai's AI service, when the page runs inside claude.ai
+  fileSaver: null, // saves a file: the desktop app's dialog, or claude.ai's downloads
+};
 const saveState = () => {
   const j = JSON.stringify(app.project);
   try {
     localStorage.setItem('setbuilder.v2', j);
   } catch {}
-  desktop?.changed(j, nextChangeIsSaved);
-  nextChangeIsSaved = false;
+  platform.desktop?.changed(j, app.nextChangeIsSaved);
+  app.nextChangeIsSaved = false;
 };
 function commitChange(keep, msg = '') {
   app.message = msg;
@@ -370,13 +373,13 @@ const PANELS = {
             .join('')}</div>`
         : ''
     }
-  <h3>Read another script</h3><p class="s">Paste a scene or a whole play. ${desktop ? esc(AI_NAME[app.aiProvider]) : 'Claude'} drafts a set for each scene, follows any set description, and fills the gaps to suit the story and period.</p>
-  <button data-a="open">Open a script file: ${desktop ? 'PDF, ' : ''}Final Draft, Fountain or text</button>
+  <h3>Read another script</h3><p class="s">Paste a scene or a whole play. ${platform.desktop ? esc(AI_NAME[app.aiProvider]) : 'Claude'} drafts a set for each scene, follows any set description, and fills the gaps to suit the story and period.</p>
+  <button data-a="open">Open a script file: ${platform.desktop ? 'PDF, ' : ''}Final Draft, Fountain or text</button>
   <textarea id="draft" aria-label="Script text" placeholder="INT. KITCHEN, 1958. MORNING.">${esc(app.project.draft)}</textarea>
-  ${app.scriptStatus === 'read' ? `<button data-a="stop">Stop reading</button><p role="status">${esc(app.readProgress || 'Reading the script. This can take a minute.')}</p>` : `<button class="go" data-a="read" ${claudeAi || (desktop && app.aiKeySaved) ? '' : 'disabled'}>Draft sets from this script</button>`}
-  ${app.scriptStatus && app.scriptStatus !== 'read' ? `<p role="alert">${esc(app.scriptStatus)}</p>` : ''}${claudeAi || desktop ? '' : `<p class="s">Script reading is not available in this copy yet. It works in the desktop app and the version on claude.ai.</p>`}
+  ${app.scriptStatus === 'read' ? `<button data-a="stop">Stop reading</button><p role="status">${esc(app.readProgress || 'Reading the script. This can take a minute.')}</p>` : `<button class="go" data-a="read" ${platform.claudeAi || (platform.desktop && app.aiKeySaved) ? '' : 'disabled'}>Draft sets from this script</button>`}
+  ${app.scriptStatus && app.scriptStatus !== 'read' ? `<p role="alert">${esc(app.scriptStatus)}</p>` : ''}${platform.claudeAi || platform.desktop ? '' : `<p class="s">Script reading is not available in this copy yet. It works in the desktop app and the version on claude.ai.</p>`}
   ${
-    desktop
+    platform.desktop
       ? `<details ${app.aiKeySaved ? '' : 'open'}><summary>AI service: ${app.aiKeySaved ? esc(AI_NAME[app.aiProvider]) + ', key saved' : 'add a key to read scripts'}</summary>
    <label>Service<select id="aiprov">${Object.entries(AI_NAME)
      .map(
@@ -388,7 +391,7 @@ const PANELS = {
    <p class="s">The key is encrypted by your computer and never leaves it except to reach ${esc(AI_NAME[app.aiProvider])}. While a script is read, its text goes to ${esc(AI_NAME[app.aiProvider])} and the cost is billed to your account.</p></details>`
       : ''
   }
-  <div class="row">${fileSaver ? '<button data-a="save">Save project file</button>' : ''}<button data-a="open">Open project file</button></div><button data-a="reset">Go back to the sample</button>`;
+  <div class="row">${platform.fileSaver ? '<button data-a="save">Save project file</button>' : ''}<button data-a="open">Open project file</button></div><button data-a="reset">Go back to the sample</button>`;
   },
   set() {
     const s = currentScene(),
@@ -488,7 +491,7 @@ const PANELS = {
           .join(
             '',
           )}</div><p class="s">The score out of 100 is the average of these four. ${q.old < q.key.length ? `With the first version's pieces, only ${q.old} of ${q.key.length} items could have been built.` : ''}</p>
-  <button class="go" data-a="live" ${claudeAi && app.scriptStatus !== 'read' ? '' : 'disabled'}>${app.scriptStatus === 'read' ? 'Drafting this scene' : 'Draft this scene again with Claude'}</button>${app.scriptStatus === 'read' ? '<button data-a="stop">Stop</button>' : ''}${app.scriptStatus && app.scriptStatus !== 'read' ? `<p role="alert">${esc(app.scriptStatus)}</p>` : ''}<p class="s">Claude gets only the script lines, not the answer key. This is the fairest test. Undo brings back the current set.</p>
+  <button class="go" data-a="live" ${platform.claudeAi && app.scriptStatus !== 'read' ? '' : 'disabled'}>${app.scriptStatus === 'read' ? 'Drafting this scene' : 'Draft this scene again with Claude'}</button>${app.scriptStatus === 'read' ? '<button data-a="stop">Stop</button>' : ''}${app.scriptStatus && app.scriptStatus !== 'read' ? `<p role="alert">${esc(app.scriptStatus)}</p>` : ''}<p class="s">Claude gets only the script lines, not the answer key. This is the fairest test. Undo brings back the current set.</p>
   <h3>What the script asks for</h3><table><tbody>${q.key.map(k => `<tr><td>${esc(k.n)}<br><small>“${esc(ln(k.l).length > 70 ? ln(k.l).slice(0, 68) + '…' : ln(k.l))}”</small></td><td class="n ${k.placed ? '' : 'warn'}">${k.placed ? 'Yes' : k.found ? 'Wrong place' : 'Missing'}</td></tr>`).join('')}</tbody></table>
   <h3>Does it work as a set?</h3><table><tbody>${q.design.map(k => `<tr><td>${k.n}${k.ok ? '' : `<br><small>${k.b.slice(0, 4).map(esc).join('; ')}</small>`}</td><td class="n ${k.ok ? '' : 'warn'}">${k.ok ? 'Yes' : 'No'}</td></tr>`).join('')}</tbody></table>
   <h3>Compare with the video</h3><p><a href="${T.video.url}" target="_blank" rel="noopener">${esc(T.video.what)}</a></p>${T.video.notes.map(([t, u, n]) => `<p class="why">${esc(t)} <a href="${u}" target="_blank" rel="noopener">${esc(n)}</a></p>`).join('')}
@@ -509,7 +512,7 @@ const PANELS = {
   ${t.warn.length ? `<p class="why"><b>Have a technical director check:</b> ${t.warn.map(esc).join(', ')}. These carry people or stand tall. This tool does not verify strength.</p>` : ''}
   <h3>To buy</h3><table><thead><tr><th>Item</th><th class="n">Qty</th><th class="n">Each, $</th><th class="n">Total</th></tr></thead><tbody>${t.items.map((i, n) => `<tr><td>${i.c ? `<span class="sw" style="background:${i.c};display:inline-block;width:14px;height:14px;vertical-align:-2px"></span> ` : ''}${esc(i.n)}</td><td class="n">${i.q}</td><td class="n"><input id="pr${n}" inputmode="decimal" aria-label="Price of ${esc(i.n)}" data-k="${esc(i.k)}" value="${+i.p.toFixed(2)}"></td><td class="n">${money(i.q * i.p)}</td></tr>`).join('')}</tbody></table>
   <p class="s">Paint covers ${Math.round(t.area)} sq ft, two coats. Screws, glue and braces are estimates.</p>
-  <div class="row">${fileSaver ? '<button class="go" data-a="csv">Download as CSV</button>' : ''}<button data-a="copycsv">Copy build list</button></div><p class="s" id="msg" role="status"></p>
+  <div class="row">${platform.fileSaver ? '<button class="go" data-a="csv">Download as CSV</button>' : ''}<button data-a="copycsv">Copy build list</button></div><p class="s" id="msg" role="status"></p>
   ${once && app.project.scenes.length > 1 ? sceneChanges() : ''}
   <h3>Hand off to other tools</h3><p class="s">One .zip for this scene, with a file for each department.</p><table><tbody>${IO.filter(
     x => x.who,
@@ -517,7 +520,7 @@ const PANELS = {
     .map(x => `<tr><td><b>${x.file}</b><br><small>${x.what}</small></td><td>${x.who}</td></tr>`)
     .join(
       '',
-    )}</tbody></table>${fileSaver ? '<button class="go" data-a="pack">Download production package</button>' : ''}${desktop ? '<button data-a="planpdf">Save ground plans for every scene (PDF, 11 × 17)</button><button data-a="sheetpdf">Save build sheets for every piece (PDF, 11 × 17)</button>' : ''}
+    )}</tbody></table>${platform.fileSaver ? '<button class="go" data-a="pack">Download production package</button>' : ''}${platform.desktop ? '<button data-a="planpdf">Save ground plans for every scene (PDF, 11 × 17)</button><button data-a="sheetpdf">Save build sheets for every piece (PDF, 11 × 17)</button>' : ''}
   <h3>Plywood layouts</h3><p class="s">Each block is a 4 × 8 ft sheet, with ⅛ in saw cuts allowed.</p>${t.lay.map(([m, b]) => `<div><b>${MAT[m]}</b>, ${b.length} sheet${b.length > 1 ? 's' : ''}</div><div class="sheets">${b.map(x => `<svg viewBox="-.5 -.5 97 49" role="img" aria-label="Sheet with ${x.c.length} parts"><rect width="96" height="48" fill="none" stroke="currentColor" stroke-width=".5"/>${x.c.map(([X, Y, a, c]) => `<rect x="${X}" y="${Y}" width="${a}" height="${c}" fill="#d9b382" stroke="#4a3319" stroke-width=".5"/>${a > 16 && c > 6 ? `<text x="${X + a / 2}" y="${Y + c / 2 + 1.6}" font-size="4.6" text-anchor="middle" fill="#2a1c0c">${frac(a)}×${frac(c)}</text>` : ''}`).join('')}</svg>`).join('')}</div>`).join('')}
   <h3>Cut list</h3>${[...new Set(t.cuts.map(c => c.s + '|' + c.p))]
     .map(k => {
@@ -527,9 +530,9 @@ const PANELS = {
     .join('')}`;
   },
 };
-let claudeAi = null,
-  fileSaver = null,
-  readAbort = null;
+let readAbort = null;
+// Stop a script read or repair in progress. The current set is kept.
+const stopReading = () => readAbort?.abort();
 // Desktop script reading: which AI service, whether its key is saved, and progress through a long script.
 const AI_NAME = { anthropic: 'Claude', openai: 'ChatGPT' };
 try {
@@ -537,7 +540,7 @@ try {
   if (AI_NAME[v]) app.aiProvider = v;
 } catch {}
 const checkKey = () =>
-  desktop?.keys
+  platform.desktop?.keys
     .has(app.aiProvider)
     .then(v => {
       app.aiKeySaved = v;
@@ -1033,7 +1036,7 @@ byId('panel').addEventListener('click', async e => {
         readScript();
       },
       stop() {
-        readAbort?.abort();
+        stopReading();
       },
       async planpdf() {
         printPdf('plans', 'Ground plans');
@@ -1045,7 +1048,7 @@ byId('panel').addEventListener('click', async e => {
         const k = byId('aikey').value.trim();
         if (!k) return;
         try {
-          await desktop.keys.set(app.aiProvider, k);
+          await platform.desktop.keys.set(app.aiProvider, k);
           app.aiKeySaved = true;
           app.scriptStatus = '';
         } catch {
@@ -1055,13 +1058,13 @@ byId('panel').addEventListener('click', async e => {
       },
       async dropkey() {
         try {
-          await desktop.keys.clear(app.aiProvider);
+          await platform.desktop.keys.clear(app.aiProvider);
         } catch {}
         app.aiKeySaved = false;
         draw();
       },
       save() {
-        if (desktop) return saveDesk(false);
+        if (platform.desktop) return saveDesk(false);
         saveOrDownload(fileName('json'), JSON.stringify(app.project, null, 1), 'application/json');
       },
       pack() {
@@ -1111,11 +1114,11 @@ function sceneChanges() {
    <table><tbody>${c.moves.map(m => `<tr><td><b>${m.do}</b></td><td>${esc(m.piece)}</td><td><small>${esc(m.do === 'Strike' ? m.from : m.do === 'Set' ? m.to : `${m.from} → ${m.to}`)}</small></td></tr>`).join('')}</tbody></table></details>`,
     )
     .join('')}
-  ${fileSaver ? '<button data-a="shiftcsv">Save shift plot for a spreadsheet</button>' : ''}`;
+  ${platform.fileSaver ? '<button data-a="shiftcsv">Save shift plot for a spreadsheet</button>' : ''}`;
 }
 async function printPdf(kind, what) {
   try {
-    const r = await desktop.printPdf(kind, app.project);
+    const r = await platform.desktop.printPdf(kind, app.project);
     if (r === 'saved') showMessage(what + ' saved.');
     else if (r === 'error') showMessage(what + ' could not be made.');
   } catch {
@@ -1146,9 +1149,9 @@ const showMessage = t => {
   setTimeout(() => showPieceTag(), 4000);
 };
 async function saveOrDownload(filename, data, type) {
-  if (!fileSaver) return showMessage('Saving files is not available in this copy yet.');
+  if (!platform.fileSaver) return showMessage('Saving files is not available in this copy yet.');
   try {
-    await fileSaver.save({
+    await platform.fileSaver.save({
       filename,
       data: data instanceof Blob ? data : new Blob([data], { type }),
     });
@@ -1184,8 +1187,8 @@ async function openText(name, text, fromDesk) {
     app.selectedPieceId = 0;
     app.scriptStatus = '';
     if (fromDesk) {
-      await desktop.adopt();
-      nextChangeIsSaved = true;
+      await platform.desktop.adopt();
+      app.nextChangeIsSaved = true;
     }
     commitChange(true);
   } catch {
@@ -1194,9 +1197,9 @@ async function openText(name, text, fromDesk) {
   }
 }
 async function openAny() {
-  if (!desktop) return byId('file').click();
+  if (!platform.desktop) return byId('file').click();
   try {
-    const f = await desktop.openFile();
+    const f = await platform.desktop.openFile();
     if (!f) return;
     if (f.error) {
       app.scriptStatus =
@@ -1216,15 +1219,18 @@ async function openAny() {
 }
 async function saveDesk(as) {
   try {
-    if ((await desktop.saveProject(as)) === 'saved') showMessage('Saved.');
+    if ((await platform.desktop.saveProject(as)) === 'saved') showMessage('Saved.');
   } catch {
     showMessage('The project was not saved.');
   }
 }
-if (desktop) {
-  fileSaver = {
+if (platform.desktop) {
+  platform.fileSaver = {
     async save({ filename, data }) {
-      if ((await desktop.saveFile(filename, new Uint8Array(await data.arrayBuffer()))) === 'saved')
+      if (
+        (await platform.desktop.saveFile(filename, new Uint8Array(await data.arrayBuffer()))) ===
+        'saved'
+      )
         showMessage('Saved.');
     },
   };
@@ -1240,7 +1246,7 @@ if (desktop) {
       draw();
     }
   });
-  desktop.onMenu((cmd, arg) => {
+  platform.desktop.onMenu((cmd, arg) => {
     if (cmd === 'progress') {
       app.readProgress =
         arg?.parts > 1
@@ -1265,13 +1271,14 @@ if (desktop) {
 async function readScript(test) {
   const text = test ? TESTS[test].rows.join('\n') : app.project.draft.trim(),
     back = currentScene();
-  if ((!claudeAi && !(desktop && app.aiKeySaved)) || app.scriptStatus === 'read') return;
+  if ((!platform.claudeAi && !(platform.desktop && app.aiKeySaved)) || app.scriptStatus === 'read')
+    return;
   if (text.length < 20) {
     app.scriptStatus = 'Paste a scene first.';
     return draw();
   }
-  if (text.length > (desktop ? 250000 : 40000)) {
-    app.scriptStatus = desktop
+  if (text.length > (platform.desktop ? 250000 : 40000)) {
+    app.scriptStatus = platform.desktop
       ? 'That script is longer than a full-length play. Read it an act at a time.'
       : 'That script is long. Paste up to about 25 pages at a time.';
     return draw();
@@ -1285,9 +1292,9 @@ async function readScript(test) {
   draw();
   readAbort = new AbortController();
   try {
-    const j = desktop
+    const j = platform.desktop
       ? await deskDraft(rows)
-      : await claudeAi.json(draftPrompt(rows, app.project.stage), {
+      : await platform.claudeAi.json(draftPrompt(rows, app.project.stage), {
           signal: readAbort.signal,
           modelTier: 'complex',
         });
@@ -1311,7 +1318,7 @@ async function readScript(test) {
       resetNextId();
       commitChange(true, 'New draft scored.');
     } else {
-      const fixed = desktop ? await repairAll(n) : 0;
+      const fixed = platform.desktop ? await repairAll(n) : 0;
       app.project = n;
       resetNextId();
       app.sceneIndex = 0;
@@ -1331,7 +1338,7 @@ async function readScript(test) {
       );
     }
   } catch (e) {
-    const who = desktop ? AI_NAME[app.aiProvider] : 'Claude';
+    const who = platform.desktop ? AI_NAME[app.aiProvider] : 'Claude';
     app.scriptStatus =
       readAbort.signal.aborted || e?.code === 'canceled'
         ? 'Stopped. Your current set is unchanged.'
@@ -1366,7 +1373,7 @@ async function repairAll(n) {
     if (app.tab === 'script') draw();
     try {
       const r = await repairScene(s, app.project.stage, async sc => {
-        const a = await desktop.repair(app.aiProvider, sc, app.project.stage);
+        const a = await platform.desktop.repair(app.aiProvider, sc, app.project.stage);
         if (!a.ok) throw Object.assign(Error(a.code), { code: a.code });
         return a.json;
       });
@@ -1381,8 +1388,8 @@ async function repairAll(n) {
 }
 // The desktop app reads the script in its main process, which holds the key. Stop cancels the request there.
 async function deskDraft(rows) {
-  readAbort.signal.addEventListener('abort', () => desktop.cancelDraft());
-  const r = await desktop.draft(app.aiProvider, rows, app.project.stage);
+  readAbort.signal.addEventListener('abort', () => platform.desktop.cancelDraft());
+  const r = await platform.desktop.draft(app.aiProvider, rows, app.project.stage);
   if (!r.ok) throw Object.assign(Error(r.code), { code: r.code });
   return r.json;
 }
@@ -1967,10 +1974,10 @@ function start(d) {
   app.history = [JSON.stringify(app.project)];
   app.historyIndex = 0;
   draw();
-  if (desktop) {
-    desktop.changed(app.history[0], true);
-    nextChangeIsSaved = false;
-    desktop.ready();
+  if (platform.desktop) {
+    platform.desktop.changed(app.history[0], true);
+    app.nextChangeIsSaved = false;
+    platform.desktop.ready();
   }
 }
 window.claude?.hot?.snapshot?.(() => ({
@@ -1983,14 +1990,14 @@ window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude
 window.claude
   ?.use?.('sample')
   .then(s => {
-    claudeAi = s;
+    platform.claudeAi = s;
     if (app.tab === 'script') draw();
   })
   .catch(() => {});
 window.claude
   ?.use?.('downloads')
   .then(s => {
-    fileSaver = s;
+    platform.fileSaver = s;
     byId('shot').hidden = !s;
     draw();
   })
