@@ -1,5 +1,5 @@
 // The page is locked down: no Node, no internet, no files outside src/, no key reading.
-import { run, ok, eq, wait } from './harness.mjs';
+import { run, ok, eq, wait, opened } from './harness.mjs';
 await run(
   async ({ w, js }) => {
     const p = await js(
@@ -30,6 +30,7 @@ await run(
       'content security policy sent',
     );
     eq(await js(`window.open('https://example.com')===null`), true, 'pop-ups blocked');
+    eq(opened, ['https://example.com/'], 'web links handed to the normal browser (recorded only)');
     const before = w.webContents.getURL();
     await js(`location.href='https://example.com'`).catch(() => {});
     await wait(300);

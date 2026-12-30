@@ -1,6 +1,6 @@
 // End-to-end harness: runs the real desktop app (main process, window, page) in Electron with a
 // throwaway profile, answers dialogs automatically, and fails loudly. Used by e2e/*.test.mjs via e2e/run.mjs.
-import { app, dialog, Menu } from 'electron';
+import { app, dialog, Menu, shell } from 'electron';
 import { mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -35,6 +35,13 @@ dialog.showMessageBox = async (_, o) => {
 };
 dialog.showErrorBox = (t, m) => {
   asked.push(['error', t + ': ' + m]);
+};
+
+// Links the app hands to the normal browser. Recorded, never opened: a test must not touch the
+// user's own browser or anything else outside the test.
+export const opened = [];
+shell.openExternal = async url => {
+  opened.push(url);
 };
 
 let done = false;
