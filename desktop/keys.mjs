@@ -7,21 +7,21 @@ import { writeAtomic } from './files.mjs';
 
 const PROVIDERS = ['anthropic', 'openai'],
   file = () => join(app.getPath('userData'), 'keys.json');
-const check = p => {
-  if (!PROVIDERS.includes(p)) throw Error('Unknown AI service.');
+const check = provider => {
+  if (!PROVIDERS.includes(provider)) throw Error('Unknown AI service.');
 };
 async function load() {
   try {
-    const j = JSON.parse(await readFile(file(), 'utf8'));
-    return j && typeof j === 'object' ? j : {};
+    const stored = JSON.parse(await readFile(file(), 'utf8'));
+    return stored && typeof stored === 'object' ? stored : {};
   } catch {
     return {};
   }
 }
 const keep = all => writeAtomic(file(), JSON.stringify(all), { backup: false });
 
-export async function set(p, key) {
-  check(p);
+export async function set(provider, key) {
+  check(provider);
   if (typeof key !== 'string' || !key.trim() || key.length > 400)
     throw Error('That key does not look right.');
   // On Linux without a key ring, Electron falls back to a fixed password. That is not real
@@ -32,22 +32,24 @@ export async function set(p, key) {
   )
     throw Error('This computer cannot store the key securely.');
   const all = await load();
-  all[p] = safeStorage.encryptString(key.trim()).toString('base64');
+  all[provider] = safeStorage.encryptString(key.trim()).toString('base64');
   await keep(all);
 }
-export async function has(p) {
-  check(p);
-  return typeof (await load())[p] === 'string';
+export async function has(provider) {
+  check(provider);
+  return typeof (await load())[provider] === 'string';
 }
-export async function clear(p) {
-  check(p);
+export async function clear(provider) {
+  check(provider);
   const all = await load();
-  delete all[p];
+  delete all[provider];
   await keep(all);
 }
 // For the AI layer in the main process. Never expose this to the page.
-export async function read(p) {
-  check(p);
-  const v = (await load())[p];
-  return typeof v === 'string' ? safeStorage.decryptString(Buffer.from(v, 'base64')) : null;
+export async function read(provider) {
+  check(provider);
+  const sealed = (await load())[provider];
+  return typeof sealed === 'string'
+    ? safeStorage.decryptString(Buffer.from(sealed, 'base64'))
+    : null;
 }

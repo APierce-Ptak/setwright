@@ -11,12 +11,12 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 // With backup on, the previous version is kept as name.bak.
 export async function writeAtomic(path, data, { backup = true } = {}) {
   const tmp = join(dirname(path), '.' + basename(path) + '.' + process.pid + '.tmp');
-  const fh = await open(tmp, 'w');
+  const handle = await open(tmp, 'w');
   try {
-    await fh.writeFile(data);
-    await fh.sync();
+    await handle.writeFile(data);
+    await handle.sync();
   } finally {
-    await fh.close();
+    await handle.close();
   }
   try {
     if (backup)
@@ -49,12 +49,12 @@ export async function readLimited(path, max = LIMIT) {
 // A file name suggested by the page. Strip anything that could act as a path or is illegal on
 // Windows.
 export function safeName(name, fallback = 'Untitled') {
-  let s = String(name ?? '')
+  let cleaned = String(name ?? '')
     // Control characters are stripped on purpose.
     // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u001f<>:"/\\|?*]/g, '')
     .replace(/^[\s.]+|[\s.]+$/g, '')
     .slice(0, 120);
-  if (/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(s)) s = '_' + s;
-  return s || fallback;
+  if (/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(cleaned)) cleaned = '_' + cleaned;
+  return cleaned || fallback;
 }

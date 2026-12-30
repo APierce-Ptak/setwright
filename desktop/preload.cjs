@@ -19,8 +19,8 @@ contextBridge.exposeInMainWorld('setstage', {
   repair: (provider, scene, stage) =>
     ipcRenderer.invoke('ai:repair', String(provider), scene, stage),
   keys: {
-    set: (p, k) => ipcRenderer.invoke('keys:set', String(p), String(k)),
-    has: p => ipcRenderer.invoke('keys:has', String(p)),
-    clear: p => ipcRenderer.invoke('keys:clear', String(p)),
+    set: (provider, key) => ipcRenderer.invoke('keys:set', String(provider), String(key)),
+    has: provider => ipcRenderer.invoke('keys:has', String(provider)),
+    clear: provider => ipcRenderer.invoke('keys:clear', String(provider)),
   },
 });
