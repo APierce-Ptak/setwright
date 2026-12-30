@@ -38,7 +38,6 @@ export function zip(fs){const E=new TextEncoder,parts=[],dir=[];let off=0;for(co
   const q=new Uint8Array(46+n.length),e=new DataView(q.buffer);e.setUint32(0,0x02014b50,true);e.setUint16(4,20,true);e.setUint16(6,20,true);e.setUint16(8,0x800,true);e.setUint16(14,0x5b9d,true);e.setUint32(16,c,true);e.setUint32(20,b.length,true);e.setUint32(24,b.length,true);e.setUint16(28,n.length,true);e.setUint32(42,off,true);q.set(n,46);parts.push(h,b);dir.push(q);off+=h.length+b.length}
  const z=dir.reduce((t,q)=>t+q.length,0),end=new Uint8Array(22),d=new DataView(end.buffer);d.setUint32(0,0x06054b50,true);d.setUint16(8,fs.length,true);d.setUint16(10,fs.length,true);d.setUint32(12,z,true);d.setUint32(16,off,true);return new Blob([...parts,...dir,end],{type:'application/zip'})}
 export const pack=(s,ctx)=>zip(IO.map(x=>[x.file,x.make(s,ctx)]));
-// scripts in: Final Draft is XML; Fountain and text are already lines
-export function scriptText(name,t){if(!/\.fdx$/i.test(name))return t;const d=new DOMParser().parseFromString(t,'text/xml');if(d.querySelector('parsererror'))throw Error('xml');const c=[...d.querySelectorAll('FinalDraft > Content > Paragraph')].map(p=>({k:p.getAttribute('Type'),t:[...p.children].filter(x=>x.tagName==='Text').map(x=>x.textContent).join('').trim()})),out=[];
- for(let i=0;i<c.length;i++){if(!c[i].t)continue;if(c[i].k==='Character'){let l=c[i].t+':';while(c[i+1]&&/^(Dialogue|Parenthetical)$/.test(c[i+1].k))l+=' '+c[++i].t;out.push(l)}else out.push(c[i].k==='Scene Heading'?'\n'+c[i].t.toUpperCase():c[i].t)}if(!out.length)throw Error('empty');return out.join('\n').trim()}
+// Script files in: see script.js (no DOM). Re-exported here for older imports.
+export{scriptText}from'./script.js';
 

@@ -56,7 +56,6 @@ Not tested:
 
 - First drafts have real flaws, left in on purpose: an armchair overlaps the round table (A Doll's House); the table is not under the tree, the hedge overlaps the roses and runs off the stage (Earnest); the thrones block the archway (Macbeth).
 - Scores are 95, 87 and 95. The same AI wrote the drafts and the answer keys, so these are not blind results. A deliberately bad Macbeth draft scored 36.
-- `scriptText` uses `DOMParser`, so .fdx import breaks the "no DOM in engine" rule.
 - `engine/project.js` and `engine/benchmark.js` import each other. It works, but untangle it.
 - When several acts share a room, the "all scenes" list counts the set twice unless pieces are marked as in stock.
 - A script is limited to 40,000 characters at a time, about 25 pages.
@@ -104,7 +103,7 @@ Eight workers were briefed on these and stopped before producing anything.
 
 1. **Desktop app. Mostly done, December 29.** See "Desktop app status" below. Original brief: Electron with context isolation and sandbox, a custom `app://` scheme because ES modules do not load from file://, strict content security policy, blocked navigation. Open, Save, Save As, atomic saves with a backup, recovery copy, unsaved-changes prompt. Windows NSIS installer first; Mac dmg from the same config. Keys in `safeStorage`, main process only.
 2. **AI layer. Mostly done, December 29.** See "Script reading status" below. Original brief: One `draft({provider, apiKey, relayUrl, prompt, signal})` for Claude and OpenAI, with schema-constrained answers, clear error codes, retry and cancel. Split long scripts at scene headings and keep line numbers. Relay server with license tokens and spending limits.
-3. **Script import.** PDF through pdf.js, joining wrapped lines and dropping page numbers. A strict .fdx reader with no DOM.
+3. **Script import. Done December 29** (see "Script import" below). Original brief: PDF through pdf.js, joining wrapped lines and dropping page numbers. A strict .fdx reader with no DOM.
 4. **Shop drawings. Ground plans done December 29; build sheets per piece still to do.** 11x17 PDF: scaled ground plan, one build sheet per piece, cut lists, plywood layouts, and a note that structure is not engineered.
 5. **MVR export and import** for lights and scenery. Check whether fixtures need a GDTF file.
 6. **DXF import** to show a venue's plan under the set.
@@ -175,6 +174,13 @@ On the first drafts it finds exactly the known flaws, plus one fair catch: the s
 Tested with unit tests, and end to end in the real app against a local stand-in Claude (`SETSTAGE_AI_BASE_URL`, which developer builds honor only for http://127.0.0.1 and the packaged app ignores). A flawed Macbeth draft came back repaired: "Drafted, and 2 problems fixed automatically." Not tested with a real AI: whether real repairs make good design choices, not just legal ones.
 
 Shape helpers `foot` and `hit` moved to `src/engine/geom.js`, so `exchange.js` no longer imports the benchmark.
+
+## Script import (December 29)
+
+- **Final Draft** (`src/engine/script.js`): a strict, DOM-free XML reader. It refuses document type declarations, unknown entities, mismatched or unclosed tags, two roots, and text outside the root. It caps size (20 MB), elements (500,000) and depth (64). The output is the same as before: scene headings in capitals, "NAME: speech" with parentheticals. `exchange.js` re-exports `scriptText` for older imports. The engine no longer uses the DOM anywhere.
+- **PDF** (desktop app only): `desktop/pdf.mjs` uses pdf.js (`pdfjs-dist`, a runtime dependency) in the main process. Font evaluation is off (CVE-2024-4367), there is no font loading and no XFA, and it reads at most 400 pages. `pdfLayout()` in `script.js` rebuilds lines from text positions: lines grouped by height, wrapped lines joined (line spacing measured across the whole script), page numbers, "(CONTINUED)" and "(MORE)" dropped, running headers and footers (repeated on 60% or more of pages, 3 or more pages) dropped, scene headings set apart, all-caps character cues merged with the speech below as "NAME: speech", and "NAME (CONT'D)" carrying the same speech on. A PDF with no text (a scan) gives a plain message.
+- Tested on a screenplay-style PDF printed by Electron (`test/fixtures/script.pdf`), also from inside the packaged app's bundle.
+- Not tested: real published scripts in PDF (Samuel French, Dramatists, Final Draft exports), two-column layouts, scanned PDFs with OCR text, non-English scripts. Stage plays that put the name inline ("NORA. Here is the key.") are kept as written.
 
 ## Ground plans (December 29)
 

@@ -1,12 +1,13 @@
 // Setstage desktop shell. Serves src/ at app://setstage/ in a locked-down window,
 // and does everything that touches the computer: files, dialogs, keys.
 import{app,BrowserWindow,Menu,dialog,ipcMain,protocol,session,shell}from'electron';
-import{readFile,unlink}from'node:fs/promises';
+import{readFile,unlink,stat}from'node:fs/promises';
 import{unlinkSync}from'node:fs';
 import{join,resolve,sep,extname,basename}from'node:path';
 import{writeAtomic,readLimited,safeName,LIMIT,SAVE_EXT}from'./files.mjs';
 import*as keys from'./keys.mjs';
 import*as ai from'./ai.mjs';
+import{pdfToText}from'./pdf.mjs';
 import{repairPrompt,repairSchema,safeScene}from'../src/engine/repair.js';
 import{checkScene}from'../src/engine/check.js';
 import{clean}from'../src/engine/project.js';
@@ -62,9 +63,16 @@ async function saveFile(name,bytes){
 }
 
 async function openFile(){
-  const r=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'Projects and scripts',extensions:['json','fdx','fountain','txt']}]});
+  const r=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'Projects and scripts',extensions:['json','pdf','fdx','fountain','txt']}]});
   if(r.canceled||!r.filePaths[0])return null;
-  const p=r.filePaths[0],text=await readLimited(p,20*1024*1024);
+  const p=r.filePaths[0];
+  if(/\.pdf$/i.test(p)){
+    // A PDF script comes back as text. Errors come back as a code, because Electron drops error details.
+    if((await stat(p)).size>LIMIT)return{name:basename(p),error:'too_large'};
+    try{pending=null;return{name:basename(p),text:await pdfToText(await readFile(p))}}
+    catch(e){return{name:basename(p),error:/no text/.test(e.message)?'no_text':'unreadable'}}
+  }
+  const text=await readLimited(p,20*1024*1024);
   pending=/\.json$/i.test(p)?p:null;
   return{name:basename(p),text};
 }
