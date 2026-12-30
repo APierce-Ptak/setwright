@@ -1,6 +1,9 @@
-// Writing DXF files (AutoCAD's exchange format), which Vectorworks, AutoCAD and SketchUp Pro read. Units are inches. Text is reduced to plain ASCII. No DOM.
+// Writing DXF files (AutoCAD's exchange format, release 12), which Vectorworks, AutoCAD and
+// SketchUp Pro read. A DXF file is pairs of lines: a group code, then a value. Units are inches.
+// Text is reduced to plain ASCII. No DOM.
 
-export const dxf = (layers, ents) =>
+// A whole DXF file: the layers as [name, color number] and the entities (polylines, text).
+export const dxf = (layers, entities) =>
   [
     '0',
     'SECTION',
@@ -26,15 +29,15 @@ export const dxf = (layers, ents) =>
     'LAYER',
     '70',
     String(layers.length),
-    ...layers.flatMap(([n, c]) => [
+    ...layers.flatMap(([name, color]) => [
       '0',
       'LAYER',
       '2',
-      n,
+      name,
       '70',
       '0',
       '62',
-      String(c),
+      String(color),
       '6',
       'CONTINUOUS',
     ]),
@@ -46,23 +49,26 @@ export const dxf = (layers, ents) =>
     'SECTION',
     '2',
     'ENTITIES',
-    ...ents.flat(),
+    ...entities.flat(),
     '0',
     'ENDSEC',
     '0',
     'EOF',
     '',
   ].join('\r\n');
-export const dxfNumber = v => (+v).toFixed(4),
-  ascii = t =>
-    String(t)
-      .replace(/[\u2018\u2019]/g, "'")
-      .replace(/[^\x20-\x7e]/g, '-');
-export const dxfPolyline = (l, pts) => [
+// A number to 1/10,000 in.
+export const dxfNumber = value => (+value).toFixed(4);
+// Text as plain ASCII: curly apostrophes become straight, anything else outside ASCII a hyphen.
+export const ascii = text =>
+  String(text)
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[^\x20-\x7e]/g, '-');
+// A closed outline through points [x, y] on a layer.
+export const dxfPolyline = (layer, points) => [
   '0',
   'POLYLINE',
   '8',
-  l,
+  layer,
   '66',
   '1',
   '70',
@@ -73,11 +79,11 @@ export const dxfPolyline = (l, pts) => [
   '0.0',
   '30',
   '0.0',
-  ...pts.flatMap(([x, y]) => [
+  ...points.flatMap(([x, y]) => [
     '0',
     'VERTEX',
     '8',
-    l,
+    layer,
     '10',
     dxfNumber(x),
     '20',
@@ -88,13 +94,14 @@ export const dxfPolyline = (l, pts) => [
   '0',
   'SEQEND',
   '8',
-  l,
+  layer,
 ];
-export const dxfText = (l, x, y, h, t) => [
+// Text on a layer at x, y, height in inches.
+export const dxfText = (layer, x, y, height, text) => [
   '0',
   'TEXT',
   '8',
-  l,
+  layer,
   '10',
   dxfNumber(x),
   '20',
@@ -102,7 +109,7 @@ export const dxfText = (l, x, y, h, t) => [
   '30',
   '0.0',
   '40',
-  dxfNumber(h),
+  dxfNumber(height),
   '1',
-  ascii(t),
+  ascii(text),
 ];

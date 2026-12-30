@@ -1,5 +1,6 @@
 // Geometry shared by the checks, plans, exports and 3D view: a piece's footprint on the floor,
-// whether two footprints overlap, and 3D vector math. No DOM.
+// whether two footprints overlap, 3D vector math, and every part of a scene as a box in stage
+// space. No DOM.
 import { parts } from './parts.js';
 import { DEGREE } from './units.js';
 
@@ -54,22 +55,30 @@ export const vec3 = {
     return a.map(v => v / length);
   },
 };
-export const solids = s =>
-  s.pieces.flatMap(p => {
-    const a = p.rot * DEGREE,
-      c = Math.cos(a),
-      n = Math.sin(a);
-    return parts(p)
-      .filter(q => !q.hide)
-      .map(q => ({
-        p,
-        col: q.c === 0 ? '#cda878' : q.c === 1 ? p.c1 : q.c === 2 ? p.c2 : q.c,
-        c: [p.x + c * q.x + n * q.z, p.y + q.y, p.z - n * q.x + c * q.z],
-        s: [q.sx, q.sy, q.sz],
-        cos: c,
-        sin: n,
+// Every visible part of a scene as a box in stage space: { p: its piece, col: its paint, c: its
+// center, s: its size, cos and sin: of the piece's turn }.
+export const solids = scene =>
+  scene.pieces.flatMap(piece => {
+    const turn = piece.rot * DEGREE;
+    const cos = Math.cos(turn);
+    const sin = Math.sin(turn);
+    return parts(piece)
+      .filter(part => !part.hide)
+      .map(part => ({
+        p: piece,
+        col: part.c === 0 ? '#cda878' : part.c === 1 ? piece.c1 : part.c === 2 ? piece.c2 : part.c,
+        c: [
+          piece.x + cos * part.x + sin * part.z,
+          piece.y + part.y,
+          piece.z - sin * part.x + cos * part.z,
+        ],
+        s: [part.sx, part.sy, part.sz],
+        cos,
+        sin,
       }));
   });
+// A box's six faces, each as four corners given by the signs of x, y and z, counterclockwise seen
+// from outside.
 export const FACES = [
   [
     [1, 1, 1],
@@ -108,9 +117,10 @@ export const FACES = [
     [-1, 1, -1],
   ],
 ];
-export const corner = (b, k) => {
-  const x = (k[0] * b.s[0]) / 2,
-    y = (k[1] * b.s[1]) / 2,
-    z = (k[2] * b.s[2]) / 2;
-  return [b.c[0] + b.cos * x + b.sin * z, b.c[1] + y, b.c[2] - b.sin * x + b.cos * z];
+// The corner of a box (from solids()) on the sides given by signs [±1, ±1, ±1], in stage space.
+export const corner = (box, signs) => {
+  const x = (signs[0] * box.s[0]) / 2;
+  const y = (signs[1] * box.s[1]) / 2;
+  const z = (signs[2] * box.s[2]) / 2;
+  return [box.c[0] + box.cos * x + box.sin * z, box.c[1] + y, box.c[2] - box.sin * x + box.cos * z];
 };
