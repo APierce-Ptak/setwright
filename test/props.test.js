@@ -209,3 +209,17 @@ test("a word after an elision apostrophe is not a word of its own: murd'ring has
   assert.ok(hasWord('“Ring” is all she said', 'ring'));
   assert.ok(hasWord('the ring’s stone', 'ring'));
 });
+
+test('props come from stage directions, not figures of speech in dialogue', () => {
+  const lines = [
+    'Enter Lady Macbeth, reading a letter.',
+    'LADY MACBETH.',
+    'Nor heaven peep through the blanket of the dark.',
+    'ROSS. And fan our people cold.',
+    'NORA. [Takes the key from her pocket.] There it is.',
+    'A teapot stands on the stove.',
+    'EDITH burns the ledger in the grate.',
+  ].map((t, i) => ({ id: i + 1, t }));
+  const found = findProps(lines).map(prop => prop.name);
+  assert.deepEqual(found.sort(), ['Book', 'Key', 'Letter', 'Teapot']);
+});

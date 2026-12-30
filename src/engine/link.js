@@ -41,7 +41,13 @@ for (const [t, w] of Object.entries({
 // A pattern for word as a whole word, in any case: "chair" matches "Chair," but not "armchair".
 // Group 1 is what comes before the word; group 2 is the word as written. A letter and apostrophe
 // just before (murd'ring, o'er) mean the word is the end of a longer one.
-export const wordPattern = word =>
+export const wordPattern = word => {
+  // Built once per word: finding props tests every word against every line of a script.
+  if (!patterns.has(word)) patterns.set(word, buildPattern(word));
+  return patterns.get(word);
+};
+const patterns = new Map();
+const buildPattern = word =>
   new RegExp(
     "(^|[^\\p{L}\\p{N}])(?<![\\p{L}\\p{N}]['’])(" +
       word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') +

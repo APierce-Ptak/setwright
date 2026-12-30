@@ -86,15 +86,14 @@ export function propWords(text) {
 export function findProps(text, have = []) {
   const out = [];
   const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
-  let onStage = ''; // the character speaking, from a cue on its own line ("FIRST WITCH.")
-  for (const line of text) {
-    const cue = cueLine(line.t);
-    if (cue) {
-      onStage = cue;
-      continue;
-    }
-    const who = speaker(line.t) || entering(line.t) || onStage;
-    for (const hit of propWords(line.t)) {
+  const reading = directions(text);
+  for (const [index, line] of text.entries()) {
+    const { direction, dialogue, who } = reading[index];
+    const hits = [
+      ...propWords(direction),
+      ...propWords(dialogue).filter(hit => namedAsObject(dialogue, hit)),
+    ];
+    for (const hit of hits) {
       const word = line.t.substr(hit.i, hit.w.length);
       const name = capitalize(hit.name);
       const known = have.concat(out).find(prop => sameName(prop.name, name));
@@ -135,6 +134,61 @@ export const speaker = text => {
   if (name.split(' ').some(word => NOT_NAMES.test(word)) || name.length < 2) return '';
   return name.toLowerCase().replace(/(^|[ '-])\w/g, letter => letter.toUpperCase());
 };
+
+// Reading a script once, top to bottom: for each line, the text that is stage direction (where
+// props are named) and who is speaking or acting. Dialogue is left out: "the blanket of the dark"
+// is not a prop. A cue alone on its line ("FIRST WITCH.") or "NAME." starts a speech that carries
+// on over wrapped lines; "NAME: ..." is one line, as screenplays write it. Text in [brackets] or
+// (parentheses) is direction even inside a speech, also when it runs over several lines. "Enter
+// ...", "EDITH burns the letter" and anything outside a speech are direction.
+function directions(text) {
+  let speaking = '';
+  let depth = 0; // brackets open from earlier lines
+  return text.map(line => {
+    const cue = cueLine(line.t);
+    if (cue) {
+      speaking = cue;
+      return { direction: '', who: cue };
+    }
+    const speech = speechStart(line.t);
+    const action =
+      !speech && depth === 0 && (speaker(line.t) || entering(line.t) || ENTRANCE.test(line.t));
+    if (speech) speaking = speech.carriesOn ? speech.name : '';
+    if (action) speaking = '';
+    const inSpeech = speech || (speaking && !action);
+    let direction = '';
+    let dialogue = '';
+    for (const char of line.t) {
+      if (char === '[' || char === '(') depth++;
+      // Both keep every position, so a word's place is its place in the line.
+      const isDirection = depth > 0 || !inSpeech;
+      direction += isDirection ? char : ' ';
+      dialogue += isDirection ? ' ' : char;
+      if ((char === ']' || char === ')') && depth > 0) depth--;
+    }
+    const who = speech?.name || speaker(line.t) || entering(line.t) || speaking;
+    return { direction, dialogue, who };
+  });
+}
+
+// In dialogue, a prop word counts only as a thing: right after the, a, my, his and the like (one
+// word between is allowed, "my keen knife"), and not followed by "of" ("the blanket of the dark").
+const DETERMINER =
+  /\b(the|a|an|this|that|these|those|my|your|his|her|its|our|their|thy|thine)\s+(\S+\s+)?$/i;
+const namedAsObject = (text, hit) =>
+  DETERMINER.test(text.slice(0, hit.i)) && !/^\s+of\b/i.test(text.slice(hit.i + hit.w.length));
+
+const ENTRANCE = /^\s*_?\[?_?(Enter|Exit|Exeunt|Re-enter)\b/;
+
+// "NAME. speech" or "NAME: speech" at the start of a line: { name, carriesOn } (only the stage-play
+// "NAME." form carries on over wrapped lines), else null.
+function speechStart(text) {
+  const match = /^([A-Z][A-Z.'-]*[A-Z'-](?:\.? [A-Z][A-Z.'-]*[A-Z'-]){0,2})([.:])(?:\s|$)/.exec(
+    text,
+  );
+  const name = match && speaker(text);
+  return name ? { name, carriesOn: match[2] === '.' } : null;
+}
 
 // A character's cue alone on its line, as Shakespeare is printed ("FIRST WITCH."): the name,
 // else ''.
