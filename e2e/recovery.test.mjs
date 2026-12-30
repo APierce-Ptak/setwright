@@ -22,7 +22,7 @@ if (phase === '1')
         JSON.parse(readFileSync(rec, 'utf8')).json.includes('Stool'),
         'recovery copy holds the change',
       );
-      eq(w.getTitle(), 'Untitled • - Setstage', 'unsaved before the crash');
+      eq(w.getTitle(), 'Untitled • - Setwright', 'unsaved before the crash');
       console.log('E2E NEXT ' + profile);
       app.exit(0); // no close events: like a crash
     },
@@ -39,6 +39,6 @@ else {
     await js(`document.querySelector('nav [data-t=set]').click()`);
     await wait(200);
     ok((await js(stools)) >= 1, 'the stool is back');
-    eq(w.getTitle(), 'Untitled • - Setstage', 'restored work is unsaved');
+    eq(w.getTitle(), 'Untitled • - Setwright', 'restored work is unsaved');
   });
 }

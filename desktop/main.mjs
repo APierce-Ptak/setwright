@@ -1,4 +1,4 @@
-// Setstage desktop shell. Serves src/ at app://setstage/ in a locked-down window,
+// Setwright desktop shell. Serves src/ at app://setstage/ in a locked-down window,
 // and does everything that touches the computer: files, dialogs, keys.
 import { app, BrowserWindow, Menu, dialog, ipcMain, protocol, session, shell } from 'electron';
 import { readFile, unlink, stat } from 'node:fs/promises';
@@ -18,6 +18,13 @@ import { serve } from './serve.mjs';
 const ORIGIN = 'app://setstage',
   IS_DEV = !app.isPackaged,
   IS_MAC = process.platform === 'darwin';
+// The app was called Setstage; its settings folder (the saved API key, recovery copies) keeps that
+// name, so renaming the app loses nothing. Only when no one chose a folder (tests use a throwaway
+// profile, and must never touch the person's own).
+const ownFolder = join(app.getPath('appData'), app.getName());
+if (app.getPath('userData') === ownFolder)
+  app.setPath('userData', join(app.getPath('appData'), 'Setstage'));
+
 protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } },
 ]);
@@ -36,7 +43,7 @@ const recoveryFile = () => join(app.getPath('userData'), 'recovery.json');
 const documentName = () => (projectPath ? basename(projectPath) : 'Untitled');
 const updateTitle = () => {
   if (!mainWindow) return;
-  mainWindow.setTitle(documentName() + (hasUnsavedChanges() ? ' •' : '') + ' - Setstage');
+  mainWindow.setTitle(documentName() + (hasUnsavedChanges() ? ' •' : '') + ' - Setwright');
   mainWindow.setDocumentEdited?.(hasUnsavedChanges());
 };
 const suggestedFileName = () => {
@@ -56,7 +63,7 @@ async function saveProject(as = false) {
   if (as || !p) {
     const r = await dialog.showSaveDialog(mainWindow, {
       defaultPath: p || join(app.getPath('documents'), suggestedFileName()),
-      filters: [{ name: 'Setstage project', extensions: ['json'] }],
+      filters: [{ name: 'Setwright project', extensions: ['json'] }],
     });
     if (r.canceled || !r.filePath) return 'canceled';
     p = r.filePath;
@@ -76,7 +83,7 @@ const menuSave = as =>
 
 async function saveFile(name, bytes) {
   if (!(bytes instanceof Uint8Array) || bytes.length > LIMIT) throw Error('Nothing to save.');
-  name = safeName(name, 'Setstage file');
+  name = safeName(name, 'Setwright file');
   const ext = extname(name).slice(1).toLowerCase();
   if (!SAVE_EXT.includes(ext)) throw Error('That kind of file is not allowed.');
   const r = await dialog.showSaveDialog(mainWindow, {
@@ -181,7 +188,7 @@ async function askRecovery() {
     buttons: ['Restore', 'Discard'],
     defaultId: 0,
     cancelId: 1,
-    message: 'Setstage closed before your changes were saved.',
+    message: 'Setwright closed before your changes were saved.',
     detail: 'Restore the work from ' + when + '?',
   });
   if (response !== 0) return dropRecovery();
@@ -378,7 +385,7 @@ function createWindow() {
     height: 900,
     minWidth: 800,
     minHeight: 560,
-    title: 'Setstage',
+    title: 'Setwright',
     backgroundColor: '#1d1c1c',
     show: false,
     webPreferences: {

@@ -36,7 +36,7 @@ ${sheets.join('\n')}</body></html>`;
 // The bottom line of every sheet's title block.
 export const sheetFooter = (x, y, page, pages) => [
   svgText(x, y, 0.09, `Sheet ${page} of ${pages}`),
-  svgText(16.4, y, 0.09, 'Drawn with Setstage', 'text-anchor="end" fill="#555"'),
+  svgText(16.4, y, 0.09, 'Drawn with Setwright', 'text-anchor="end" fill="#555"'),
 ];
 
 // Red warning text: never claim the drawing is engineered (CLAUDE.md).

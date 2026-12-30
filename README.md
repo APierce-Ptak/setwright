@@ -1,6 +1,6 @@
-# Setstage
+# Setwright
 
-Reads a script, drafts a stage set in 3D, and produces the cut list, paint, budget and files other tools can open. (The product is to be renamed Setwright; see docs/HANDOFF.md.)
+Reads a script, drafts a stage set in 3D, and produces the cut list, paint, budget and files other tools can open. (Formerly Setstage: the folder, the settings folder and the page's internal address keep that name, so nothing saved is lost.)
 
 ## Try it on Windows
 

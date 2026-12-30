@@ -130,7 +130,7 @@ function setModelGlb(stageScene) {
   const groups = facesByPieceAndPaint(stageScene);
   const paints = [...new Set([...groups.values()].map(group => group.col))];
   const json = {
-    asset: { version: '2.0', generator: 'Set builder' },
+    asset: { version: '2.0', generator: 'Setwright' },
     scene: 0,
     scenes: [{ nodes: [] }],
     nodes: [],
@@ -253,7 +253,7 @@ function packGlb(json, binary, byteLength) {
 
 // set-model.obj: 3D model in inches, one object per piece.
 function setModelObj(scene) {
-  let obj = '# Set builder, inches, Y up\nmtllib set-model.mtl\n';
+  let obj = '# Setwright, inches, Y up\nmtllib set-model.mtl\n';
   let vertices = 0;
   let lastPieceId = 0;
   for (const box of solids(scene)) {

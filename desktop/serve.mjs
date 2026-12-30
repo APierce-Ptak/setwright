@@ -1,6 +1,6 @@
 // Serving the page: the files in src/ at app://setstage/, with a strict content security policy. Nothing outside src/ is ever served.
 
-// Setstage desktop shell. Serves src/ at app://setstage/ in a locked-down window,
+// Setwright desktop shell. Serves src/ at app://setstage/ in a locked-down window,
 // and does everything that touches the computer: files, dialogs, keys.
 import { app } from 'electron';
 import { readFile } from 'node:fs/promises';

@@ -1,5 +1,5 @@
 // Period test runner.  npm run period-test -- [--runs 3] [--provider anthropic|openai] [--practice]
-// Runs in Electron so it can use the API key saved in the Setstage app (encrypted, never printed).
+// Runs in Electron so it can use the API key saved in the Setwright app (encrypted, never printed).
 // Asks the AI for a period brief of each test play, scores it against PERIOD_KEY, and writes
 // bench/period/<date>/report.html, review.csv and results.json, plus a line in
 // bench/period/history.csv.

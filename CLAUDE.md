@@ -1,4 +1,4 @@
-# Setstage
+# Setwright (formerly Setstage)
 
 Desktop app for set designers, scene shops and producers. It reads a script, drafts a stage set in 3D, and produces the cut list, paint, budget and files for other tools.
 

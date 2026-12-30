@@ -1,6 +1,6 @@
 {
   "name": "setstage",
-  "productName": "Setstage",
+  "productName": "Setwright",
   "version": "0.1.0",
   "description": "Reads a script, drafts a stage set in 3D, and produces the cut list, paint and budget.",
   "private": true,
@@ -28,8 +28,8 @@
     "typescript": "^5.9.3"
   },
   "build": {
-    "appId": "app.setstage.desktop",
-    "productName": "Setstage",
+    "appId": "app.setwright.desktop",
+    "productName": "Setwright",
     "files": [
       "desktop/**",
       "src/**",

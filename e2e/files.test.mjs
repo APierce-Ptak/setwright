@@ -12,17 +12,17 @@ const count = f => JSON.parse(readFileSync(f, 'utf8')).scenes.flatMap(s => s.pie
 
 await run(
   async ({ w, js }) => {
-    eq(w.getTitle(), 'Untitled - Setstage', 'fresh title');
+    eq(w.getTitle(), 'Untitled - Setwright', 'fresh title');
     await js(add('stool'));
     await wait(200);
-    eq(w.getTitle(), 'Untitled • - Setstage', 'title after a change');
+    eq(w.getTitle(), 'Untitled • - Setwright', 'title after a change');
 
     answers.save.push(f1);
     menu('Save');
     await wait(600);
     ok(existsSync(f1), 'Save wrote the file');
     ok(/ project\.json$/.test(asked.find(a => a[0] === 'save')[1]), 'suggested name');
-    eq(w.getTitle(), 'My show project.json - Setstage', 'title after save');
+    eq(w.getTitle(), 'My show project.json - Setwright', 'title after save');
     const n1 = count(f1);
 
     await js(add('chair'));
@@ -37,7 +37,7 @@ await run(
     menu('Save As…');
     await wait(600);
     ok(existsSync(f2), 'Save As wrote the copy');
-    eq(w.getTitle(), 'Copy.json - Setstage', 'title after Save As');
+    eq(w.getTitle(), 'Copy.json - Setwright', 'title after Save As');
 
     await js(add('crate'));
     await wait(200);
@@ -49,7 +49,7 @@ await run(
     answers.open.push(f1);
     menu('Open…');
     await wait(800);
-    eq(w.getTitle(), 'My show project.json - Setstage', 'title after Open');
+    eq(w.getTitle(), 'My show project.json - Setwright', 'title after Open');
 
     // Close with Save: writes the latest and quits, leaving no recovery copy.
     await js(add('table'));
