@@ -61,12 +61,12 @@ export function clean(project) {
 }
 
 // A stock entry: its kind, its size within that kind's limits, and a whole count.
-function cleanStockEntry(entry) {
+export function cleanStockEntry(entry) {
   const [sizeName, limits] =
     entry.kind === 'flat' ? ['height', LIMITS.stockFlat] : ['depth', LIMITS.stockPlatform];
   const size = name => clamp(numberOr(entry[name], limits[name][1]), ...limits[name]);
   return {
-    kind: entry.kind,
+    kind: entry.kind === 'flat' ? 'flat' : 'platform',
     width: size('width'),
     [sizeName]: size(sizeName),
     count: clamp(Math.round(numberOr(entry.count, 0)), 0, LIMITS.stockCount),

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { pullFromStock, sizesUsed, stockLabel } from '../src/engine/stock.js';
 import { feetAndInches } from '../src/engine/units.js';
 import { makePiece } from '../src/engine/sample.js';
-import { clean } from '../src/engine/project.js';
+import { clean, cleanStockEntry } from '../src/engine/project.js';
 import { takeoff } from '../src/engine/takeoff.js';
 
 const wall = name =>
@@ -115,5 +115,12 @@ test('the sizes a show uses, most first, with readable labels', () => {
   assert.equal(
     stockLabel('platform 96x48'),
     `Platform deck ${feetAndInches(96)} × ${feetAndInches(48)}`,
+  );
+});
+
+test('a stock entry of an unknown kind never keeps that kind', () => {
+  assert.equal(
+    cleanStockEntry({ kind: 'rocket', width: 48, depth: 48, count: 1 }).kind,
+    'platform',
   );
 });

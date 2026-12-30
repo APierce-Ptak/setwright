@@ -60,10 +60,18 @@ export function sizesUsed(scenes) {
     .sort((a, b) => b.count - a.count || a.stock.localeCompare(b.stock));
 }
 
-// 'Hard flat 3' 4" × 10'' from the size key 'flat 40x120'.
-export function stockLabel(key) {
+// A stock entry from a size key: 'flat 40x120' and 3 give
+// { kind: 'flat', width: 40, height: 120, count: 3 }.
+export function stockEntry(key, count) {
   const [kind, size] = key.split(' ');
   const [width, other] = size.split('x').map(Number);
-  const name = kind === 'flat' ? 'Hard flat' : 'Platform deck';
-  return `${name} ${feetAndInches(width)} × ${feetAndInches(other)}`;
+  return { kind, width, [kind === 'flat' ? 'height' : 'depth']: other, count };
+}
+
+// 'Hard flat 3' 4" × 10'' from the size key 'flat 40x120'.
+export function stockLabel(key) {
+  const entry = stockEntry(key, 0);
+  return entry.kind === 'flat'
+    ? `Hard flat ${feetAndInches(entry.width)} × ${feetAndInches(entry.height)}`
+    : `Platform deck ${feetAndInches(entry.width)} × ${feetAndInches(entry.depth)}`;
 }
