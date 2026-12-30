@@ -10,7 +10,7 @@
 ## Not started
 
 1. Electron app: done for Windows except signing and an icon. Mac build not done. See HANDOFF.md, "Desktop app status".
-2. Script reading through Claude or ChatGPT, using API keys kept out of the page.
+2. Script reading through Claude or ChatGPT: built, not yet tried with a real key. See HANDOFF.md, "Script reading status".
 3. PDF script import.
 4. Printable shop drawings (PDF).
 5. MVR export for lighting consoles and visualizers.

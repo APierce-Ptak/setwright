@@ -52,5 +52,9 @@
       "enableEmbeddedAsarIntegrityValidation": true,
       "onlyLoadAppFromAsar": true
     }
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "openai": "^7.82.1"
   }
 }

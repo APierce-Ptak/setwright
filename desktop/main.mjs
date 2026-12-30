@@ -6,6 +6,7 @@ import{unlinkSync}from'node:fs';
 import{join,resolve,sep,extname,basename}from'node:path';
 import{writeAtomic,readLimited,safeName,LIMIT,SAVE_EXT}from'./files.mjs';
 import*as keys from'./keys.mjs';
+import*as ai from'./ai.mjs';
 
 const ORIGIN='app://setstage',DEV=!app.isPackaged,MAC=process.platform==='darwin';
 const TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.png':'image/png','.svg':'image/svg+xml'};
@@ -92,6 +93,26 @@ handle('project:save',as=>saveProject(!!as));
 handle('keys:set',keys.set);handle('keys:has',keys.has);handle('keys:clear',keys.clear);
 listen('project:changed',(json,fresh)=>{if(typeof json!=='string'||json.length>LIMIT)return;latest=json;if(fresh)baseline=json;title();schedule()});
 listen('app:ready',()=>offerRecovery());
+
+// Script reading. The page sends script lines; this process builds the prompt, adds the key and calls the AI.
+// The page never gets the key, and cannot use it to send anything but a set-drafting request.
+// Answers come back as {ok, json} or {ok:false, code}, because Electron drops error details on the way to the page.
+let reading=null;
+handle('ai:draft',async(provider,rows,stage)=>{
+  if(!ai.PROVIDERS.includes(provider))return{ok:false,code:'bad_request'};
+  if(!Array.isArray(rows)||!rows.length||rows.length>20000||rows.some(r=>typeof r!=='string'))return{ok:false,code:'bad_request'};
+  if(rows.reduce((a,r)=>a+r.length+1,0)>ai.MAX_CHARS)return{ok:false,code:'too_long'};
+  const st=Array.isArray(stage)?stage.map(Number):[],size=[Math.min(Math.max(st[0]||360,120),720),Math.min(Math.max(st[1]||240,96),480)];
+  let apiKey;try{apiKey=await keys.read(provider)}catch{return{ok:false,code:'no_key'}}
+  if(!apiKey)return{ok:false,code:'no_key'};
+  reading?.abort();const ctl=reading=new AbortController();
+  try{
+    const json=await ai.draft({provider,apiKey,rows,stage:size,signal:ctl.signal,progress:(part,parts)=>win?.webContents.send('menu','progress',{part,parts})});
+    return{ok:true,json};
+  }catch(e){return{ok:false,code:ctl.signal.aborted?'canceled':e.code||'failed'}}
+  finally{if(reading===ctl)reading=null}
+});
+handle('ai:cancel',()=>{reading?.abort()});
 
 // ---------- window and menu ----------
 function createWindow(){

@@ -52,11 +52,16 @@ const money=v=>'$'+Math.round(v).toLocaleString('en-US');
 const R={
  script(){const s=S();const seg=l=>{let out='',t=l.t,ps=s.pieces.filter(p=>p.line===l.id&&p.word&&has(t,p.word)).map(p=>({p,i:at(t,p.word)})).sort((a,b)=>a.i-b.i),c=0;for(const{p,i}of ps){if(i<c)continue;out+=esc(t.slice(c,i))+`<button class="lk ${broken(p)?'bad':''}" data-find="${p.id}">${esc(t.substr(i,p.word.length))}</button>`;c=i+p.word.length}return out+esc(t.slice(c))};
   return`<h2>${esc(s.title)}</h2>${s.text.length?`<p class="s">Underlined words are pieces on stage. Edit a line and the set follows.${P.name==='The Last Letter'?' Sample script written for this demo.':s.test?' Set directions and key lines from the Project Gutenberg text.':''}</p><div class="scr">${s.text.map(l=>{const also=s.pieces.filter(p=>p.line===l.id&&(!p.word||!has(l.t,p.word)));return editing===l.id?`<div class="ed"><textarea id="le" rows="3" aria-label="Edit script line">${esc(l.t)}</textarea><div class="row"><button class="go" data-a="saveLine">Save line</button><button data-a="cancelEdit">Cancel</button></div></div>`:`<div class="ln" id="L${l.id}"><p>${seg(l)}${also.length?`<br><small>Suggested from this: ${also.map(p=>`<button class="lk" data-find="${p.id}">${esc(p.name)}</button>`).join(', ')}</small>`:''}</p><button data-a="edit" data-id="${l.id}" aria-label="Edit line: ${esc(l.t)}">Edit</button></div>`}).join('')}</div>`:''}
-  <h3>Read another script</h3><p class="s">Paste one or more scenes. Claude drafts a set for each, follows any set description, and fills the gaps to suit the story and period.</p>
+  <h3>Read another script</h3><p class="s">Paste a scene or a whole play. ${desk?esc(AI_NAME[aiProv]):'Claude'} drafts a set for each scene, follows any set description, and fills the gaps to suit the story and period.</p>
   <button data-a="open">Open a script file: Final Draft, Fountain or text</button>
   <textarea id="draft" aria-label="Script text" placeholder="INT. KITCHEN, 1958. MORNING.">${esc(P.draft)}</textarea>
-  ${busy==='read'?`<button data-a="stop">Stop reading</button><p role="status">Reading the script. This can take a minute.</p>`:`<button class="go" data-a="read" ${ask?'':'disabled'}>Draft sets from this script</button>`}
-  ${busy&&busy!=='read'?`<p role="alert">${esc(busy)}</p>`:''}${ask?'':`<p class="s">Script reading is not available in this copy yet. It works in the version on claude.ai.</p>`}
+  ${busy==='read'?`<button data-a="stop">Stop reading</button><p role="status">${esc(readNote||'Reading the script. This can take a minute.')}</p>`:`<button class="go" data-a="read" ${ask||(desk&&aiHas)?'':'disabled'}>Draft sets from this script</button>`}
+  ${busy&&busy!=='read'?`<p role="alert">${esc(busy)}</p>`:''}${ask||desk?'':`<p class="s">Script reading is not available in this copy yet. It works in the desktop app and the version on claude.ai.</p>`}
+  ${desk?`<details ${aiHas?'':'open'}><summary>AI service: ${aiHas?esc(AI_NAME[aiProv])+', key saved':'add a key to read scripts'}</summary>
+   <label>Service<select id="aiprov">${Object.entries(AI_NAME).map(([k,n])=>`<option value="${k}" ${k===aiProv?'selected':''}>${n}</option>`).join('')}</select></label>
+   <label>API key<input id="aikey" type="password" autocomplete="off" spellcheck="false" placeholder="${aiHas?'Saved. Paste a new key to replace it.':'Paste your API key'}"></label>
+   <div class="row"><button data-a="savekey">Save key</button>${aiHas?'<button data-a="dropkey">Remove key</button>':''}</div>
+   <p class="s">The key is encrypted by your computer and never leaves it except to reach ${esc(AI_NAME[aiProv])}. While a script is read, its text goes to ${esc(AI_NAME[aiProv])} and the cost is billed to your account.</p></details>`:''}
   <div class="row">${dl?'<button data-a="save">Save project file</button>':''}<button data-a="open">Open project file</button></div><button data-a="reset">Go back to the sample</button>`},
  set(){const s=S(),p=piece(),row=q=>`<button data-find="${q.id}" aria-current="${q.id===sel}"><span class="sw" style="background:${q.c1}"></span><span>${esc(q.name)}</span><small class="${broken(q)?'warn':''}">${broken(q)?'Check script':q.word?'Script':q.line?'Suggested':'No link'}</small></button>`;
   const dim=(k,l)=>`<label>${l}<input id="f-${k}" data-p="${k}" value="${esc(ft(p[k]))}"></label>`;
@@ -111,6 +116,10 @@ const R={
   <h3>Plywood layouts</h3><p class="s">Each block is a 4 × 8 ft sheet, with ⅛ in saw cuts allowed.</p>${t.lay.map(([m,b])=>`<div><b>${MAT[m]}</b>, ${b.length} sheet${b.length>1?'s':''}</div><div class="sheets">${b.map(x=>`<svg viewBox="-.5 -.5 97 49" role="img" aria-label="Sheet with ${x.c.length} parts"><rect width="96" height="48" fill="none" stroke="currentColor" stroke-width=".5"/>${x.c.map(([X,Y,a,c])=>`<rect x="${X}" y="${Y}" width="${a}" height="${c}" fill="#d9b382" stroke="#4a3319" stroke-width=".5"/>${a>16&&c>6?`<text x="${X+a/2}" y="${Y+c/2+1.6}" font-size="4.6" text-anchor="middle" fill="#2a1c0c">${frac(a)}×${frac(c)}</text>`:''}`).join('')}</svg>`).join('')}</div>`).join('')}
   <h3>Cut list</h3>${[...new Set(t.cuts.map(c=>c.s+'|'+c.p))].map(k=>{const c=t.cuts.filter(c=>c.s+'|'+c.p===k);return`<table><thead><tr><th colspan="3">${esc(c[0].p)}${scope==='all'?` <small>${esc(c[0].s)}</small>`:''}</th></tr></thead><tbody>${c.map(c=>`<tr><td style="width:36px">${c.q}</td><td>${esc(c.n)}<br><small>${esc(matName(c.m))}</small></td><td class="n">${c.size.map(v=>frac(v)+'"').join(' × ')}</td></tr>`).join('')}</tbody></table>`}).join('')}`}};
 let pal='Victorian',ask=null,dl=null,ctl=null;
+// Desktop script reading: which AI service, whether its key is saved, and progress through a long script.
+const AI_NAME={anthropic:'Claude',openai:'ChatGPT'};let aiProv='anthropic',aiHas=false,readNote='';
+try{const v=localStorage.getItem('setstage.ai');if(AI_NAME[v])aiProv=v}catch{}
+const checkKey=()=>desk?.keys.has(aiProv).then(v=>{aiHas=v;if(tab==='script')draw()}).catch(()=>{});
 function draw(){ $('scene').innerHTML=P.scenes.map((s,i)=>`<option value="${i}" ${i===si?'selected':''}>${esc(s.title)}</option>`).join('');
   document.querySelectorAll('[data-t]').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===tab));$('undo').disabled=hi<1;$('redo').disabled=hi>=hist.length-1;
   const el=$('panel'),y=el.scrollTop,f=document.activeElement?.id;el.innerHTML=(note?`<div class="why row" role="status"><span>${esc(note)}</span><button class="x" data-a="undo">Undo</button></div>`:'')+R[tab]();el.scrollTop=y;if(f&&el.contains($(f)))$(f).focus({preventScroll:true});scene3d()}
@@ -146,6 +155,8 @@ $('panel').addEventListener('click',async e=>{const t=e.target.closest('button')
    copy(){const q={...p,id:ids.next++,name:(p.name+' copy').slice(0,60),x:p.x+12,z:p.z+12};s.pieces.push(q);sel=q.id;commit()},del(){if(p.word&&s.text.some(l=>has(l.t,p.word)))return askScript(p,'');s.pieces=s.pieces.filter(q=>q!==p);sel=0;commit();top()},
    addl(){s.l.push(L('Light '+(s.l.length+1),'#ffffff',.7,35,0,210,180,0,0));li=s.l.length-1;commit(s.approved)},dell(){s.l.splice(li,1);li=0;commit(s.approved)},
    ok(){s.approved=!s.approved;commit(true)},reset(){const k=P.draft;P=sample();P.draft=k;fixId();si=0;sel=0;commit()},open(){openAny()},read(){readScript()},stop(){ctl?.abort()},
+   async savekey(){const k=$('aikey').value.trim();if(!k)return;try{await desk.keys.set(aiProv,k);aiHas=true;busy=''}catch{busy='The key could not be stored securely on this computer.'}draw()},
+   async dropkey(){try{await desk.keys.clear(aiProv)}catch{}aiHas=false;draw()},
    save(){if(desk)return saveDesk(false);give(fileName('json'),JSON.stringify(P,null,1),'application/json')},pack(){give(fileName('zip'),pack(S(),ctx()))},csv(){give(fileName('csv'),csv(scope==='all'?P.scenes:[S()],P.prices),'text/csv')},
    async copycsv(){try{await navigator.clipboard.writeText(csv(scope==='all'?P.scenes:[S()],P.prices).replace(/","/g,'"\t"').replace(/"/g,''));$('msg').textContent='Copied. Paste it into a spreadsheet.'}catch{$('msg').textContent='The browser blocked copying.'}}};
   if(d.a)A[d.a]()});
@@ -154,18 +165,26 @@ const say=t=>{$('tag').textContent=t;setTimeout(()=>tag(),4000)};
 async function give(filename,data,type){if(!dl)return say('Saving files is not available in this copy yet.');try{await dl.save({filename,data:data instanceof Blob?data:new Blob([data],{type})})}catch(e){say('The file was not saved.')}}
 $('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)openText(f.name,await f.text())};
 // A script goes into the draft box. A project replaces the set, and in the desktop app becomes the file Save writes to.
-async function openText(name,text,fromDesk){if(!/\.json$/i.test(name)){try{P.draft=scriptText(name,text).slice(0,60000);busy='';tab='script';store();draw();$('draft').scrollIntoView({block:'center'})}catch{busy='That script file could not be read.';draw()}return}try{P=clean(JSON.parse(text));fixId();si=0;sel=0;busy='';if(fromDesk){await desk.adopt();fresh=true}commit(true)}catch{busy='That file is not a set builder project.';draw()}}
+async function openText(name,text,fromDesk){if(!/\.json$/i.test(name)){try{P.draft=scriptText(name,text).slice(0,250000);busy='';tab='script';store();draw();$('draft').scrollIntoView({block:'center'})}catch{busy='That script file could not be read.';draw()}return}try{P=clean(JSON.parse(text));fixId();si=0;sel=0;busy='';if(fromDesk){await desk.adopt();fresh=true}commit(true)}catch{busy='That file is not a set builder project.';draw()}}
 async function openAny(){if(!desk)return $('file').click();try{const f=await desk.openFile();if(f)openText(f.name,f.text,true)}catch{busy='That file could not be opened.';draw()}}
 async function saveDesk(as){try{if(await desk.saveProject(as)==='saved')say('Saved.')}catch{say('The project was not saved.')}}
 if(desk){
   dl={async save({filename,data}){if(await desk.saveFile(filename,new Uint8Array(await data.arrayBuffer()))==='saved')say('Saved.')}};
-  desk.onMenu((cmd,arg)=>{if(cmd==='open')openAny();else if(cmd==='restore'){try{P=clean(JSON.parse(arg));fixId();si=0;sel=0;busy='';commit(true,'Unsaved work restored.')}catch{say('The unsaved work could not be restored.')}}});
+  checkKey();
+  $('panel').addEventListener('change',e=>{if(e.target.id==='aiprov'){aiProv=e.target.value;try{localStorage.setItem('setstage.ai',aiProv)}catch{}aiHas=false;checkKey();draw()}});
+  desk.onMenu((cmd,arg)=>{if(cmd==='progress'){readNote=arg?.parts>1?`Reading part ${arg.part} of ${arg.parts}. Each part can take a minute or two.`:'';if(busy==='read'&&tab==='script')draw()}else if(cmd==='open')openAny();else if(cmd==='restore'){try{P=clean(JSON.parse(arg));fixId();si=0;sel=0;busy='';commit(true,'Unsaved work restored.')}catch{say('The unsaved work could not be restored.')}}});
 }
-async function readScript(test){const text=test?TESTS[test].rows.join('\n'):P.draft.trim(),back=S();if(!ask||busy==='read')return;if(text.length<20){busy='Paste a scene first.';return draw()}
-  if(text.length>40000){busy='That script is long. Paste up to about 25 pages at a time.';return draw()}
-  const rows=text.split(/\r?\n/).map(t=>t.trim()).filter(Boolean);busy='read';draw();ctl=new AbortController;const prompt=draftPrompt(rows,P.stage);
-  try{const j=await ask.json(prompt,{signal:ctl.signal,modelTier:'complex'});ingest(j,rows);const n=clean({...j,stage:P.stage,draft:P.draft,prices:P.prices});if(!n.scenes.some(s=>s.pieces.length))throw Error('empty');if(test){const i=P.scenes.indexOf(back);if(i<0)throw Error('gone');const all=[...P.scenes];all[i]={...n.scenes[0],title:back.title,test,live:true,rate:[]};P=clean({...P,scenes:all});sel=0;li=0;busy='';fixId();commit(true,'New draft scored.')}else{P=n;fixId();si=0;sel=0;busy='';tab='script';commit(true)}}
-  catch(e){busy=ctl.signal.aborted?'Stopped. Your current set is unchanged.':e?.code==='rate_limited'?'Claude is busy or a usage limit was reached. Try again later.':e?.code==='not_granted'?'Claude needs your permission to read the script.':'That script could not be turned into a set. Try one scene at a time.';draw()}}
+async function readScript(test){const text=test?TESTS[test].rows.join('\n'):P.draft.trim(),back=S();if((!ask&&!(desk&&aiHas))||busy==='read')return;if(text.length<20){busy='Paste a scene first.';return draw()}
+  if(text.length>(desk?250000:40000)){busy=desk?'That script is longer than a full-length play. Read it an act at a time.':'That script is long. Paste up to about 25 pages at a time.';return draw()}
+  const rows=text.split(/\r?\n/).map(t=>t.trim()).filter(Boolean);busy='read';readNote='';draw();ctl=new AbortController;
+  try{const j=desk?await deskDraft(rows):await ask.json(draftPrompt(rows,P.stage),{signal:ctl.signal,modelTier:'complex'});ingest(j,rows);const n=clean({...j,stage:P.stage,draft:P.draft,prices:P.prices});if(!n.scenes.some(s=>s.pieces.length))throw Error('empty');if(test){const i=P.scenes.indexOf(back);if(i<0)throw Error('gone');const all=[...P.scenes];all[i]={...n.scenes[0],title:back.title,test,live:true,rate:[]};P=clean({...P,scenes:all});sel=0;li=0;busy='';fixId();commit(true,'New draft scored.')}else{P=n;fixId();si=0;sel=0;busy='';tab='script';commit(true)}}
+  catch(e){const who=desk?AI_NAME[aiProv]:'Claude';busy=ctl.signal.aborted||e?.code==='canceled'?'Stopped. Your current set is unchanged.':READ_ERR[e?.code]?.(who)??'That script could not be turned into a set. Try one scene at a time.';draw()}}
+// Plain messages for the error codes from desktop/ai.mjs and claude.ai.
+const READ_ERR={no_key:w=>`Add your ${w} API key first.`,bad_key:w=>`${w} did not accept the key. Check it under AI service.`,rate_limited:w=>`${w} is busy or a usage limit was reached. Try again in a minute.`,busy:w=>`${w} is overloaded right now. Try again in a minute.`,
+  network:w=>`Could not reach ${w}. Check the internet connection.`,refused:w=>`${w} declined to read this script.`,too_long:()=>'That part of the script was too long to answer in one go. Try fewer scenes at a time.',
+  bad_request:w=>`${w} turned the request down. Check that your account has credit.`,not_granted:w=>`${w} needs your permission to read the script.`};
+// The desktop app reads the script in its main process, which holds the key. Stop cancels the request there.
+async function deskDraft(rows){ctl.signal.addEventListener('abort',()=>desk.cancelDraft());const r=await desk.draft(aiProv,rows,P.stage);if(!r.ok)throw Object.assign(Error(r.code),{code:r.code});return r.json}
 
 // ---------- 3D: every part is a box, drawn in one instanced call, with a shadow map per light ----------
 const cv=$('cv'),gl=cv.getContext('webgl2',{antialias:true});let N=0,data=new Float32Array(0),boxes=[],raf=0,G=null;

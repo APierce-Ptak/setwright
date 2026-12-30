@@ -7,7 +7,7 @@ import{TESTS}from'./benchmark.js';
 export function clean(j){ // every project, saved, opened or written by Claude, passes through here
   if(!j||!Array.isArray(j.scenes)||!j.scenes.length)throw Error('no scenes');
   const st=Array.isArray(j.stage)?j.stage:[],stage=[clamp(num(st[0],360),120,720),clamp(num(st[1],240),96,480)];let id=1;
-  return{name:String(j.name||'Untitled').slice(0,80),stage,draft:String(j.draft||'').slice(0,60000),prices:Object.fromEntries(Object.entries(j.prices||{}).map(([k,v])=>[k,Math.max(0,num(v,0))])),
+  return{name:String(j.name||'Untitled').slice(0,80),stage,draft:String(j.draft||'').slice(0,250000),prices:Object.fromEntries(Object.entries(j.prices||{}).map(([k,v])=>[k,Math.max(0,num(v,0))])),
    scenes:j.scenes.slice(0,40).map((s,n)=>{const m=mood(MOOD[s.mood]?s.mood:'Harsh daylight');return{title:String(s.title||'Scene '+(n+1)).slice(0,120),approved:!!s.approved,test:Object.hasOwn(TESTS,s.test??'')?s.test:'',live:!!s.live,rate:Array.isArray(s.rate)?s.rate.slice(0,5).map(v=>clamp(num(v,0),0,5)):[],amb:clamp(num(s.amb,m.amb),0,1),
     l:(Array.isArray(s.l)&&s.l.length?s.l:m.l).slice(0,6).map(l=>({n:String(l.n||'Light').slice(0,40),c:hex(l.c,'#ffffff'),i:clamp(num(l.i,.6),0,2),b:clamp(num(l.b,40),10,90),x:clamp(num(l.x,0),-400,400),y:clamp(num(l.y,200),24,320),z:clamp(num(l.z,200),-400,400),tx:clamp(num(l.tx,0),-300,300),ty:30,tz:clamp(num(l.tz,0),-300,300),on:l.on!==false})),
     text:(Array.isArray(s.text)?s.text:[]).slice(0,1500).map((t,i)=>({id:num(t?.id,i+1),t:String(t?.t??t).slice(0,800)})),

@@ -99,7 +99,7 @@ All three texts are public domain in the US. Production notes come from publishe
 Eight workers were briefed on these and stopped before producing anything.
 
 1. **Desktop app. Mostly done, December 29.** See "Desktop app status" below. Original brief: Electron with context isolation and sandbox, a custom `app://` scheme because ES modules do not load from file://, strict content security policy, blocked navigation. Open, Save, Save As, atomic saves with a backup, recovery copy, unsaved-changes prompt. Windows NSIS installer first; Mac dmg from the same config. Keys in `safeStorage`, main process only.
-2. **AI layer.** One `draft({provider, apiKey, relayUrl, prompt, signal})` for Claude and OpenAI, with schema-constrained answers, clear error codes, retry and cancel. Split long scripts at scene headings and keep line numbers. Relay server with license tokens and spending limits.
+2. **AI layer. Mostly done, December 29.** See "Script reading status" below. Original brief: One `draft({provider, apiKey, relayUrl, prompt, signal})` for Claude and OpenAI, with schema-constrained answers, clear error codes, retry and cancel. Split long scripts at scene headings and keep line numbers. Relay server with license tokens and spending limits.
 3. **Script import.** PDF through pdf.js, joining wrapped lines and dropping page numbers. A strict .fdx reader with no DOM.
 4. **Shop drawings.** 11x17 PDF: scaled ground plan, one build sheet per piece, cut lists, plywood layouts, and a note that structure is not engineered.
 5. **MVR export and import** for lights and scenery. Check whether fixtures need a GDTF file.
@@ -136,6 +136,27 @@ Not done or not checked:
 - The Google font is blocked by the security policy, so the app uses the system font. Ship the font file inside the app if the look matters.
 - Opening a project while there are unsaved changes does not ask first. Undo brings the old set back.
 - `npm audit` reports issues inside electron-builder's own packages (tar, minimatch). They are build tools and do not ship in the app.
+
+## Script reading status (December 29)
+
+Austin's stated focus: automatic set generation, linking props and set items to script words, and period accuracy (wallpaper, wood, fixtures, paint, build style). Rank work by these.
+
+How it works: the user picks Claude or ChatGPT on the Script tab and pastes their own API key, which `desktop/keys.mjs` encrypts. The page sends only script lines to the main process. `desktop/ai.mjs` builds the prompt, adds the key, and calls the service through its official SDK. Answers must match `draftSchema()` in `src/engine/prompt.js`. The page still runs every answer through `ingest()` and `clean()`.
+
+- Models: Claude Opus 5.6 (`claude-opus-5-6`, effort high, server-side refusal fallback on) and OpenAI `gpt-6.3-astra`. Both are constants in `desktop/ai.mjs`.
+- Long scripts, up to 250,000 characters (about a full play), are split at scene headings into parts of about 30,000 characters. The parts are read one after another with their real line numbers, and the page shows "Reading part 2 of 5".
+- Errors become codes (no_key, bad_key, rate_limited, busy, network, refused, too_long, bad_request, bad_answer, canceled), and the page shows a plain message for each. The SDKs retry rate limits and overloads. A schema failure is retried once.
+- Stop cancels the request in the main process.
+
+Tested: `test/ai.test.js` runs both providers against a local stand-in server. It covers the request contents, every error code, the schema retry, Stop, and the split into parts. `test/prompt.test.js` covers the schema and the splitting. In the real app, a fake key was saved encrypted (the plain key is not in the file), and a real request to Claude came back as "Claude did not accept the key."
+
+Not tested:
+- A real draft with a valid key, for either service. Answer quality, speed and cost are unknown. Expect roughly $0.10 to $0.50 per 25 pages on Opus 5.6, but that is an estimate.
+- The OpenAI request format against the real service. The model name comes from OpenAI's model list (December 2026); the structured-output format comes from memory of their API.
+- Whether a part that cuts mid-scene (a script with no headings) gives sensible scenes.
+- Opus 5.6 requires 30-day data retention on the Anthropic account. Scripts are kept by Anthropic for up to 30 days. Tell users who care about unpublished scripts.
+
+Next steps toward Austin's focus: a sourced period style library that the AI picks from instead of inventing colors, hand props linked to script lines with a props list, then Three.js for wallpaper, wood grain and moldings.
 
 ## Open questions for Austin
 

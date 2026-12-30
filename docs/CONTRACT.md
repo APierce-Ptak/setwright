@@ -1,6 +1,6 @@
 # Contract for everyone working in this repository
 
-- Plain JavaScript ES modules, Node 22. No runtime npm dependencies: the app ships only `desktop/` and `src/`. Electron and electron-builder are developer tools only. Nothing in `src/engine` may touch the DOM.
+- Plain JavaScript ES modules, Node 22. The page and engine use no npm packages. The only runtime packages are the official Claude and OpenAI SDKs (`@anthropic-ai/sdk`, `openai`), used only in `desktop/ai.mjs`. Electron and electron-builder are developer tools and do not ship. Nothing in `src/engine` may touch the DOM.
 - `desktop/` is the Electron shell. The page reaches it only through `window.setstage` (`desktop/preload.cjs`), and every call is checked again in `desktop/main.mjs`. The page never reads an API key and never reaches the internet.
 - Units are inches. x is right as the audience sees it, y is up, z is toward the audience. The stage is centered on 0,0. `rot` is degrees about y; rot 0 faces the audience.
 - A scene is `{title, amb, l:[lights], text:[{id,t}], pieces:[{id,type,name,x,y,z,rot,w,h,d,c1,c2,detail,line,word,owned}]}`. A light is `{n,c,i,b,x,y,z,tx,ty,tz,on}` (c color, i brightness 0-2, b beam degrees, t* aim point).

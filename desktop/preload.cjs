@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld('setstage',{
   changed:(json,fresh)=>ipcRenderer.send('project:changed',String(json),!!fresh),
   ready:()=>ipcRenderer.send('app:ready'),
   onMenu:fn=>{menu=fn},
+  draft:(provider,rows,stage)=>ipcRenderer.invoke('ai:draft',String(provider),rows,stage),
+  cancelDraft:()=>ipcRenderer.invoke('ai:cancel'),
   keys:{
     set:(p,k)=>ipcRenderer.invoke('keys:set',String(p),String(k)),
     has:p=>ipcRenderer.invoke('keys:has',String(p)),
