@@ -211,27 +211,33 @@ listen('app:ready', () => offerRecovery());
 // The page never gets the key, and cannot use it to send anything but a set-drafting request.
 // Answers come back as {ok, json} or {ok:false, code}, because Electron drops error details on the
 // way to the page.
-let reading = null;
+// ---------- script reading with the person's own key ----------
+// The page sends only script lines or a scene; this process builds every prompt itself and adds
+// the key, so the page can never send its own prompt with the person's key.
+
+let currentRequest = null; // the AbortController of the AI request in progress, if any
+const MAX_ROWS = 20000;
+
 // Developer builds only: SETSTAGE_AI_BASE_URL points AI requests at a local stand-in server for
-// end-to-end tests.
-// The packaged app ignores it, so it can never redirect a user's key.
+// end-to-end tests. The packaged app ignores it, so it can never redirect a user's key.
 const baseURL =
   IS_DEV && /^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.SETSTAGE_AI_BASE_URL || '')
     ? process.env.SETSTAGE_AI_BASE_URL
     : undefined;
-handle('ai:draft', async (provider, rows, stage) => {
-  if (!ai.PROVIDERS.includes(provider)) return { ok: false, code: 'bad_request' };
-  if (
-    !Array.isArray(rows) ||
-    !rows.length ||
-    rows.length > 20000 ||
-    rows.some(r => typeof r !== 'string')
-  )
-    return { ok: false, code: 'bad_request' };
-  if (rows.reduce((a, r) => a + r.length + 1, 0) > ai.MAX_CHARS)
-    return { ok: false, code: 'too_long' };
-  const st = Array.isArray(stage) ? stage.map(Number) : [],
-    size = [Math.min(Math.max(st[0] || 360, 120), 720), Math.min(Math.max(st[1] || 240, 96), 480)];
+
+// The stage size from the page, kept within the app's limits (inches).
+function cleanStage(stage) {
+  const given = Array.isArray(stage) ? stage.map(Number) : [];
+  return [
+    Math.min(Math.max(given[0] || 360, 120), 720),
+    Math.min(Math.max(given[1] || 240, 96), 480),
+  ];
+}
+
+// Run one AI request with the saved key for provider: work(apiKey, signal) returns the answer.
+// A new request cancels the one in progress. Returns { ok: true, json } or { ok: false, code } with
+// the codes the page knows (desktop/ai.mjs).
+async function askAI(provider, work) {
   let apiKey;
   try {
     apiKey = await keys.read(provider);
@@ -239,86 +245,90 @@ handle('ai:draft', async (provider, rows, stage) => {
     return { ok: false, code: 'no_key' };
   }
   if (!apiKey) return { ok: false, code: 'no_key' };
-  reading?.abort();
-  const ctl = (reading = new AbortController());
+  currentRequest?.abort();
+  const request = (currentRequest = new AbortController());
   try {
-    const json = await ai.draft({
-      provider,
-      apiKey,
-      rows,
-      stage: size,
-      signal: ctl.signal,
-      baseURL,
-      progress: (part, parts) => mainWindow?.webContents.send('menu', 'progress', { part, parts }),
-    });
-    return { ok: true, json };
+    return { ok: true, json: await work(apiKey, request.signal) };
   } catch (e) {
-    return { ok: false, code: ctl.signal.aborted ? 'canceled' : e.code || 'failed' };
+    return { ok: false, code: request.signal.aborted ? 'canceled' : e.code || 'failed' };
   } finally {
-    if (reading === ctl) reading = null;
+    if (currentRequest === request) currentRequest = null;
   }
+}
+
+// Draft a set from script lines, in parts for a long script, with progress sent to the page.
+handle('ai:draft', async (provider, rows, stage) => {
+  if (!ai.PROVIDERS.includes(provider)) return { ok: false, code: 'bad_request' };
+  const validRows =
+    Array.isArray(rows) &&
+    rows.length &&
+    rows.length <= MAX_ROWS &&
+    rows.every(row => typeof row === 'string');
+  if (!validRows) return { ok: false, code: 'bad_request' };
+  if (rows.reduce((sum, row) => sum + row.length + 1, 0) > ai.MAX_CHARS)
+    return { ok: false, code: 'too_long' };
+  const progress = (part, parts) =>
+    mainWindow?.webContents.send('menu', 'progress', { part, parts });
+  return askAI(provider, (apiKey, signal) =>
+    ai.draft({ provider, apiKey, rows, stage: cleanStage(stage), signal, baseURL, progress }),
+  );
 });
+
 handle('ai:cancel', () => {
-  reading?.abort();
+  currentRequest?.abort();
 });
+
 // One repair round for a drafted scene. The page sends the scene; this process runs the checker,
 // builds the prompt and asks the AI for moves. The page applies them and checks again.
 handle('ai:repair', async (provider, scene, stage) => {
   if (!ai.PROVIDERS.includes(provider)) return { ok: false, code: 'bad_request' };
-  const s = safeScene(scene),
-    st = Array.isArray(stage) ? stage.map(Number) : [],
-    size = [Math.min(Math.max(st[0] || 360, 120), 720), Math.min(Math.max(st[1] || 240, 96), 480)];
-  if (!s || !s.pieces.length) return { ok: false, code: 'bad_request' };
-  const problems = checkScene(s, size).filter(c => c.kind !== 'link');
+  const safe = safeScene(scene);
+  const size = cleanStage(stage);
+  if (!safe || !safe.pieces.length) return { ok: false, code: 'bad_request' };
+  const problems = checkScene(safe, size).filter(check => check.kind !== 'link');
   if (!problems.length) return { ok: true, json: { moves: [] } };
-  let apiKey;
-  try {
-    apiKey = await keys.read(provider);
-  } catch {
-    return { ok: false, code: 'no_key' };
-  }
-  if (!apiKey) return { ok: false, code: 'no_key' };
-  reading?.abort();
-  const ctl = (reading = new AbortController());
-  try {
-    return {
-      ok: true,
-      json: await ai.askJSON({
-        provider,
-        apiKey,
-        prompt: repairPrompt(s, size, problems),
-        schema: repairSchema(),
-        name: 'set_repair',
-        signal: ctl.signal,
-        baseURL,
-      }),
-    };
-  } catch (e) {
-    return { ok: false, code: ctl.signal.aborted ? 'canceled' : e.code || 'failed' };
-  } finally {
-    if (reading === ctl) reading = null;
-  }
+  return askAI(provider, (apiKey, signal) =>
+    ai.askJSON({
+      provider,
+      apiKey,
+      prompt: repairPrompt(safe, size, problems),
+      schema: repairSchema(),
+      name: 'set_repair',
+      signal,
+      baseURL,
+    }),
+  );
 });
 
-// Ground plans or build sheets as a PDF on 11 x 17. The page sends the project; this process cleans
-// it,
-// draws the sheets itself, and prints them in a hidden window with scripts and network off.
-const PRINT = { plans: [planHtml, 'ground plans'], sheets: [sheetsHtml, 'build sheets'] };
+// ---------- PDFs ----------
+
+// Ground plans or build sheets as a PDF on 11 x 17. The page sends the project; this process
+// cleans it, draws the sheets itself, and prints them in a hidden window with scripts off.
+const PRINTABLE = { plans: [planHtml, 'ground plans'], sheets: [sheetsHtml, 'build sheets'] };
 handle('print:pdf', async (kind, project) => {
-  if (!Object.hasOwn(PRINT, kind)) return 'error';
-  const [draw, what] = PRINT[kind];
-  let p;
+  if (!Object.hasOwn(PRINTABLE, kind)) return 'error';
+  const [draw, what] = PRINTABLE[kind];
+  let safe;
   try {
-    p = clean(project);
+    safe = clean(project);
   } catch {
     return 'error';
   }
-  const r = await dialog.showSaveDialog(mainWindow, {
-    defaultPath: join(app.getPath('documents'), safeName(`${p.name} ${what}.pdf`, `${what}.pdf`)),
+  const answer = await dialog.showSaveDialog(mainWindow, {
+    defaultPath: join(
+      app.getPath('documents'),
+      safeName(`${safe.name} ${what}.pdf`, `${what}.pdf`),
+    ),
     filters: [{ name: 'PDF', extensions: ['pdf'] }],
   });
-  if (r.canceled || !r.filePath) return 'canceled';
-  const w = new BrowserWindow({
+  if (answer.canceled || !answer.filePath) return 'canceled';
+  await printToPdf(draw(safe), answer.filePath);
+  return 'saved';
+});
+
+// Print HTML to a PDF file in a hidden window that runs no scripts and loads no images.
+async function printToPdf(html, filePath) {
+  const printer = new BrowserWindow({
     show: false,
     width: 1632,
     height: 1056,
@@ -331,20 +341,19 @@ handle('print:pdf', async (kind, project) => {
     },
   });
   try {
-    await w.loadURL(
-      'data:text/html;charset=utf-8;base64,' + Buffer.from(draw(p)).toString('base64'),
+    await printer.loadURL(
+      'data:text/html;charset=utf-8;base64,' + Buffer.from(html).toString('base64'),
     );
-    const pdf = await w.webContents.printToPDF({
+    const pdf = await printer.webContents.printToPDF({
       pageSize: { width: 17, height: 11 },
       margins: { marginType: 'none' },
       printBackground: true,
     });
-    await writeAtomic(r.filePath, pdf, { backup: false });
-    return 'saved';
+    await writeAtomic(filePath, pdf, { backup: false });
   } finally {
-    w.destroy();
+    printer.destroy();
   }
-});
+}
 
 // ---------- window and menu ----------
 function createWindow() {
