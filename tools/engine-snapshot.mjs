@@ -1,0 +1,110 @@
+// Fingerprint everything the engine produces, to prove a rewrite of engine code changes no number,
+// file or prompt. Run before and after, then compare. Plain Node; no app window.
+//
+// Usage:
+//   node tools/engine-snapshot.mjs <out.json>
+//   node tools/engine-snapshot.mjs --compare <before.json> <after.json>
+//
+// For the sample project and the three test plays: every piece's parts, each scene's takeoff
+// (cut list, plywood layouts, budget), set checks, score, props found, the AI prompts and schemas,
+// every file in the production package (DXF, OBJ, GLB, CSV, ...), ground plans, build sheets,
+// shift plots and the all-scenes takeoff. Values are kept as text where small, else as a SHA-256.
+import fs from 'node:fs';
+import crypto from 'node:crypto';
+import { pathToFileURL } from 'node:url';
+
+if (process.argv[2] === '--compare') compare(process.argv[3], process.argv[4]);
+else await record(process.argv[2]);
+
+async function record(out) {
+  if (!out) throw Error('Give the output file: node tools/engine-snapshot.mjs out.json');
+  const engine = async name =>
+    import(
+      pathToFileURL(new URL(`../src/engine/${name}.js`, import.meta.url).pathname.slice(1)).href
+    );
+  const { clean } = await engine('project');
+  const { sample } = await engine('sample');
+  const { TESTS, testScene, score } = await engine('benchmark');
+  const { parts } = await engine('parts');
+  const { takeoff } = await engine('takeoff');
+  const { checkScene } = await engine('check');
+  const { pack, csv } = await engine('exchange');
+  const { draftPrompt, draftSchema, splitScript } = await engine('prompt');
+  const { repairPrompt, repairSchema } = await engine('repair');
+  const { periodPrompt, periodSchema } = await engine('period');
+  const { findProps, propsCsv } = await engine('props');
+  const { planHtml } = await engine('plan');
+  const { sheetsHtml } = await engine('sheets');
+  const { shifts, shiftCsv, buildOnce } = await engine('shift');
+
+  const shots = {};
+  const blobs = [];
+  const keep = (name, value) => {
+    const text =
+      value instanceof Uint8Array ? Buffer.from(value).toString('base64') : JSON.stringify(value);
+    shots[name] =
+      text.length > 200 ? 'sha256:' + crypto.createHash('sha256').update(text).digest('hex') : text;
+  };
+  const projects = {
+    sample: clean(sample()),
+    tests: clean({
+      name: 'Test plays',
+      stage: [360, 240],
+      scenes: Object.keys(TESTS).map(testScene),
+    }),
+  };
+  for (const [label, project] of Object.entries(projects)) {
+    const ctx = { stage: project.stage, prices: project.prices, name: project.name };
+    project.scenes.forEach((scene, i) => {
+      const at = `${label} scene ${i}`;
+      for (const piece of scene.pieces) keep(`${at} parts ${piece.id}`, parts(piece));
+      keep(`${at} takeoff`, takeoff([scene], project.prices));
+      keep(`${at} checks`, checkScene(scene, project.stage));
+      if (scene.test) keep(`${at} score`, score(scene, project.stage));
+      keep(`${at} props found`, findProps(scene.text, []));
+      const rows = scene.text.map(line => line.t);
+      keep(`${at} draft prompt`, draftPrompt(rows, project.stage));
+      keep(`${at} split`, splitScript(rows, 200));
+      keep(
+        `${at} repair prompt`,
+        repairPrompt(scene, project.stage, checkScene(scene, project.stage)),
+      );
+      keep(`${at} build csv`, csv([scene], project.prices));
+      const zipped = pack(scene, ctx);
+      if (zipped instanceof Blob) blobs.push([`${at} package`, zipped]);
+      else keep(`${at} package`, zipped);
+    });
+    keep(`${label} plans`, planHtml(project));
+    keep(`${label} sheets`, sheetsHtml(project));
+    keep(`${label} shifts`, shifts(project.scenes));
+    keep(`${label} shift csv`, shiftCsv(project.scenes));
+    keep(`${label} props csv`, propsCsv(project.scenes));
+    const once = buildOnce(project.scenes);
+    keep(`${label} build once`, once);
+    keep(`${label} all scenes takeoff`, takeoff(once.scenes, project.prices));
+  }
+  for (const [name, play] of Object.entries(TESTS))
+    keep(`period prompt ${name}`, periodPrompt(play.title, play.rows));
+  keep('draft schema', draftSchema());
+  keep('repair schema', repairSchema());
+  keep('period schema', periodSchema());
+
+  // The production package is a Blob (a zip); compare its bytes.
+  for (const [name, blob] of blobs) keep(name, new Uint8Array(await blob.arrayBuffer()));
+  fs.writeFileSync(out, JSON.stringify(shots, null, 1));
+  console.log(`${Object.keys(shots).length} engine outputs fingerprinted to ${out}`);
+}
+
+function compare(beforeFile, afterFile) {
+  const before = JSON.parse(fs.readFileSync(beforeFile, 'utf8'));
+  const after = JSON.parse(fs.readFileSync(afterFile, 'utf8'));
+  const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])];
+  const differ = keys.filter(k => before[k] !== after[k]);
+  for (const k of differ.slice(0, 10)) console.log(`DIFFERENT: ${k}`);
+  console.log(
+    differ.length
+      ? `${differ.length} of ${keys.length} engine outputs differ.`
+      : `All ${keys.length} engine outputs are identical.`,
+  );
+  process.exit(differ.length ? 1 : 0);
+}
