@@ -139,3 +139,27 @@ test('a scene heading starts with a capital: a wrapped line "scene is playing" i
   ])
     assert.ok(!HEADING.test(line), line);
 });
+
+test('pasted scripts: wrapped paragraphs become one line; line-per-line scripts are left alone', async () => {
+  const { scriptLines } = await import('../src/engine/script.js');
+  const wrapped =
+    'ACT I\n\nNORA. Hide the Christmas Tree carefully,\nHelen. Be sure the children\ndo not see it.\n\n' +
+    '[She takes off her hat\nand coat.]\n';
+  assert.deepEqual(scriptLines(wrapped), [
+    'ACT I',
+    'NORA. Hide the Christmas Tree carefully, Helen. Be sure the children do not see it.',
+    '[She takes off her hat and coat.]',
+  ]);
+  const plain = 'INT. PARLOR - NIGHT\nA letter lies on the table.\nEDITH: You knew.\n';
+  assert.deepEqual(scriptLines(plain), [
+    'INT. PARLOR - NIGHT',
+    'A letter lies on the table.',
+    'EDITH: You knew.',
+  ]);
+  const screenplay = 'INT. PARLOR - NIGHT\n\nA letter lies on the table.\n\nEDITH: You knew.\n';
+  assert.deepEqual(scriptLines(screenplay), [
+    'INT. PARLOR - NIGHT',
+    'A letter lies on the table.',
+    'EDITH: You knew.',
+  ]);
+});

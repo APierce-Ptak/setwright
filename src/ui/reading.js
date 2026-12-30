@@ -7,6 +7,7 @@ import { checkScene } from '../engine/check.js';
 import { ingest, clean } from '../engine/project.js';
 import { draftPrompt } from '../engine/prompt.js';
 import { repairScene } from '../engine/repair.js';
+import { scriptLines } from '../engine/script.js';
 import {
   app,
   platform,
@@ -57,10 +58,7 @@ export async function readScript(testPlay) {
     app.scriptStatus = problem;
     return draw();
   }
-  const rows = text
-    .split(/\r?\n/)
-    .map(line => line.trim())
-    .filter(Boolean);
+  const rows = scriptLines(text);
   app.scriptStatus = 'read';
   app.readProgress = '';
   draw();

@@ -304,3 +304,25 @@ export function pdfLayout(pages, { maxPages = 400 } = {}) {
   if (!text) throw Error('pdf: no text found. It may be a scanned image.');
   return text;
 }
+
+// ---------- pasted text ----------
+
+// Script text as lines to read. A script that separates paragraphs with blank lines and wraps
+// them (as Project Gutenberg and copied documents do) gets one line per paragraph, so each line is
+// a whole speech or direction. A script without blank lines is kept a line per line.
+export function scriptLines(text) {
+  // Blank lines at the start and end are not paragraph breaks.
+  const lines = String(text).trim().split(/\r?\n/);
+  const hasParagraphs = lines.some(line => !line.trim());
+  if (!hasParagraphs) return lines.map(line => line.trim()).filter(Boolean);
+  return String(text)
+    .split(/\r?\n\s*\r?\n/)
+    .map(paragraph =>
+      paragraph
+        .split(/\r?\n/)
+        .map(line => line.trim())
+        .filter(Boolean)
+        .join(' '),
+    )
+    .filter(Boolean);
+}

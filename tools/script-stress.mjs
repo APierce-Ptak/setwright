@@ -17,7 +17,7 @@ const files = process.argv.slice(2);
 if (!files.length) fail('Usage: node tools/script-stress.mjs <script file>...');
 const engine = name =>
   import(pathToFileURL(path.join(import.meta.dirname, '..', 'src', 'engine', name + '.js')).href);
-const { scriptText, HEADING } = await engine('script');
+const { scriptText, scriptLines, HEADING } = await engine('script');
 const { draftPrompt, splitScript } = await engine('prompt');
 const { findProps } = await engine('props');
 const { pieceWords } = await engine('link');
@@ -42,10 +42,7 @@ showStress();
 function report(file) {
   const raw = fs.readFileSync(file, 'utf8');
   const text = scriptText(path.basename(file), withoutGutenbergWrapper(raw));
-  const rows = text
-    .split(/\r?\n/)
-    .map(row => row.trim())
-    .filter(Boolean);
+  const rows = scriptLines(text);
   console.log(
     `\n=== ${path.basename(file)}: ` +
       `${text.length.toLocaleString()} characters, ${rows.length} lines`,
