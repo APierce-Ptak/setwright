@@ -104,8 +104,8 @@ function propsAfterEdit(scene, line, oldText, text) {
     const replacement = nearestNewWord(propWords(text), oldText, prop.word);
     if (!replacement) {
       messages.push(
-        `The script no longer says “${prop.word}”, so the prop ${prop.name} is flagged on the ` +
-          'Props tab.',
+        `The script no longer says “${prop.word}”, so the prop ${prop.name} is flagged ` +
+          'on the Props tab.',
       );
       continue;
     }
@@ -128,11 +128,12 @@ async function askAboutLostPieces(pieces, lineDeleted) {
     lineDeleted
       ? 'That line put a piece on stage'
       : `The script no longer says “${esc(first.word)}”`,
-    `<p>${names} ${pieces.length > 1 ? 'were' : 'was'} linked to it. What should happen on stage?</p>${
-      lineDeleted
-        ? ''
-        : `<label>Change it to<select id="lostT">${typeOptions(first.type)}</select></label>`
-    }`,
+    `<p>${names} ${pieces.length > 1 ? 'were' : 'was'} linked to it.
+      What should happen on stage?</p>${
+        lineDeleted
+          ? ''
+          : `<label>Change it to<select id="lostT">${typeOptions(first.type)}</select></label>`
+      }`,
     [
       ...(lineDeleted ? [] : [['chg', 'Change the piece']]),
       ['keep', 'Keep it as is'],
@@ -205,7 +206,8 @@ export async function askScript(piece, newType) {
     swap(piece, newType);
     piece.name = TYPES[newType][0];
     piece.off = true;
-    return commitChange(`Set changed. The script still says “${word}”, so this piece is flagged.`);
+    const flagged = `Set changed. The script still says “${word}”, so this piece is flagged.`;
+    return commitChange(flagged);
   }
   saveEditedLines(lines);
   if (!removing)
@@ -224,9 +226,8 @@ function askScriptBody(piece, newType, word, lines, alsoLinked, proposed) {
   const lineBoxes = each(
     lines,
     (line, i) =>
-      `<label>${removing ? 'Script line' : `Was: ${esc(line.t)}`}<textarea id="ln${i}" rows="2">${esc(
-        proposed(line.t),
-      )}</textarea></label>`,
+      `<label>${removing ? 'Script line' : `Was: ${esc(line.t)}`}
+        <textarea id="ln${i}" rows="2">${esc(proposed(line.t))}</textarea></label>`,
   );
   const alsoNote =
     alsoLinked.length && !removing

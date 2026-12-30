@@ -1,6 +1,7 @@
-// Script reading with an AI service: the desktop app's own key, or claude.ai. Drafts a set, then
-// asks the AI to repair what the set checker flags.
-
+// Script reading with an AI service: in the desktop app with the person's own key (the main
+// process holds it and builds the prompt), or inside claude.ai. The AI drafts pieces and links
+// them to script lines; code checks the answer (ingest, clean) and does all the arithmetic. In the
+// desktop app the AI is then asked to repair what the set checker flags.
 import { TESTS } from '../engine/test-plays.js';
 import { checkScene } from '../engine/check.js';
 import { ingest, clean } from '../engine/project.js';
@@ -10,142 +11,158 @@ import {
   app,
   platform,
   draw,
+  commitKeepingApproval,
   currentScene,
   resetNextId,
   STORAGE,
-  commitKeepingApproval,
 } from './state.js';
 
-export let readAbort = null;
+// The AI services the desktop app offers, by the name desktop/ai.mjs uses.
+export const AI_NAME = { anthropic: 'Claude', openai: 'ChatGPT' };
+const SHORTEST_SCRIPT = 20; // characters
+// The desktop app splits long scripts into parts; claude.ai takes one request of about 25 pages.
+const LONGEST_SCRIPT = { desktop: 250000, browser: 40000 }; // characters
+
+let readAbort = null;
+
+try {
+  const saved = localStorage.getItem(STORAGE.aiProvider);
+  if (Object.hasOwn(AI_NAME, saved ?? '')) app.aiProvider = saved;
+} catch {}
+
 // Stop a script read or repair in progress. The current set is kept.
 export const stopReading = () => readAbort?.abort();
-// Desktop script reading: which AI service, whether its key is saved, and progress through a long
-// script.
-export const AI_NAME = { anthropic: 'Claude', openai: 'ChatGPT' };
-try {
-  const v = localStorage.getItem(STORAGE.aiProvider);
-  if (AI_NAME[v]) app.aiProvider = v;
-} catch {}
+
+// Ask the desktop app whether a key is saved for the chosen service. It never says what the key is.
 export const checkKey = () =>
   platform.desktop?.keys
     .has(app.aiProvider)
-    .then(v => {
-      app.aiKeySaved = v;
+    .then(saved => {
+      app.aiKeySaved = saved;
       if (app.tab === 'script') draw();
     })
     .catch(() => {});
-export async function readScript(test) {
-  const text = test ? TESTS[test].rows.join('\n') : app.project.draft.trim(),
-    back = currentScene();
-  if ((!platform.claudeAi && !(platform.desktop && app.aiKeySaved)) || app.scriptStatus === 'read')
-    return;
-  if (text.length < 20) {
-    app.scriptStatus = 'Paste a scene first.';
-    return draw();
-  }
-  if (text.length > (platform.desktop ? 250000 : 40000)) {
-    app.scriptStatus = platform.desktop
-      ? 'That script is longer than a full-length play. Read it an act at a time.'
-      : 'That script is long. Paste up to about 25 pages at a time.';
+
+// Read the script in the draft box and replace the project with the drafted set; or, given the
+// name of a test play, draft that play's scene again in place, to score the AI live.
+export async function readScript(testPlay) {
+  const text = testPlay ? TESTS[testPlay].rows.join('\n') : app.project.draft.trim();
+  const sceneToReplace = currentScene();
+  const canRead = platform.claudeAi || (platform.desktop && app.aiKeySaved);
+  if (!canRead || app.scriptStatus === 'read') return;
+  const problem = scriptProblem(text);
+  if (problem) {
+    app.scriptStatus = problem;
     return draw();
   }
   const rows = text
     .split(/\r?\n/)
-    .map(t => t.trim())
+    .map(line => line.trim())
     .filter(Boolean);
   app.scriptStatus = 'read';
   app.readProgress = '';
   draw();
   readAbort = new AbortController();
   try {
-    const j = platform.desktop
-      ? await deskDraft(rows)
-      : await platform.claudeAi.json(draftPrompt(rows, app.project.stage), {
-          signal: readAbort.signal,
-          modelTier: 'complex',
-        });
-    ingest(j, rows);
-    const n = clean({
-      ...j,
+    const drafted = await askForDraft(rows);
+    ingest(drafted, rows);
+    const project = clean({
+      ...drafted,
       stage: app.project.stage,
       draft: app.project.draft,
       prices: app.project.prices,
     });
-    if (!n.scenes.some(s => s.pieces.length)) throw Error('empty');
-    if (test) {
-      const i = app.project.scenes.indexOf(back);
-      if (i < 0) throw Error('gone');
-      const all = [...app.project.scenes];
-      all[i] = { ...n.scenes[0], title: back.title, test, live: true, rate: [] };
-      app.project = clean({ ...app.project, scenes: all });
-      app.selectedPieceId = 0;
-      app.lightIndex = 0;
-      app.scriptStatus = '';
-      resetNextId();
-      commitKeepingApproval('New draft scored.');
-    } else {
-      const fixed = platform.desktop ? await repairAll(n) : 0;
-      app.project = n;
-      resetNextId();
-      app.sceneIndex = 0;
-      app.selectedPieceId = 0;
-      app.scriptStatus = '';
-      app.tab = 'script';
-      const k = app.project.scenes.reduce(
-        (t, s) => t + checkScene(s, app.project.stage).filter(c => c.fix).length,
-        0,
-      );
-      commitKeepingApproval(
-        (fixed
-          ? `Drafted, and ${fixed} problem${fixed > 1 ? 's' : ''} fixed automatically. `
-          : 'Drafted. ') +
-          (k ? `The Set tab lists ${k} still to fix.` : 'The set check found nothing left to fix.'),
-      );
-    }
+    if (!project.scenes.some(scene => scene.pieces.length)) throw Error('empty');
+    if (testPlay) replaceTestScene(project.scenes[0], sceneToReplace, testPlay);
+    else await openDraftedProject(project);
   } catch (e) {
-    const who = platform.desktop ? AI_NAME[app.aiProvider] : 'Claude';
-    app.scriptStatus =
-      readAbort.signal.aborted || e?.code === 'canceled'
-        ? 'Stopped. Your current set is unchanged.'
-        : (READ_ERR[e?.code]?.(who) ??
-          'That script could not be turned into a set. Try one scene at a time.');
+    app.scriptStatus = readFailure(e);
     draw();
   }
 }
-// Plain messages for the error codes from desktop/ai.mjs and claude.ai.
-const READ_ERR = {
-  no_key: w => `Add your ${w} API key first.`,
-  bad_key: w => `${w} did not accept the key. Check it under AI service.`,
-  rate_limited: w => `${w} is busy or a usage limit was reached. Try again in a minute.`,
-  busy: w => `${w} is overloaded right now. Try again in a minute.`,
-  network: w => `Could not reach ${w}. Check the internet connection.`,
-  refused: w => `${w} declined to read this script.`,
-  too_long: () =>
-    'That part of the script was too long to answer in one go. Try fewer scenes at a time.',
-  bad_request: w => `${w} turned the request down. Check that your account has credit.`,
-  not_granted: w => `${w} needs your permission to read the script.`,
-};
+
+// Why the script cannot be read, or '' if it can.
+function scriptProblem(text) {
+  if (text.length < SHORTEST_SCRIPT) return 'Paste a scene first.';
+  const limit = platform.desktop ? LONGEST_SCRIPT.desktop : LONGEST_SCRIPT.browser;
+  if (text.length <= limit) return '';
+  return platform.desktop
+    ? 'That script is longer than a full-length play. Read it an act at a time.'
+    : 'That script is long. Paste up to about 25 pages at a time.';
+}
+
+// The AI's answer: from the desktop app's main process, or from claude.ai.
+function askForDraft(rows) {
+  if (platform.desktop) return deskDraft(rows);
+  return platform.claudeAi.json(draftPrompt(rows, app.project.stage), {
+    signal: readAbort.signal,
+    modelTier: 'complex',
+  });
+}
+
+// The desktop app reads the script in its main process, which holds the key. Stop cancels the
+// request there.
+async function deskDraft(rows) {
+  readAbort.signal.addEventListener('abort', () => platform.desktop.cancelDraft());
+  const answer = await platform.desktop.draft(app.aiProvider, rows, app.project.stage);
+  if (!answer.ok) throw Object.assign(Error(answer.code), { code: answer.code });
+  return answer.json;
+}
+
+// A live draft of a test play replaces its scene, keeping the title, ready to score.
+function replaceTestScene(drafted, sceneToReplace, testPlay) {
+  const index = app.project.scenes.indexOf(sceneToReplace);
+  if (index < 0) throw Error('gone');
+  const scenes = [...app.project.scenes];
+  scenes[index] = { ...drafted, title: sceneToReplace.title, test: testPlay, live: true, rate: [] };
+  app.project = clean({ ...app.project, scenes });
+  app.selectedPieceId = 0;
+  app.lightIndex = 0;
+  app.scriptStatus = '';
+  resetNextId();
+  commitKeepingApproval('New draft scored.');
+}
+
+// A drafted project replaces the open one (undo brings it back). The desktop app first asks the
+// AI to repair what the set checker flags; the message says what was fixed and what is left.
+async function openDraftedProject(project) {
+  const fixed = platform.desktop ? await repairAll(project) : 0;
+  app.project = project;
+  resetNextId();
+  app.sceneIndex = 0;
+  app.selectedPieceId = 0;
+  app.scriptStatus = '';
+  app.tab = 'script';
+  const left = app.project.scenes.reduce((total, scene) => total + mustFix(scene), 0);
+  const repairs = fixed
+    ? `Drafted, and ${fixed} problem${fixed > 1 ? 's' : ''} fixed automatically. `
+    : 'Drafted. ';
+  const remaining = left
+    ? `The Set tab lists ${left} still to fix.`
+    : 'The set check found nothing left to fix.';
+  commitKeepingApproval(repairs + remaining);
+}
+
+// How many of the set checker's findings for a scene must be fixed (not just looked at).
+const mustFix = scene => checkScene(scene, app.project.stage).filter(check => check.fix).length;
+
 // After a desktop draft: ask the AI to repair each scene the checker flags, keeping a repair only
-// if it helps.
-// Stop cancels everything. Any other failure keeps the draft as drafted. Returns how many must-fix
-// problems went away.
-async function repairAll(n) {
+// if it helps. Stop cancels everything; any other failure keeps the draft as drafted. Returns how
+// many must-fix problems went away.
+async function repairAll(project) {
   let fixed = 0;
-  const must = s => checkScene(s, app.project.stage).filter(c => c.fix).length;
-  for (let i = 0; i < n.scenes.length; i++) {
-    const s = n.scenes[i],
-      b = must(s);
-    if (!b) continue;
-    app.readProgress = `Fixing ${b} problem${b > 1 ? 's' : ''} in scene ${i + 1} of ${n.scenes.length}.`;
+  const count = project.scenes.length;
+  for (let i = 0; i < count; i++) {
+    const scene = project.scenes[i];
+    const problems = mustFix(scene);
+    if (!problems) continue;
+    const plural = problems > 1 ? 's' : '';
+    app.readProgress = `Fixing ${problems} problem${plural} in scene ${i + 1} of ${count}.`;
     if (app.tab === 'script') draw();
     try {
-      const r = await repairScene(s, app.project.stage, async sc => {
-        const a = await platform.desktop.repair(app.aiProvider, sc, app.project.stage);
-        if (!a.ok) throw Object.assign(Error(a.code), { code: a.code });
-        return a.json;
-      });
-      n.scenes[i] = r.scene;
-      fixed += b - must(r.scene);
+      const repaired = await repairScene(scene, app.project.stage, askForRepair);
+      project.scenes[i] = repaired.scene;
+      fixed += problems - mustFix(repaired.scene);
     } catch (e) {
       if (readAbort.signal.aborted || e.code === 'canceled') throw e;
       break;
@@ -153,11 +170,35 @@ async function repairAll(n) {
   }
   return fixed;
 }
-// The desktop app reads the script in its main process, which holds the key. Stop cancels the
-// request there.
-async function deskDraft(rows) {
-  readAbort.signal.addEventListener('abort', () => platform.desktop.cancelDraft());
-  const r = await platform.desktop.draft(app.aiProvider, rows, app.project.stage);
-  if (!r.ok) throw Object.assign(Error(r.code), { code: r.code });
-  return r.json;
+
+async function askForRepair(scene) {
+  const answer = await platform.desktop.repair(app.aiProvider, scene, app.project.stage);
+  if (!answer.ok) throw Object.assign(Error(answer.code), { code: answer.code });
+  return answer.json;
 }
+
+// The message for a failed read, in plain words, naming the service.
+function readFailure(error) {
+  if (readAbort.signal.aborted || error?.code === 'canceled')
+    return 'Stopped. Your current set is unchanged.';
+  const service = platform.desktop ? AI_NAME[app.aiProvider] : 'Claude';
+  const code = error?.code ?? '';
+  return Object.hasOwn(READ_ERRORS, code)
+    ? READ_ERRORS[code](service)
+    : 'That script could not be turned into a set. Try one scene at a time.';
+}
+
+// Plain messages for the error codes from desktop/ai.mjs and claude.ai.
+const READ_ERRORS = {
+  no_key: service => `Add your ${service} API key first.`,
+  bad_key: service => `${service} did not accept the key. Check it under AI service.`,
+  rate_limited: service =>
+    `${service} is busy or a usage limit was reached. Try again in a minute.`,
+  busy: service => `${service} is overloaded right now. Try again in a minute.`,
+  network: service => `Could not reach ${service}. Check the internet connection.`,
+  refused: service => `${service} declined to read this script.`,
+  too_long: () =>
+    'That part of the script was too long to answer in one go. Try fewer scenes at a time.',
+  bad_request: service => `${service} turned the request down. Check that your account has credit.`,
+  not_granted: service => `${service} needs your permission to read the script.`,
+};

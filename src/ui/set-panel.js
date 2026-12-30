@@ -85,7 +85,8 @@ function pieceEditor(scene, piece) {
     'checked',
     piece.owned,
   )}>Already in stock, leave off the build list</label>
-  <div class="row"><button data-a="copy">Duplicate</button><button data-a="del">Remove</button></div>`;
+  <div class="row"><button data-a="copy">Duplicate</button>
+    <button data-a="del">Remove</button></div>`;
 }
 
 // The set checker's findings about this piece.

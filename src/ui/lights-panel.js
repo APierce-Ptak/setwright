@@ -45,7 +45,8 @@ export function lightsPanel() {
       `<button style="background:${color}" data-g="${color}" aria-label="${name}"
         title="${name}"></button>`,
   )}</div>
-  ${slider('i', 'Brightness', 0, 2, 0.05, percent)}${slider('b', 'Beam angle', 10, 90, 1, v => v + '°')}
+  ${slider('i', 'Brightness', 0, 2, 0.05, percent)}
+  ${slider('b', 'Beam angle', 10, 90, 1, degrees => degrees + '°')}
   <h3>Where it hangs</h3>${slider('x', 'Left to right', -300, 300, 6, ft)}${slider(
     'y',
     'Height',

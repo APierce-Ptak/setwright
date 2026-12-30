@@ -492,7 +492,8 @@ const PANEL_ACTIONS = {
     saveOrDownload(fileName('json'), JSON.stringify(app.project, null, 1), 'application/json');
   },
 
-  // The key goes to the desktop app's main process, which encrypts it. The page never sees it again.
+  // The key goes to the desktop app's main process, which encrypts it. The page never sees it
+  // again.
   async savekey() {
     const key = byId('aikey').value.trim();
     if (!key) return;

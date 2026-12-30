@@ -1,6 +1,6 @@
-// The app's state: the open project, what is selected and shown, undo history, and saving. Changes
-// go through commitChange() (undoable) or draw() (display only).
-
+// The app's state: the open project, what is selected and shown, undo history, and saving.
+// Change the project, then call commitChange() or commitKeepingApproval() (undoable, saved).
+// Change only what is shown, then call draw().
 import { checkScene } from '../engine/check.js';
 import { has } from '../engine/link.js';
 import { ids, sample } from '../engine/sample.js';
@@ -49,38 +49,46 @@ export const app = {
   paletteName: 'Victorian',
   aiProvider: 'anthropic', // which AI service reads scripts in the desktop app
   aiKeySaved: false,
-  nextChangeIsSaved: true, // report the next change as the saved state: after start, open or restore
+  // Report the next change as the saved state: after start, open or restore.
+  nextChangeIsSaved: true,
 };
-export const currentScene = () => app.project.scenes[app.sceneIndex],
-  selectedPiece = () => currentScene().pieces.find(p => p.id === app.selectedPieceId);
+export const currentScene = () => app.project.scenes[app.sceneIndex];
+export const selectedPiece = () =>
+  currentScene().pieces.find(piece => piece.id === app.selectedPieceId);
 // Set checks for a scene, remembered until a piece or the stage changes (the sightline check is a
 // few hundred thousand ray tests).
-let checkCacheKey = '',
-  checkCacheResult = [];
-export const sceneChecks = (s = currentScene()) => {
-  const k = JSON.stringify([s.pieces, s.text.map(l => l.id), app.project.stage]);
-  if (k !== checkCacheKey) {
-    checkCacheKey = k;
-    checkCacheResult = checkScene(s, app.project.stage);
+let checkCacheKey = '';
+let checkCacheResult = [];
+export function sceneChecks(scene = currentScene()) {
+  const key = JSON.stringify([scene.pieces, scene.text.map(line => line.id), app.project.stage]);
+  if (key !== checkCacheKey) {
+    checkCacheKey = key;
+    checkCacheResult = checkScene(scene, app.project.stage);
   }
   return checkCacheResult;
-};
+}
+// After a project is opened or replaced: new pieces and props get ids above every id in it.
 export const resetNextId = () => {
   ids.next =
     1 +
     Math.max(
       0,
-      ...app.project.scenes.flatMap(s => [...s.pieces, ...(s.props || [])].map(p => p.id)),
+      ...app.project.scenes.flatMap(scene =>
+        [...scene.pieces, ...(scene.props || [])].map(item => item.id),
+      ),
     );
 };
-export const sceneProps = (s = currentScene()) => s.props || (s.props = []),
-  selectedProp = () => sceneProps().find(q => q.id === app.selectedPropId);
+// The scene's props list, created empty if the scene has none yet.
+export const sceneProps = (scene = currentScene()) => scene.props || (scene.props = []);
+export const selectedProp = () => sceneProps().find(prop => prop.id === app.selectedPropId);
+// Keep the project in browser storage, and tell the desktop app it changed (for the unsaved
+// marker, the recovery copy and the close prompt).
 export const saveState = () => {
-  const j = JSON.stringify(app.project);
+  const json = JSON.stringify(app.project);
   try {
-    localStorage.setItem(STORAGE.project, j);
+    localStorage.setItem(STORAGE.project, json);
   } catch {}
-  platform.desktop?.changed(j, app.nextChangeIsSaved);
+  platform.desktop?.changed(json, app.nextChangeIsSaved);
   app.nextChangeIsSaved = false;
 };
 // Record a change to the project for undo, save it, and redraw. The scene's build approval is
@@ -106,6 +114,7 @@ function commit(keepApproval, message) {
   draw();
 }
 
+// Undo or redo: go to entry n of the undo history.
 export function goToHistory(n) {
   if (!app.history[n]) return;
   app.message = '';
@@ -117,8 +126,11 @@ export function goToHistory(n) {
   saveState();
   draw();
 }
-export const scriptLineOf = p => currentScene().text.find(l => l.id === p.line);
-export const isLinkBroken = p => !!p.word && (p.off || !has(scriptLineOf(p)?.t || '', p.word));
+// The script line a piece (or prop) is linked to, if any.
+export const scriptLineOf = item => currentScene().text.find(line => line.id === item.line);
+// The piece has a script word, but its line no longer says it (or it was flagged).
+export const isLinkBroken = piece =>
+  !!piece.word && (piece.off || !has(scriptLineOf(piece)?.t || '', piece.word));
 // What every export needs to know about the project besides its pieces.
 export const exportContext = () => ({
   stage: app.project.stage,

@@ -6,6 +6,8 @@ import { when, each, flag, options } from './html.js';
 import { AI_NAME } from './reading.js';
 import { app, currentScene, isLinkBroken, platform, sceneProps } from './state.js';
 
+const KEY_SAVED_HINT = 'Saved. Paste a new key to replace it.';
+
 export function scriptPanel() {
   const scene = currentScene();
   return `<h2>${esc(scene.title)}</h2>${when(scene.text.length, scriptText(scene))}
@@ -121,7 +123,7 @@ function keySettings() {
     <label>Service<select id="aiprov">${options(Object.entries(AI_NAME), app.aiProvider)}</select>
     </label>
     <label>API key<input id="aikey" type="password" autocomplete="off" spellcheck="false"
-      placeholder="${saved ? 'Saved. Paste a new key to replace it.' : 'Paste your API key'}"></label>
+      placeholder="${saved ? KEY_SAVED_HINT : 'Paste your API key'}"></label>
     <div class="row"><button data-a="savekey">Save key</button>${when(
       saved,
       '<button data-a="dropkey">Remove key</button>',

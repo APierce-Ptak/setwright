@@ -1,24 +1,38 @@
 // Small page helpers shared by every part of the screen. No app state here.
-
 import { TYPES } from '../engine/parts.js';
-import { esc } from '../engine/units.js';
+import { options } from './html.js';
 
 export const byId = id => document.getElementById(id);
-export const showDialog = (h, b, btns) =>
-  new Promise(res => {
-    const d = byId('dlg');
-    d.innerHTML = `<h2 id="dh">${h}</h2>${b}<div class="btns">${btns.map(([v, t], i) => `<button value="${v}" class="${i ? '' : 'go'}">${t}</button>`).join('')}</div>`;
-    d.returnValue = '';
-    d.querySelector('.btns').onclick = e => {
-      if (e.target.value) d.close(e.target.value);
+
+// Show the page's own dialog and wait for a choice. title and body are HTML: escape any text from
+// a project or script first. buttons are [value, label] pairs; the first is the main choice.
+// Resolves to the chosen value, or '' if the dialog was closed with Escape.
+export function showDialog(title, body, buttons) {
+  return new Promise(resolve => {
+    const dialog = byId('dlg');
+    const buttonsHtml = buttons
+      .map(
+        ([value, label], i) =>
+          `<button value="${value}" class="${i ? '' : 'go'}">${label}</button>`,
+      )
+      .join('');
+    dialog.innerHTML = `<h2 id="dh">${title}</h2>${body}<div class="btns">${buttonsHtml}</div>`;
+    dialog.returnValue = '';
+    dialog.querySelector('.btns').onclick = e => {
+      if (e.target.value) dialog.close(e.target.value);
     };
-    d.onclose = () => res(d.returnValue);
-    d.showModal();
+    dialog.onclose = () => resolve(dialog.returnValue);
+    dialog.showModal();
   });
+}
+
 export const scrollPanelToTop = () => {
   byId('panel').scrollTop = 0;
 };
-export const typeOptions = t =>
-  Object.entries(TYPES)
-    .map(([k, v]) => `<option value="${k}" ${k === t ? 'selected' : ''}>${esc(v[0])}</option>`)
-    .join('');
+
+// <option>s for every piece type, with type selected.
+export const typeOptions = type =>
+  options(
+    Object.entries(TYPES).map(([key, [label]]) => [key, label]),
+    type,
+  );

@@ -124,10 +124,8 @@ function plywoodLayouts(layouts) {
         fill="#2a1c0c">${frac(width)}×${frac(height)}</text>`,
       )}`;
   const sheet = s => `<svg viewBox="-.5 -.5 97 49" role="img"
-    aria-label="Sheet with ${s.c.length} parts"><rect width="96" height="48" fill="none" stroke="currentColor" stroke-width=".5"/>${each(
-      s.c,
-      part,
-    )}</svg>`;
+    aria-label="Sheet with ${s.c.length} parts"><rect width="96" height="48" fill="none"
+      stroke="currentColor" stroke-width=".5"/>${each(s.c, part)}</svg>`;
   return `<h3>Plywood layouts</h3><p class="s">Each block is a 4 × 8 ft sheet, with ⅛ in saw cuts
     allowed.</p>${each(
       layouts,
