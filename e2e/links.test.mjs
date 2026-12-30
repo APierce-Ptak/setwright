@@ -2,7 +2,7 @@
 // Script to set: "bushes" becomes "tree" and the piece follows; a word with no replacement asks
 // what to do; a deleted line asks too. Set to script: changing or removing a piece the script
 // names asks before the script changes, with the a/an fixed.
-import { run, ok, eq, wait, click, note, asked } from './harness.mjs';
+import { run, ok, eq, wait, waitFor, click, note, asked } from './harness.mjs';
 
 // Answer the page's own (HTML) dialog.
 const answer = value => click(`#dlg button[value=${value}]`);
@@ -53,10 +53,9 @@ await run(async ({ js }) => {
   await steps(editLine(5, 'EDITH stops in the garden.'));
   eq(await js(dialogTitle), 'The script no longer says “fence”', 'asks about the lost word');
   await steps(answer('keep'), click('nav [data-t=set]'));
+  const fenceLink = `[...document.querySelectorAll('.list [data-find]')].find(b=>b.textContent.includes('Garden fence')).querySelector('small').textContent`;
   eq(
-    await js(
-      `[...document.querySelectorAll('.list [data-find]')].find(b=>b.textContent.includes('Garden fence')).querySelector('small').textContent`,
-    ),
+    await waitFor(js, fenceLink, 'Suggested'),
     'Suggested',
     'keep leaves the fence on stage, no longer tied to the word',
   );

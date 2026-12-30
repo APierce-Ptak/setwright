@@ -110,3 +110,17 @@ export const click = sel =>
 export const tab = t => click(`nav [data-t=${t}]`);
 export const text = sel => `document.querySelector(${JSON.stringify(sel)})?.textContent??null`;
 export const note = `document.querySelector('#panel [role=status] span')?.textContent??''`;
+
+// Wait until a page expression returns the expected value (polling), rather than guessing a delay:
+// the app finishes some changes a moment later, after a dialog's close event. Returns the last
+// value, so the test's own check reports what was there if it never arrived.
+export async function waitFor(js, expression, expected, timeout = 3000) {
+  const until = Date.now() + timeout;
+  let value;
+  while (Date.now() < until) {
+    value = await js(expression);
+    if (JSON.stringify(value) === JSON.stringify(expected)) return value;
+    await wait(50);
+  }
+  return value;
+}
