@@ -50,7 +50,7 @@ Not tested:
 - Exports have never been opened in AutoCAD, Vectorworks, SketchUp, Rhino or Blender.
 - Script reading has only run against a simulated answer.
 - No carpenter has checked a cut list.
-- `npm start` has not been run on Windows. The desktop app has (see below).
+- `npm start` has not been run on Windows. The desktop app has (see below), and `npm run e2e` covers saving, opening, the close prompt and crash recovery.
 
 ## Known problems
 
@@ -173,6 +173,20 @@ On the first drafts it finds exactly the known flaws, plus one fair catch: the s
 Tested with unit tests, and end to end in the real app against a local stand-in Claude (`SETSTAGE_AI_BASE_URL`, which developer builds honor only for http://127.0.0.1 and the packaged app ignores). A flawed Macbeth draft came back repaired: "Drafted, and 2 problems fixed automatically." Not tested with a real AI: whether real repairs make good design choices, not just legal ones.
 
 Shape helpers `foot` and `hit` moved to `src/engine/geom.js`, so `exchange.js` no longer imports the benchmark.
+
+## End-to-end tests (December 29)
+
+`npm run e2e` drives the real desktop app in Electron, one scenario per `e2e/*.test.mjs`, each with a throwaway profile and automatic dialog answers (`e2e/harness.mjs`). Any unexpected dialog or page error fails the scenario. A scenario can print `E2E NEXT <profile>` and exit to be relaunched with the same profile, which is how a crash is simulated. About 30 seconds for all six:
+- **files:** Save (dialog), Save again (no dialog, `.bak` kept), Save As, close with Cancel, Open, close with Save (writes the latest, leaves no recovery copy).
+- **recovery:** a change, then a crash; on relaunch the restore offer appears and the work comes back unsaved.
+- **security:** no Node in the page, internet blocked, no files outside src/, CSP sent, pop-ups and navigation blocked, keys not readable.
+- **ai:** draft and repair against a stand-in Claude.
+- **props:** find, follow a script edit, rename with the ask-first dialog, undo.
+- **pdf:** a PDF script opens; ground plans save as a 3-page PDF.
+
+**Bug found by these tests and fixed:** crash recovery never worked. At startup the page reports its project as "no unsaved changes", and the main process deleted the recovery copy before offering it. The copy is now kept until the offer has been answered.
+
+Run `npm test` after every change and `npm run e2e` before a release. The e2e run needs a display (it opens hidden windows) and does not run in the packaged app.
 
 ## Scene changes (December 29)
 

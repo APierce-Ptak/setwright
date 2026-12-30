@@ -78,13 +78,19 @@ async function openFile(){
 }
 
 // ---------- recovery copy, written a moment after each unsaved change ----------
+// Until the recovery copy from a crash has been offered, nothing may delete it: the page's first report
+// at startup is "no unsaved changes", which used to wipe the copy before the offer could be made.
+let recoveryChecked=false;
 function schedule(){
-  clearTimeout(timer);if(!dirty())return dropRecovery();
+  clearTimeout(timer);if(!dirty()){if(recoveryChecked)dropRecovery();return}
   timer=setTimeout(()=>writeAtomic(recoveryFile(),JSON.stringify({path,json:latest,time:Date.now()}),{backup:false}).catch(()=>{}),1500);
 }
 function dropRecovery(){clearTimeout(timer);unlink(recoveryFile()).catch(()=>{})}
 function dropRecoverySync(){clearTimeout(timer);try{unlinkSync(recoveryFile())}catch{}}
 async function offerRecovery(){
+  try{await askRecovery()}finally{recoveryChecked=true}
+}
+async function askRecovery(){
   let r;try{r=JSON.parse(await readLimited(recoveryFile()))}catch{return}
   if(typeof r?.json!=='string')return dropRecovery();
   const when=Number.isFinite(r.time)?new Date(r.time).toLocaleString():'your last session';

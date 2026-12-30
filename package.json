@@ -12,7 +12,8 @@
     "test": "node --test test/*.test.js",
     "dist:win": "electron-builder --win",
     "dist:mac": "electron-builder --mac",
-    "period-test": "electron desktop/period-test.mjs"
+    "period-test": "electron desktop/period-test.mjs",
+    "e2e": "node e2e/run.mjs"
   },
   "devDependencies": {
     "electron": "^45.8.2",
