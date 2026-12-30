@@ -1,73 +1,13 @@
-// The benchmark: the scorer, plus the test plays (test-plays.js) passed through for callers.
-import { hasWord, WALL_TYPES } from './link.js';
+// The benchmark: scores a scene against its test play's answer key, and passes the test plays
+// (test-plays.js) through for callers. The answer keys and first drafts must never be changed to
+// raise a score (CLAUDE.md). No DOM.
+import { hasWord } from './link.js';
 import { ingest } from './project.js';
-import { footprint, footprintsOverlap } from './geom.js';
-import { clashes, blocked, offStage } from './check.js';
+import { clashes, blocked, offStage, takesFloorSpace } from './check.js';
 import { TESTS } from './test-plays.js';
-export { footprint as foot, footprintsOverlap as hit }; // kept for older imports
 export { TESTS };
-export const testScene = k => {
-  const T = TESTS[k],
-    s = { title: T.title, mood: T.mood, from: 1, to: T.rows.length, pieces: T.pieces() };
-  ingest({ scenes: [s] }, T.rows);
-  return { ...s, test: k };
-};
-export function score(s, stage = [360, 240]) {
-  const T = TESTS[s.test],
-    f = t => s.pieces.filter(p => p.type === t);
-  const key = T.key.map(([n, l, ty, pl, min, old]) => {
-    if (ty === '*') {
-      const ok = pl(null, f, s);
-      return { n, l, found: true, placed: ok, linked: true, old: 1, any: 1 };
-    }
-    const c = ty.split('|').flatMap(f),
-      g = pl ? c.filter(p => pl(p, f, s)) : c;
-    return {
-      n,
-      l,
-      found: c.length >= min,
-      placed: g.length >= min,
-      linked: (g.length ? g : c).some(p => (p.word && !linkBrokenInScene(p, s)) || p.line === l),
-      old,
-    };
-  });
-  // Overlaps, blocked doors and pieces off the stage use the same rules as the set checker
-  // (check.js).
-  const solid = s.pieces.filter(
-    p =>
-      !WALL_TYPES.test(p.type) &&
-      !['rug', 'platform', 'picture', 'lamp', 'tree', 'steps'].includes(p.type),
-  );
-  const clash = clashes(s).map(([a, b]) => a.name + ' and ' + b.name),
-    block = blocked(s).map(([p, d]) => p.name + ' blocks ' + d.name);
-  const wide = offStage(s, stage).map(p => p.name),
-    hide = solid.filter(p => p.z > 10 && Math.abs(p.x) < 100 && p.y + p.h > 56).map(p => p.name),
-    loose = s.pieces.filter(p => !s.text.some(l => l.id === p.line)).map(p => p.name);
-  const design = [
-    ['Nothing overlaps', clash],
-    ['Doors and archways are clear', block],
-    ['Everything fits on the stage', wide],
-    ['Nothing tall hides the action', hide],
-    ['Every piece links to a script line', loose],
-  ].map(([n, b]) => ({ n, b, ok: !b.length }));
-  const pc = (a, k) => a.filter(x => x[k]).length,
-    N = key.length,
-    g = {
-      found: [pc(key, 'found'), N],
-      placed: [pc(key, 'placed'), N],
-      linked: [key.filter(k => k.found && k.linked).length, N],
-      design: [pc(design, 'ok'), design.length],
-    };
-  return {
-    key,
-    design,
-    g,
-    old: pc(key, 'old'),
-    all: Math.round((Object.values(g).reduce((t, [a, b]) => t + a / b, 0) / 4) * 100),
-  };
-}
-export const linkBrokenInScene = (p, s) =>
-  p.off || !hasWord(s.text.find(l => l.id === p.line)?.t || '', p.word);
+
+// The questions a person answers, 1 to 5, after comparing a set with the production video.
 export const RATING_QUESTIONS = [
   'Layout',
   'Entrances',
@@ -75,3 +15,88 @@ export const RATING_QUESTIONS = [
   'Period look',
   'Main focus',
 ];
+
+// A test play's stored first draft, as a scene linked to its script lines.
+export const testScene = name => {
+  const play = TESTS[name];
+  const scene = {
+    title: play.title,
+    mood: play.mood,
+    from: 1,
+    to: play.rows.length,
+    pieces: play.pieces(),
+  };
+  ingest({ scenes: [scene] }, play.rows);
+  return { ...scene, test: name };
+};
+
+// The scene's score out of 100: the average of four shares, each [got, of]:
+//   found: answer-key items on stage; placed: in the right place; linked: tied to their script
+//   line; design: the five design checks passed.
+// Returns { key: per item, design: per check, g: the four shares, old: items the first version of
+// the tool could build, all: the score }.
+export function score(scene, stage = [360, 240]) {
+  const play = TESTS[scene.test];
+  const ofType = type => scene.pieces.filter(piece => piece.type === type);
+  // Each answer-key entry: [name, script line, types ('|'-separated, or '*' for a rule about the
+  // whole set), placement rule, how many are needed, buildable by the first version].
+  const key = play.key.map(([name, line, types, placedRule, minimum, old]) => {
+    if (types === '*') {
+      const placed = placedRule(null, ofType, scene);
+      return { n: name, l: line, found: true, placed, linked: true, old: 1, any: 1 };
+    }
+    const candidates = types.split('|').flatMap(ofType);
+    const inPlace = placedRule
+      ? candidates.filter(piece => placedRule(piece, ofType, scene))
+      : candidates;
+    const linked = (inPlace.length ? inPlace : candidates).some(
+      piece => (piece.word && !linkBrokenInScene(piece, scene)) || piece.line === line,
+    );
+    return {
+      n: name,
+      l: line,
+      found: candidates.length >= minimum,
+      placed: inPlace.length >= minimum,
+      linked,
+      old,
+    };
+  });
+  const design = designChecks(scene, stage);
+  const count = (list, field) => list.filter(item => item[field]).length;
+  const total = key.length;
+  const shares = {
+    found: [count(key, 'found'), total],
+    placed: [count(key, 'placed'), total],
+    linked: [key.filter(item => item.found && item.linked).length, total],
+    design: [count(design, 'ok'), design.length],
+  };
+  const average = Object.values(shares).reduce((sum, [got, of]) => sum + got / of, 0) / 4;
+  return { key, design, g: shares, old: count(key, 'old'), all: Math.round(average * 100) };
+}
+
+// Five checks that the set works on a stage, each { n: name, b: what fails, ok }. Overlaps,
+// blocked doors and pieces off the stage use the set checker's own rules (check.js).
+function designChecks(scene, stage) {
+  const solid = scene.pieces.filter(takesFloorSpace);
+  const overlapping = clashes(scene).map(([a, b]) => a.name + ' and ' + b.name);
+  const blocking = blocked(scene).map(([piece, door]) => piece.name + ' blocks ' + door.name);
+  const offTheStage = offStage(scene, stage).map(piece => piece.name);
+  // Tall pieces near the middle of the downstage area hide the actors.
+  const hiding = solid
+    .filter(piece => piece.z > 10 && Math.abs(piece.x) < 100 && piece.y + piece.h > 56)
+    .map(piece => piece.name);
+  const unlinked = scene.pieces
+    .filter(piece => !scene.text.some(line => line.id === piece.line))
+    .map(piece => piece.name);
+  return [
+    ['Nothing overlaps', overlapping],
+    ['Doors and archways are clear', blocking],
+    ['Everything fits on the stage', offTheStage],
+    ['Nothing tall hides the action', hiding],
+    ['Every piece links to a script line', unlinked],
+  ].map(([name, failing]) => ({ n: name, b: failing, ok: !failing.length }));
+}
+
+// The piece's script word is flagged, or no longer in its line.
+export const linkBrokenInScene = (piece, scene) =>
+  piece.off || !hasWord(scene.text.find(line => line.id === piece.line)?.t || '', piece.word);

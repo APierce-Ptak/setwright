@@ -1,10 +1,12 @@
-// Scene changes: which pieces are the same physical piece from one scene to the next,
-// a shift plot (strike, set, move) between scenes, and a build list that counts reused pieces once.
-// Stage directions use the actor's view: stage left is the audience's right (x > 0), upstage is the
-// back (z < 0).
+// Scene changes: which pieces are the same physical piece from one scene to the next, a shift plot
+// (strike, set, move) between scenes, and a build list that counts reused pieces once. Stage
+// directions use the actor's view: stage left is the audience's right (x > 0), upstage is the back
+// (z < 0). No DOM.
 import { feetAndInches } from './units.js';
 
-const close = (a, b, t) => Math.abs(a - b) <= t;
+const close = (a, b, tolerance) => Math.abs(a - b) <= tolerance;
+const MOVED = 3; // inches a piece must move to count as moved
+const TURNED = 5; // degrees
 // Same physical piece: same type and size, and the same name or the same paint. Strict on purpose:
 // a missed reuse only costs money; a wrong one would leave a piece unbuilt.
 export const isSamePiece = (a, b) =>
@@ -16,39 +18,52 @@ export const isSamePiece = (a, b) =>
 
 // Pair pieces of two scenes, closest first, each used once. Returns [[a, b]] plus the unpaired
 // ones.
-export function pairPieces(A, B) {
-  const opts = [];
-  for (const a of A)
-    for (const b of B) if (isSamePiece(a, b)) opts.push([a, b, Math.hypot(a.x - b.x, a.z - b.z)]);
-  opts.sort((p, q) => p[2] - q[2]);
-  const ua = new Set(),
-    ub = new Set(),
-    pairs = [];
-  for (const [a, b] of opts)
-    if (!ua.has(a) && !ub.has(b)) {
-      ua.add(a);
-      ub.add(b);
+export function pairPieces(before, after) {
+  const matches = [];
+  for (const a of before)
+    for (const b of after)
+      if (isSamePiece(a, b)) matches.push([a, b, Math.hypot(a.x - b.x, a.z - b.z)]);
+  matches.sort((m, n) => m[2] - n[2]);
+  const pairedBefore = new Set();
+  const pairedAfter = new Set();
+  const pairs = [];
+  for (const [a, b] of matches)
+    if (!pairedBefore.has(a) && !pairedAfter.has(b)) {
+      pairedBefore.add(a);
+      pairedAfter.add(b);
       pairs.push([a, b]);
     }
-  return { pairs, strike: A.filter(a => !ua.has(a)), set: B.filter(b => !ub.has(b)) };
+  return {
+    pairs,
+    strike: before.filter(a => !pairedBefore.has(a)),
+    set: after.filter(b => !pairedAfter.has(b)),
+  };
 }
 
-export const stageDirection = p => {
-  const x =
-      Math.abs(p.x) < 6 ? 'center' : `${feetAndInches(Math.abs(p.x))} ${p.x > 0 ? 'SL' : 'SR'}`,
-    z = Math.abs(p.z) < 6 ? 'center' : `${feetAndInches(Math.abs(p.z))} ${p.z < 0 ? 'US' : 'DS'}`;
-  return x === 'center' && z === 'center' ? 'center stage' : `${x}, ${z}`;
+// Where a piece stands, as a crew says it: "4' 6\" SL, 2' US", or "center stage". Within 6 in of
+// center counts as center.
+export const stageDirection = piece => {
+  const across =
+    Math.abs(piece.x) < 6
+      ? 'center'
+      : `${feetAndInches(Math.abs(piece.x))} ${piece.x > 0 ? 'SL' : 'SR'}`;
+  const upDown =
+    Math.abs(piece.z) < 6
+      ? 'center'
+      : `${feetAndInches(Math.abs(piece.z))} ${piece.z < 0 ? 'US' : 'DS'}`;
+  return across === 'center' && upDown === 'center' ? 'center stage' : `${across}, ${upDown}`;
 };
 
 // The change from scene a to scene b: strikes, sets and moves, in a crew's order (strike first).
 export function shiftPlot(a, b) {
-  const { pairs, strike, set } = pairPieces(a.pieces, b.pieces),
-    out = [];
+  const { pairs, strike, set } = pairPieces(a.pieces, b.pieces);
+  const out = [];
   for (const p of strike)
     out.push({ do: 'Strike', piece: p.name, from: stageDirection(p), to: '' });
   for (const [p, q] of pairs) {
-    const moved = Math.hypot(p.x - q.x, p.z - q.z) > 3 || !close(p.y, q.y, 1),
-      turned = !close(((((p.rot - q.rot) % 360) + 540) % 360) - 180, 0, 5);
+    const moved = Math.hypot(p.x - q.x, p.z - q.z) > MOVED || !close(p.y, q.y, 1);
+    const turnDifference = ((((p.rot - q.rot) % 360) + 540) % 360) - 180; // -180 to 180
+    const turned = !close(turnDifference, 0, TURNED);
     if (moved || turned)
       out.push({
         do: moved ? 'Move' : 'Turn',
@@ -74,33 +89,33 @@ export function shiftPlot(a, b) {
 export const shifts = scenes => scenes.slice(1).map((b, i) => shiftPlot(scenes[i], b));
 
 // Scenes for an "all scenes" build list: a piece that is the same physical piece as one built for
-// an
-// earlier scene is marked owned (built already), so takeoff() counts it once. Returns copies, and
-// how many were reused.
+// an earlier scene is marked owned (built already), so takeoff() counts it once. Returns copies,
+// and how many were reused.
 export function buildOnce(scenes) {
   const pool = [];
   let reused = 0;
-  const out = scenes.map(s => {
-    const taken = new Set();
-    const pieces = s.pieces.map(p => {
-      if (p.owned) return p;
-      const k = pool.findIndex((b, i) => !taken.has(i) && isSamePiece(b, p));
-      if (k < 0) return p;
-      taken.add(k);
+  const out = scenes.map(scene => {
+    const taken = new Set(); // each built piece is reused at most once per scene
+    const pieces = scene.pieces.map(piece => {
+      if (piece.owned) return piece;
+      const match = pool.findIndex((built, i) => !taken.has(i) && isSamePiece(built, piece));
+      if (match < 0) return piece;
+      taken.add(match);
       reused++;
-      return { ...p, owned: true, reused: true };
+      return { ...piece, owned: true, reused: true };
     });
-    pool.push(...pieces.filter(p => !p.owned));
-    return { ...s, pieces };
+    pool.push(...pieces.filter(piece => !piece.owned));
+    return { ...scene, pieces };
   });
   return { scenes: out, reused };
 }
 
 // The shift plot as CSV for every change in the show, with formula-safe cells.
-const cell = v => {
-  let s = String(v ?? '');
-  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
-  return '"' + s.replace(/"/g, '""') + '"';
+// A spreadsheet starting a cell with = + - @ would run it as a formula; a leading quote stops that.
+const cell = value => {
+  let text = String(value ?? '');
+  if (/^[=+\-@\t\r]/.test(text)) text = "'" + text;
+  return '"' + text.replace(/"/g, '""') + '"';
 };
 export function shiftCsv(scenes) {
   const rows = [['From scene', 'To scene', 'Do', 'Piece', 'From', 'To']];

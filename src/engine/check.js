@@ -10,7 +10,7 @@ import { DEGREE } from './units.js';
 
 // Pieces that take up floor space. Rugs, platforms, steps and trees are stood on, sat on or under;
 // pictures and lamps hang or stand aside.
-const takesFloorSpace = piece =>
+export const takesFloorSpace = piece =>
   !WALL_TYPES.test(piece.type) &&
   !['rug', 'platform', 'picture', 'lamp', 'tree', 'steps'].includes(piece.type);
 export const isEntrance = piece => piece.type === 'door' || piece.type === 'arch';
