@@ -8,7 +8,8 @@
 // For the sample project and the three test plays: every piece's parts, each scene's takeoff
 // (cut list, plywood layouts, budget), set checks, score, props found, the AI prompts and schemas,
 // every file in the production package (DXF, OBJ, GLB, CSV, ...), ground plans, build sheets,
-// shift plots and the all-scenes takeoff. Values are kept as text where small, else as a SHA-256.
+// shift plots and the all-scenes takeoff; and every piece type's parts at its smallest, default
+// and largest size. Values are kept as text where small, else as a SHA-256.
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { pathToFileURL } from 'node:url';
@@ -25,7 +26,8 @@ async function record(out) {
   const { clean } = await engine('project');
   const { sample } = await engine('sample');
   const { TESTS, testScene, score } = await engine('benchmark');
-  const { parts } = await engine('parts');
+  const { parts, TYPES } = await engine('parts');
+  const { makePiece } = await engine('sample');
   const { takeoff } = await engine('takeoff');
   const { checkScene } = await engine('check');
   const { pack, csv } = await engine('exchange');
@@ -83,6 +85,20 @@ async function record(out) {
     keep(`${label} build once`, once);
     keep(`${label} all scenes takeoff`, takeoff(once.scenes, project.prices));
   }
+  // Every piece type at its smallest, default and largest size, plain and with paneling, so a
+  // recipe that no sample uses is covered too.
+  for (const [type, [, defaultSize, smallest, largest]] of Object.entries(TYPES))
+    for (const [label, size] of Object.entries({ smallest, defaultSize, largest }))
+      for (const detail of ['plain', 'wainscot']) {
+        const [w, h, d] = size;
+        const piece = makePiece(type, type, 0, 0, 0, '#808080', '#404040', 'idea', '', {
+          w,
+          h,
+          d,
+          detail,
+        });
+        keep(`type ${type} ${label} ${detail} parts`, parts(piece));
+      }
   for (const [name, play] of Object.entries(TESTS))
     keep(`period prompt ${name}`, periodPrompt(play.title, play.rows));
   keep('draft schema', draftSchema());

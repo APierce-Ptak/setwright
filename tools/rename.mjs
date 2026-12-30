@@ -10,6 +10,8 @@
 //   node tools/rename.mjs <file> <old>=<new> [<old>=<new> ...] [--dry]
 //   node tools/rename.mjs <file> --plan renames.json [--dry]      (JSON: { "old": "new", ... })
 //
+// <file> declares the names. A name inside a function (a local or parameter) works too when it is
+// declared once in the file; otherwise say which with old@line=new (the line it is declared on).
 // <file> declares the names. <new> may be a member expression such as app.project, for moving
 // loose globals into one state object; the declaration is then left for you to rewrite by hand.
 // Refuses a <new> that any affected file already uses, since it could be captured by a local.
@@ -62,19 +64,26 @@ const service = ts.createLanguageService(
 
 const changed = new Set();
 for (const [from, to] of plan) {
-  const declaration = findTopLevel(from);
-  if (!declaration) fail(`No top-level declaration named "${from}" in ${path.basename(file)}.`);
+  const declaration = findDeclaration(from);
   const spots = service.findRenameLocations(file, declaration.getStart(), false, false, {
     providePrefixAndSuffixTextForRename: true,
   });
   if (!spots?.length) fail(`TypeScript found no uses of "${from}".`);
   const byFile = Map.groupBy(spots, spot => normal(spot.fileName));
-  if (/^[A-Za-z_$][\w$]*$/.test(to))
-    for (const f of byFile.keys())
-      if (new RegExp(`(?<![\\w$.])${to}(?![\\w$])`).test(read(f)))
-        fail(
-          `"${to}" already appears in ${path.relative(ROOT, f)}; pick another name for "${from}".`,
-        );
+  if (/^[A-Za-z_$][\w$]*$/.test(to)) {
+    const scope = enclosingFunction(declaration);
+    if (scope) {
+      // A local: refuse only if the function already has code that uses the new name.
+      if (identifiersIn(scope).includes(to))
+        fail(`"${to}" is already used inside the function that declares "${from}".`);
+    } else {
+      for (const f of byFile.keys())
+        if (new RegExp(`(?<![\\w$.])${to}(?![\\w$])`).test(read(f)))
+          fail(
+            `"${to}" already appears in ${path.relative(ROOT, f)}; pick another name for "${from}".`,
+          );
+    }
+  }
   const where = [...byFile].map(([f, s]) => `${path.relative(ROOT, f)} ${s.length}`).join(', ');
   console.log(`${from} -> ${to}: ${where}`);
   for (const [f, fileSpots] of byFile) {
@@ -94,6 +103,34 @@ for (const [from, to] of plan) {
 if (dry) console.log('Dry run: no file written.');
 else for (const f of changed) fs.writeFileSync(f, texts.get(f));
 
+// The identifier that declares name: at the top level if there is one, else the only declaration
+// of it anywhere in the file, else the one on the line given as name@line.
+function findDeclaration(spec) {
+  const [name, line] = spec.split('@');
+  const top = line ? null : findTopLevel(name);
+  if (top) return top;
+  const source = service.getProgram().getSourceFile(file);
+  const found = [];
+  const visit = node => {
+    const declared =
+      (ts.isVariableDeclaration(node) ||
+        ts.isParameter(node) ||
+        ts.isFunctionDeclaration(node) ||
+        ts.isBindingElement(node)) &&
+      node.name &&
+      ts.isIdentifier(node.name) &&
+      node.name.text === name;
+    if (declared) found.push(node.name);
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  const lineOf = node => ts.getLineAndCharacterOfPosition(source, node.getStart()).line + 1;
+  const chosen = line ? found.filter(node => lineOf(node) === +line) : found;
+  if (chosen.length === 1) return chosen[0];
+  if (!found.length) fail(`No declaration named "${name}" in ${path.basename(file)}.`);
+  fail(`"${name}" is declared on lines ${found.map(lineOf).join(', ')}. Use ${name}@line=new.`);
+}
+
 // The identifier node that declares `name` at the top level: a variable, function or class.
 function findTopLevel(name) {
   for (const statement of service.getProgram().getSourceFile(file).statements) {
@@ -108,6 +145,23 @@ function findTopLevel(name) {
     }
   }
   return null;
+}
+
+// The function a declaration is inside (its own, for a parameter), or null at the top level.
+function enclosingFunction(node) {
+  for (let n = node.parent; n; n = n.parent) if (ts.isFunctionLike(n)) return n;
+  return null;
+}
+
+// Every identifier written in a piece of code (comments and strings are not identifiers).
+function identifiersIn(node) {
+  const names = [];
+  const visit = n => {
+    if (ts.isIdentifier(n)) names.push(n.text);
+    ts.forEachChild(n, visit);
+  };
+  visit(node);
+  return names;
 }
 
 function fail(message) {
