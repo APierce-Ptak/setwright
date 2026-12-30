@@ -8,6 +8,9 @@
 // <find> must occur exactly once. The file is restored from a copy in memory whatever happens,
 // including a crash or Ctrl+C, and never from git, so uncommitted work is safe.
 // Exit code 0 means the test caught the break (good); 1 means it did not.
+// The command runs in the system shell: cmd.exe on Windows, so chain with && (not ;) and do not
+// use /dev/null. A command that fails to start also counts as "caught": read its output to be
+// sure the test itself failed.
 import fs from 'node:fs';
 import { spawnSync } from 'node:child_process';
 
@@ -34,6 +37,7 @@ try {
   );
   const run = spawnSync(command[0], command.slice(1), { stdio: 'inherit', shell: true });
   caught = run.status !== 0;
+  console.log(`(test command exit code: ${run.status})`);
 } finally {
   restore();
 }
