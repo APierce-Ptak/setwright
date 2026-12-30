@@ -1,6 +1,6 @@
 // Floor footprints of pieces and whether two footprints overlap (separating-axis test).
 import { DEGREE } from './units.js';
-export const foot = (p, m = 0) => {
+export const footprint = (p, m = 0) => {
   const a = p.rot * DEGREE,
     c = Math.cos(a),
     n = Math.sin(a),
@@ -13,7 +13,7 @@ export const foot = (p, m = 0) => {
     [-w, d],
   ].map(([x, z]) => [p.x + c * x + n * z, p.z - n * x + c * z]);
 };
-export const hit = (a, b) => {
+export const footprintsOverlap = (a, b) => {
   for (const q of [a, b])
     for (let i = 0; i < 4; i++) {
       const e = [q[(i + 1) % 4][0] - q[i][0], q[(i + 1) % 4][1] - q[i][1]],

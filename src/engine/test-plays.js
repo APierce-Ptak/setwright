@@ -4,11 +4,11 @@
 import { WALL_TYPES } from './link.js';
 
 // ---------- test plays: script lines, first draft, and the answer key ----------
-export const near = (a, b, d) => Math.hypot(a.x - b.x, a.z - b.z) <= d,
+export const isNear = (a, b, d) => Math.hypot(a.x - b.x, a.z - b.z) <= d,
   B = p => p.z < -60,
   Lf = p => p.x < -60,
   Rt = p => p.x > 60;
-export const t_ = (type, name, x, z, rot, c1, c2, line, word, why = '', o = {}) => ({
+export const testPiece = (type, name, x, z, rot, c1, c2, line, word, why = '', o = {}) => ({
   type,
   name,
   x,
@@ -45,8 +45,8 @@ export const TESTS = {
         u = '#5f7486',
         e = { detail: 'wainscot', w: 84 };
       return [
-        t_('door', "Door to Helmer's study", -96, -96, 0, w, t, 2, 'door', '', e),
-        t_(
+        testPiece('door', "Door to Helmer's study", -96, -96, 0, w, t, 2, 'door', '', e),
+        testPiece(
           'flat',
           'Back wall, center',
           0,
@@ -59,11 +59,11 @@ export const TESTS = {
           'Backs the piano and joins the two doors.',
           { detail: 'wainscot', w: 108 },
         ),
-        t_('door', 'Door to entrance hall', 96, -96, 0, w, t, 2, 'door', '', e),
-        t_('door', 'Left wall door', -146.7, -54.9, 78, w, t, 4, 'door', '', e),
-        t_('window', 'Left wall window', -164.2, 27.2, 78, w, t, 4, 'window', '', e),
-        t_('door', 'Right wall door', 146.7, -54.9, -78, w, t, 6, 'door', '', e),
-        t_(
+        testPiece('door', 'Door to entrance hall', 96, -96, 0, w, t, 2, 'door', '', e),
+        testPiece('door', 'Left wall door', -146.7, -54.9, 78, w, t, 4, 'door', '', e),
+        testPiece('window', 'Left wall window', -164.2, 27.2, 78, w, t, 4, 'window', '', e),
+        testPiece('door', 'Right wall door', 146.7, -54.9, -78, w, t, 6, 'door', '', e),
+        testPiece(
           'flat',
           'Right wall',
           164.2,
@@ -76,25 +76,60 @@ export const TESTS = {
           'Gives the stove a wall to stand against.',
           e,
         ),
-        t_('piano', 'Piano', 0, -81, 0, o, o, 3, 'piano'),
-        t_('roundtable', 'Round table', -112, 34, 0, o, o, 5, 'round table'),
-        t_('armchair', 'Arm-chair, back', -122, -4, 10, o, u, 5, 'arm-chairs'),
-        t_('armchair', 'Arm-chair, front', -76, 46, -70, o, u, 5, 'arm-chairs'),
-        t_('bench', 'Small sofa', -66, 2, 20, o, u, 5, 'sofa', '', { w: 54, detail: 'wainscot' }),
-        t_('stove', 'Stove', 146, 58, -78, '#dfe3df', '#8a8f8c', 6, 'stove'),
-        t_('armchair', 'Easy chair, back', 92, 14, 40, o, '#7d3b35', 6, 'easy chairs'),
-        t_('armchair', 'Easy chair, front', 84, 58, 70, o, '#7d3b35', 6, 'easy chairs'),
-        t_('rocker', 'Rocking-chair', 118, 88, 120, o, '#7d3b35', 6, 'rocking-chair'),
-        t_('table', 'Small table', 146, 12, -78, o, o, 7, 'table', '', { w: 20, d: 20 }),
-        t_('picture', 'Engraving, left', -15, -94, 0, '#d8d0bd', '#3a2a1c', 8, 'Engravings', '', {
-          y: 62,
+        testPiece('piano', 'Piano', 0, -81, 0, o, o, 3, 'piano'),
+        testPiece('roundtable', 'Round table', -112, 34, 0, o, o, 5, 'round table'),
+        testPiece('armchair', 'Arm-chair, back', -122, -4, 10, o, u, 5, 'arm-chairs'),
+        testPiece('armchair', 'Arm-chair, front', -76, 46, -70, o, u, 5, 'arm-chairs'),
+        testPiece('bench', 'Small sofa', -66, 2, 20, o, u, 5, 'sofa', '', {
+          w: 54,
+          detail: 'wainscot',
         }),
-        t_('picture', 'Engraving, right', 15, -94, 0, '#d8d0bd', '#3a2a1c', 8, 'Engravings', '', {
-          y: 62,
+        testPiece('stove', 'Stove', 146, 58, -78, '#dfe3df', '#8a8f8c', 6, 'stove'),
+        testPiece('armchair', 'Easy chair, back', 92, 14, 40, o, '#7d3b35', 6, 'easy chairs'),
+        testPiece('armchair', 'Easy chair, front', 84, 58, 70, o, '#7d3b35', 6, 'easy chairs'),
+        testPiece('rocker', 'Rocking-chair', 118, 88, 120, o, '#7d3b35', 6, 'rocking-chair'),
+        testPiece('table', 'Small table', 146, 12, -78, o, o, 7, 'table', '', { w: 20, d: 20 }),
+        testPiece(
+          'picture',
+          'Engraving, left',
+          -15,
+          -94,
+          0,
+          '#d8d0bd',
+          '#3a2a1c',
+          8,
+          'Engravings',
+          '',
+          {
+            y: 62,
+          },
+        ),
+        testPiece(
+          'picture',
+          'Engraving, right',
+          15,
+          -94,
+          0,
+          '#d8d0bd',
+          '#3a2a1c',
+          8,
+          'Engravings',
+          '',
+          {
+            y: 62,
+          },
+        ),
+        testPiece('cabinet', 'China cabinet', -42, -86, 0, o, '#e6dfcf', 8, 'cabinet', '', {
+          w: 26,
         }),
-        t_('cabinet', 'China cabinet', -42, -86, 0, o, '#e6dfcf', 8, 'cabinet', '', { w: 26 }),
-        t_('bookcase', 'Small book-case', 44, -88, 0, o, o, 8, 'book-case', '', { w: 26, h: 48 }),
-        t_('rug', 'Carpet', 0, 6, 0, '#7f5a50', '#c9b48f', 9, 'carpeted', '', { w: 180, d: 130 }),
+        testPiece('bookcase', 'Small book-case', 44, -88, 0, o, o, 8, 'book-case', '', {
+          w: 26,
+          h: 48,
+        }),
+        testPiece('rug', 'Carpet', 0, 6, 0, '#7f5a50', '#c9b48f', 9, 'carpeted', '', {
+          w: 180,
+          d: 130,
+        }),
       ];
     },
     key: [
@@ -121,21 +156,21 @@ export const TESTS = {
         'Round table near the window',
         5,
         'roundtable',
-        (p, f) => f('window').some(q => near(p, q, 80)),
+        (p, f) => f('window').some(q => isNear(p, q, 80)),
         1,
       ],
       [
         'Arm-chairs near the round table',
         5,
         'armchair',
-        (p, f) => f('roundtable').some(q => near(p, q, 60)),
+        (p, f) => f('roundtable').some(q => isNear(p, q, 60)),
         2,
       ],
       [
         'Small sofa near the window',
         5,
         'bench',
-        (p, f) => p.w <= 66 && f('window').some(q => near(p, q, 110)),
+        (p, f) => p.w <= 66 && f('window').some(q => isNear(p, q, 110)),
         1,
         1,
       ],
@@ -172,7 +207,8 @@ export const TESTS = {
         'Engravings on the walls',
         8,
         'picture',
-        (p, f) => p.y > 40 && ['flat', 'door', 'window'].some(t => f(t).some(w => near(p, w, 60))),
+        (p, f) =>
+          p.y > 40 && ['flat', 'door', 'window'].some(t => f(t).some(w => isNear(p, w, 60))),
         2,
       ],
       ['Cabinet with china', 8, 'cabinet', null, 1],
@@ -216,7 +252,7 @@ export const TESTS = {
         k = '#c2a36b',
         G = '#47663a';
       return [
-        t_(
+        testPiece(
           'window',
           'House wall, window',
           -120,
@@ -229,12 +265,12 @@ export const TESTS = {
           'The house needs a front for the steps to reach.',
           { w: 72, y: 21, h: 123 },
         ),
-        t_('door', 'House wall, garden door', -48, -110, 0, b, t, 2, 'house', '', {
+        testPiece('door', 'House wall, garden door', -48, -110, 0, b, t, 2, 'house', '', {
           w: 72,
           y: 21,
           h: 123,
         }),
-        t_(
+        testPiece(
           'platform',
           'Stone terrace',
           -84,
@@ -247,25 +283,39 @@ export const TESTS = {
           'Raises the house so the steps have somewhere to go.',
           { w: 144, d: 48, h: 21 },
         ),
-        t_('steps', 'Grey stone steps', -48, -43, 0, g, g, 2, 'steps', '', { w: 60, h: 14, d: 36 }),
-        t_('tree', 'Large yew-tree', 98, -28, -6, '#2f4a2c', '#5a4030', 5, 'yew-tree', '', {
+        testPiece('steps', 'Grey stone steps', -48, -43, 0, g, g, 2, 'steps', '', {
+          w: 60,
+          h: 14,
+          d: 36,
+        }),
+        testPiece('tree', 'Large yew-tree', 98, -28, -6, '#2f4a2c', '#5a4030', 5, 'yew-tree', '', {
           w: 150,
           h: 168,
           d: 44,
         }),
-        t_('table', 'Garden table', 84, 26, 0, '#e8e2d2', '#e8e2d2', 5, 'table', '', {
+        testPiece('table', 'Garden table', 84, 26, 0, '#e8e2d2', '#e8e2d2', 5, 'table', '', {
           w: 44,
           d: 28,
         }),
-        t_('armchair', 'Basket chair, left', 40, 30, 50, k, '#e5d5b0', 5, 'Basket chairs'),
-        t_('armchair', 'Basket chair, right', 128, 32, -50, k, '#e5d5b0', 5, 'Basket chairs'),
-        t_('roses', 'Roses by the steps', -104, -38, 0, G, '#c8506a', 3, 'roses'),
-        t_('roses', 'Roses, back center', 18, -96, 0, G, '#e9a0ae', 3, 'roses', '', {
+        testPiece('armchair', 'Basket chair, left', 40, 30, 50, k, '#e5d5b0', 5, 'Basket chairs'),
+        testPiece(
+          'armchair',
+          'Basket chair, right',
+          128,
+          32,
+          -50,
+          k,
+          '#e5d5b0',
+          5,
+          'Basket chairs',
+        ),
+        testPiece('roses', 'Roses by the steps', -104, -38, 0, G, '#c8506a', 3, 'roses'),
+        testPiece('roses', 'Roses, back center', 18, -96, 0, G, '#e9a0ae', 3, 'roses', '', {
           w: 60,
           h: 50,
         }),
-        t_('roses', 'Roses, left', -146, 14, 40, G, '#f1e3d0', 3, 'roses'),
-        t_(
+        testPiece('roses', 'Roses, left', -146, 14, 40, G, '#f1e3d0', 3, 'roses'),
+        testPiece(
           'bush',
           'Clipped hedge',
           104,
@@ -294,7 +344,7 @@ export const TESTS = {
         'Steps lead up to a house door',
         2,
         'door',
-        (p, f) => f('steps').some(q => near(p, q, 90)) && p.y >= 6,
+        (p, f) => f('steps').some(q => isNear(p, q, 90)) && p.y >= 6,
         1,
         1,
       ],
@@ -303,7 +353,7 @@ export const TESTS = {
         'Basket chairs by the table',
         5,
         'armchair',
-        (p, f) => ['table', 'roundtable'].some(t => f(t).some(q => near(p, q, 60))),
+        (p, f) => ['table', 'roundtable'].some(t => f(t).some(q => isNear(p, q, 60))),
         2,
       ],
       ['Table for the books', 5, 'table|roundtable', null, 1, 1],
@@ -356,7 +406,7 @@ export const TESTS = {
         o = '#4a3120',
         r = '#6d1f24';
       return [
-        t_(
+        testPiece(
           'flat',
           'Stone wall, left',
           -96,
@@ -369,7 +419,7 @@ export const TESTS = {
           'Tall plain walls read as a fortress.',
           { h: 144 },
         ),
-        t_(
+        testPiece(
           'arch',
           'Great archway',
           0,
@@ -382,7 +432,7 @@ export const TESTS = {
           'A central opening for the court and, later, the ghost.',
           { h: 144 },
         ),
-        t_(
+        testPiece(
           'flat',
           'Stone wall, right',
           96,
@@ -395,13 +445,25 @@ export const TESTS = {
           'Tall plain walls read as a fortress.',
           { h: 144 },
         ),
-        t_('door', 'Side door', -158, -52, 65, g, d, 4, 'door', '', { w: 84, h: 132 }),
-        t_('platform', 'Dais', 0, -78, 0, d, d, 3, '', 'Lifts the hostess above the guests.', {
-          w: 120,
-          d: 40,
-          h: 12,
-        }),
-        t_(
+        testPiece('door', 'Side door', -158, -52, 65, g, d, 4, 'door', '', { w: 84, h: 132 }),
+        testPiece(
+          'platform',
+          'Dais',
+          0,
+          -78,
+          0,
+          d,
+          d,
+          3,
+          '',
+          'Lifts the hostess above the guests.',
+          {
+            w: 120,
+            d: 40,
+            h: 12,
+          },
+        ),
+        testPiece(
           'throne',
           "Macbeth's throne",
           -24,
@@ -414,9 +476,12 @@ export const TESTS = {
           'The place of a king who never settles in it.',
           { y: 12 },
         ),
-        t_('throne', "Lady Macbeth's throne", 24, -82, 0, o, r, 3, 'state', '', { y: 12, h: 68 }),
-        t_('table', 'Banquet table', 0, 12, 0, o, o, 7, 'table', '', { w: 120, d: 32 }),
-        t_(
+        testPiece('throne', "Lady Macbeth's throne", 24, -82, 0, o, r, 3, 'state', '', {
+          y: 12,
+          h: 68,
+        }),
+        testPiece('table', 'Banquet table', 0, 12, 0, o, o, 7, 'table', '', { w: 120, d: 32 }),
+        testPiece(
           'bench',
           'Guest bench, left',
           -86,
@@ -429,7 +494,7 @@ export const TESTS = {
           'Seats guests at the end without hiding the table.',
           { w: 36, h: 26, d: 16 },
         ),
-        t_(
+        testPiece(
           'bench',
           'Guest bench, right',
           86,
@@ -442,7 +507,7 @@ export const TESTS = {
           'Seats guests at the end without hiding the table.',
           { w: 36, h: 26, d: 16 },
         ),
-        t_(
+        testPiece(
           'bench',
           'Guest bench, back',
           0,
@@ -455,8 +520,8 @@ export const TESTS = {
           'Faces the audience across the table.',
           { w: 108, h: 26, d: 16 },
         ),
-        t_('stool', 'Empty stool', 0, 46, 0, o, o, 9, 'stool'),
-        t_(
+        testPiece('stool', 'Empty stool', 0, 46, 0, o, o, 9, 'stool'),
+        testPiece(
           'column',
           'Pillar, left',
           -140,
@@ -469,7 +534,7 @@ export const TESTS = {
           'Frames the hall and gives the Murderer cover.',
           { h: 144, w: 16, d: 16 },
         ),
-        t_(
+        testPiece(
           'column',
           'Pillar, right',
           140,
@@ -482,7 +547,7 @@ export const TESTS = {
           'Frames the hall and gives the Murderer cover.',
           { h: 144, w: 16, d: 16 },
         ),
-        t_(
+        testPiece(
           'lamp',
           'Candle stand, left',
           -76,
@@ -495,7 +560,7 @@ export const TESTS = {
           'Firelight suits a night feast.',
           { h: 66 },
         ),
-        t_(
+        testPiece(
           'lamp',
           'Candle stand, right',
           76,
@@ -520,7 +585,7 @@ export const TESTS = {
         (p, f) =>
           f('table')
             .concat(f('roundtable'))
-            .every(q => !near(p, q, 90)),
+            .every(q => !isNear(p, q, 90)),
         1,
         1,
       ],
@@ -550,7 +615,7 @@ export const TESTS = {
         (p, f) =>
           f('table')
             .concat(f('roundtable'))
-            .some(q => near(p, q, 80)),
+            .some(q => isNear(p, q, 80)),
         1,
         1,
       ],

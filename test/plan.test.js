@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { pickScale, planSheet, planHtml } from '../src/engine/plan.js';
 import { TESTS, testScene } from '../src/engine/benchmark.js';
 import { clean } from '../src/engine/project.js';
-import { pack } from '../src/engine/exchange.js';
+import { productionPackage } from '../src/engine/exchange.js';
 
 const P = () =>
   clean({ name: 'Test plays', stage: [360, 240], scenes: Object.keys(TESTS).map(testScene) });
@@ -63,7 +63,7 @@ test('every piece footprint lies inside the drawing frame', () => {
 
 test('the production package includes the ground plan and the props list', async () => {
   const p = P(),
-    b = pack(p.scenes[0], { stage: p.stage, prices: p.prices, name: p.name }),
+    b = productionPackage(p.scenes[0], { stage: p.stage, prices: p.prices, name: p.name }),
     bytes = new Uint8Array(await b.arrayBuffer()),
     t = new TextDecoder().decode(bytes);
   assert.ok(t.includes('ground-plan.svg'));

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { TESTS, testScene } from '../src/engine/benchmark.js';
 import { clean } from '../src/engine/project.js';
 import { sample } from '../src/engine/sample.js';
-import { checkScene, sightlines, through, seats } from '../src/engine/check.js';
+import { checkScene, sightlines, through, audienceSeats } from '../src/engine/check.js';
 
 const stage = [360, 240];
 const plays = () => clean({ name: 't', stage, scenes: Object.keys(TESTS).map(testScene) }).scenes;
@@ -85,7 +85,7 @@ test('segment and box test', () => {
 });
 
 test('seats sit in front of the stage, spread across the house', () => {
-  const e = seats(stage);
+  const e = audienceSeats(stage);
   assert.equal(e.length, 20);
   assert.ok(e.every(([, y, z]) => z > stage[1] / 2 && y > 0));
   assert.ok(Math.min(...e.map(s => s[0])) < -150 && Math.max(...e.map(s => s[0])) > 150);

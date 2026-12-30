@@ -1,10 +1,10 @@
 // The benchmark: the scorer, plus the test plays (test-plays.js) passed through for callers.
 import { hasWord, WALL_TYPES } from './link.js';
 import { ingest } from './project.js';
-import { foot, hit } from './geom.js';
+import { footprint, footprintsOverlap } from './geom.js';
 import { clashes, blocked, offStage } from './check.js';
 import { TESTS } from './test-plays.js';
-export { foot, hit }; // kept for older imports
+export { footprint as foot, footprintsOverlap as hit }; // kept for older imports
 export { TESTS };
 export const testScene = k => {
   const T = TESTS[k],
@@ -27,7 +27,7 @@ export function score(s, stage = [360, 240]) {
       l,
       found: c.length >= min,
       placed: g.length >= min,
-      linked: (g.length ? g : c).some(p => (p.word && !broken2(p, s)) || p.line === l),
+      linked: (g.length ? g : c).some(p => (p.word && !linkBrokenInScene(p, s)) || p.line === l),
       old,
     };
   });
@@ -66,6 +66,12 @@ export function score(s, stage = [360, 240]) {
     all: Math.round((Object.values(g).reduce((t, [a, b]) => t + a / b, 0) / 4) * 100),
   };
 }
-export const broken2 = (p, s) =>
+export const linkBrokenInScene = (p, s) =>
   p.off || !hasWord(s.text.find(l => l.id === p.line)?.t || '', p.word);
-export const RATE = ['Layout', 'Entrances', 'Light and mood', 'Period look', 'Main focus'];
+export const RATING_QUESTIONS = [
+  'Layout',
+  'Entrances',
+  'Light and mood',
+  'Period look',
+  'Main focus',
+];

@@ -1,7 +1,7 @@
 // The 3D view: every part of every piece is a box, drawn in one instanced WebGL2 call, lit by up to
 // six spotlights with a shadow map each. Also the camera, and picking which piece is under the
 // pointer. Sizes come from parts(piece), the single source of truth; nothing here is a copy.
-import { V } from '../engine/exchange.js';
+import { vec3 } from '../engine/exchange.js';
 import { parts } from '../engine/parts.js';
 import { makeLight } from '../engine/sample.js';
 import { linearRgb, DEGREE, feetAndInches } from '../engine/units.js';
@@ -398,7 +398,7 @@ export function pointerRay(event) {
   const x =
     ((((event.clientX - rect.left) / rect.width) * 2 - 1) * spread * rect.width) / rect.height;
   const y = (1 - ((event.clientY - rect.top) / rect.height) * 2) * spread;
-  return { e: eye, d: V.norm([0, 1, 2].map(i => axes.x[i] * x + axes.y[i] * y - axes.z[i])) };
+  return { e: eye, d: vec3.norm([0, 1, 2].map(i => axes.x[i] * x + axes.y[i] * y - axes.z[i])) };
 }
 
 // The nearest piece box under the pointer: { distance, id, y } (y: the height hit), or null.

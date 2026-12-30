@@ -6,7 +6,7 @@
 // It is a guide, like Setplot's: flat stage, fixed eye height, a simple raked house, no balcony, no
 // heads in front.
 import { WALL_TYPES } from './link.js';
-import { foot, hit } from './geom.js';
+import { footprint, footprintsOverlap } from './geom.js';
 import { solids } from './exchange.js';
 import { DEGREE } from './units.js';
 
@@ -15,31 +15,34 @@ import { DEGREE } from './units.js';
 const SOLID = p =>
   !WALL_TYPES.test(p.type) &&
   !['rug', 'platform', 'picture', 'lamp', 'tree', 'steps'].includes(p.type);
-export const ENTRANCE = p => p.type === 'door' || p.type === 'arch';
+export const isEntrance = p => p.type === 'door' || p.type === 'arch';
 
 export const clashes = s => {
   const solid = s.pieces.filter(SOLID),
     out = [];
   solid.forEach((a, i) =>
     solid.slice(i + 1).forEach(b => {
-      if (a.y < b.y + b.h && b.y < a.y + a.h && hit(foot(a), foot(b))) out.push([a, b]);
+      if (a.y < b.y + b.h && b.y < a.y + a.h && footprintsOverlap(footprint(a), footprint(b)))
+        out.push([a, b]);
     }),
   );
   return out;
 };
 export const blocked = s => {
   const solid = s.pieces.filter(SOLID);
-  return s.pieces.filter(ENTRANCE).flatMap(d => {
+  return s.pieces.filter(isEntrance).flatMap(d => {
     const a = d.rot * DEGREE,
       z = { ...d, x: d.x + Math.sin(a) * 18, z: d.z + Math.cos(a) * 18, w: 32, d: 32 };
     return solid
-      .filter(p => p.y + p.h > d.y + 2 && p.y < d.y + 80 && hit(foot(z), foot(p)))
+      .filter(
+        p => p.y + p.h > d.y + 2 && p.y < d.y + 80 && footprintsOverlap(footprint(z), footprint(p)),
+      )
       .map(p => [p, d]);
   });
 };
 export const offStage = (s, stage) =>
   s.pieces.filter(p =>
-    foot(p).some(([x, z]) => Math.abs(x) > stage[0] / 2 + 1 || Math.abs(z) > stage[1] / 2 + 1),
+    footprint(p).some(([x, z]) => Math.abs(x) > stage[0] / 2 + 1 || Math.abs(z) > stage[1] / 2 + 1),
   );
 export const unlinked = s => s.pieces.filter(p => !s.text.some(l => l.id === p.line));
 // What a piece stands on: the top of the highest platform or steps under its center (with a 3 in
@@ -62,7 +65,7 @@ export const support = (s, p) =>
         q =>
           q !== p &&
           (q.type === 'platform' || q.type === 'steps') &&
-          inside([p.x, p.z], foot(q, 3)),
+          inside([p.x, p.z], footprint(q, 3)),
       )
       .map(q => q.y + q.h),
   );
@@ -74,7 +77,7 @@ export const floating = s =>
 // Seats: five across the house (a little wider than the stage), four rows from front to back.
 // The stage floor is 30 in above the house floor, a seated eye is 44 in up, and each row rises 4
 // in.
-export function seats([W, Dp]) {
+export function audienceSeats([W, Dp]) {
   const out = [];
   for (const r of [0, 5, 10, 15])
     for (const f of [-0.55, -0.28, 0, 0.28, 0.55])
@@ -90,14 +93,14 @@ export function lookAt(p) {
     c = Math.cos(a),
     n = Math.sin(a),
     us = [-0.35, 0, 0.35].map(k => k * p.w);
-  const ys = ENTRANCE(p)
+  const ys = isEntrance(p)
       ? [p.y + 30, p.y + 62]
       : SEAT.has(p.type)
         ? [p.y + 44]
         : p.type === 'bed'
           ? [p.y + Math.min(p.h, 24) + 8]
           : [p.y + p.h * 0.85],
-    zl = ENTRANCE(p) ? 2 : 0; // just in front of a door's own frame
+    zl = isEntrance(p) ? 2 : 0; // just in front of a door's own frame
   return us.flatMap(u => ys.map(y => [p.x + c * u + n * zl, y, p.z - n * u + c * zl]));
 }
 // Does the segment from e to t pass through box b (an oriented box from solids())?
@@ -130,11 +133,11 @@ export function through(e, t, b) {
 // For each piece the audience must see (entrances and pieces the script names), the share of
 // seat-to-point views that something else blocks, and which piece blocks most.
 export function sightlines(s, stage) {
-  const eyes = seats(stage),
+  const eyes = audienceSeats(stage),
     boxes = solids(s).filter(b => !['rug', 'picture'].includes(b.p.type) && b.s[1] > 2);
   const targets = s.pieces.filter(
     p =>
-      ENTRANCE(p) ||
+      isEntrance(p) ||
       (p.word && !WALL_TYPES.test(p.type) && !['rug', 'picture', 'platform'].includes(p.type)),
   );
   return targets.map(p => {

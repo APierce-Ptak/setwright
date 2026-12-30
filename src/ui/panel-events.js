@@ -7,9 +7,9 @@
 //   data-go    open a test scene by index           data-r   one video rating, by question
 //   data-st    stage width (0) or depth (1)         data-k   a price, by item key
 // A field with an id but no data- attribute is handled in FIELD_CHANGES.
-import { RATE, testScene } from '../engine/benchmark.js';
+import { RATING_QUESTIONS, testScene } from '../engine/benchmark.js';
 import { TESTS } from '../engine/test-plays.js';
-import { pack, csv } from '../engine/exchange.js';
+import { productionPackage, buildCsv } from '../engine/exchange.js';
 import { hasWord, changeType, pieceWords } from '../engine/link.js';
 import { TYPES } from '../engine/parts.js';
 import { clean } from '../engine/project.js';
@@ -168,7 +168,7 @@ function setLightField(scene, key, input) {
 }
 
 function setRating(scene, question, rating) {
-  scene.rate = RATE.map((_, i) => (i === question ? rating : scene.rate[i] || 0));
+  scene.rate = RATING_QUESTIONS.map((_, i) => (i === question ? rating : scene.rate[i] || 0));
   commitKeepingApproval();
 }
 
@@ -291,7 +291,7 @@ function openTestScene(index) {
 // The build list as CSV, for this scene or all scenes together (shared pieces counted once).
 function buildListCsv() {
   const scenes = app.buildScope === 'all' ? buildOnce(app.project.scenes).scenes : [currentScene()];
-  return csv(scenes, app.project.prices);
+  return buildCsv(scenes, app.project.prices);
 }
 
 // Each takes (scene, selected piece, button).
@@ -479,7 +479,7 @@ const PANEL_ACTIONS = {
   },
 
   pack(scene) {
-    saveOrDownload(fileName('zip'), pack(scene, exportContext()));
+    saveOrDownload(fileName('zip'), productionPackage(scene, exportContext()));
   },
 
   planpdf() {

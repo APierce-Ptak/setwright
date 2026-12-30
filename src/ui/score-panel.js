@@ -1,6 +1,6 @@
 // The Score tab: the three test plays, each scene's score against its answer key, what the script
 // asks for, whether the set works, the production video to compare, and a person's rating.
-import { score, RATE } from '../engine/benchmark.js';
+import { score, RATING_QUESTIONS } from '../engine/benchmark.js';
 import { TESTS } from '../engine/test-plays.js';
 import { esc } from '../engine/units.js';
 import { when, each, flag } from './html.js';
@@ -121,7 +121,7 @@ function videoRating(scene) {
   const average = given.reduce((a, b) => a + b, 0) / given.length;
   return `<p class="s">Watch it, then rate how close this set comes. 5 means just as effective,
     even if the design is different.</p><div class="rate">${each(
-      RATE,
+      RATING_QUESTIONS,
       (question, i) => `<label>${question}<select id="rt${i}" data-r="${i}"><option value="0">Not
       rated</option>${each(
         [1, 2, 3, 4, 5],

@@ -30,7 +30,7 @@ async function record(out) {
   const { makePiece } = await engine('sample');
   const { takeoff } = await engine('takeoff');
   const { checkScene } = await engine('check');
-  const { pack, csv } = await engine('exchange');
+  const { productionPackage, buildCsv } = await engine('exchange');
   const { draftPrompt, draftSchema, splitScript } = await engine('prompt');
   const { repairPrompt, repairSchema } = await engine('repair');
   const { periodPrompt, periodSchema } = await engine('period');
@@ -71,8 +71,8 @@ async function record(out) {
         `${at} repair prompt`,
         repairPrompt(scene, project.stage, checkScene(scene, project.stage)),
       );
-      keep(`${at} build csv`, csv([scene], project.prices));
-      const zipped = pack(scene, ctx);
+      keep(`${at} build csv`, buildCsv([scene], project.prices));
+      const zipped = productionPackage(scene, ctx);
       if (zipped instanceof Blob) blobs.push([`${at} package`, zipped]);
       else keep(`${at} package`, zipped);
     });

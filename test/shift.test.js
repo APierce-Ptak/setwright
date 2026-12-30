@@ -1,6 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { same, pair, where, shiftPlot, shifts, buildOnce, shiftCsv } from '../src/engine/shift.js';
+import {
+  isSamePiece,
+  pairPieces,
+  stageDirection,
+  shiftPlot,
+  shifts,
+  buildOnce,
+  shiftCsv,
+} from '../src/engine/shift.js';
 import { sample } from '../src/engine/sample.js';
 import { takeoff } from '../src/engine/takeoff.js';
 
@@ -31,12 +39,12 @@ const acts = () => {
 
 test('same piece: same type and size, and same name or paint', () => {
   const p = { type: 'table', w: 48, h: 30, d: 30, name: 'Tea table', c1: '#111111', c2: '#222222' };
-  assert.ok(same(p, { ...p }));
-  assert.ok(same(p, { ...p, name: 'Table, renamed' }));
-  assert.ok(same(p, { ...p, name: 'TEA TABLE ', c1: '#999999' }));
-  assert.ok(!same(p, { ...p, w: 60 }));
-  assert.ok(!same(p, { ...p, type: 'counter' }));
-  assert.ok(!same(p, { ...p, name: 'Other', c1: '#999999' }));
+  assert.ok(isSamePiece(p, { ...p }));
+  assert.ok(isSamePiece(p, { ...p, name: 'Table, renamed' }));
+  assert.ok(isSamePiece(p, { ...p, name: 'TEA TABLE ', c1: '#999999' }));
+  assert.ok(!isSamePiece(p, { ...p, w: 60 }));
+  assert.ok(!isSamePiece(p, { ...p, type: 'counter' }));
+  assert.ok(!isSamePiece(p, { ...p, name: 'Other', c1: '#999999' }));
 });
 
 test('pairs the closest matches, each piece once', () => {
@@ -52,7 +60,7 @@ test('pairs the closest matches, each piece once', () => {
     x,
     z: 0,
   });
-  const r = pair([t(0, 1), t(100, 2)], [t(90, 3), t(10, 4), t(200, 5)]);
+  const r = pairPieces([t(0, 1), t(100, 2)], [t(90, 3), t(10, 4), t(200, 5)]);
   assert.deepEqual(
     r.pairs.map(([a, b]) => [a.id, b.id]),
     [
@@ -68,10 +76,10 @@ test('pairs the closest matches, each piece once', () => {
 });
 
 test("stage directions use the actor's view", () => {
-  assert.equal(where({ x: 48, z: -36 }), "4' SL, 3' US");
-  assert.equal(where({ x: -48, z: 36 }), "4' SR, 3' DS");
-  assert.equal(where({ x: 2, z: -3 }), 'center stage');
-  assert.equal(where({ x: 0, z: 60 }), "center, 5' DS");
+  assert.equal(stageDirection({ x: 48, z: -36 }), "4' SL, 3' US");
+  assert.equal(stageDirection({ x: -48, z: 36 }), "4' SR, 3' DS");
+  assert.equal(stageDirection({ x: 2, z: -3 }), 'center stage');
+  assert.equal(stageDirection({ x: 0, z: 60 }), "center, 5' DS");
 });
 
 test('the shift plot strikes first, then moves, then sets', () => {

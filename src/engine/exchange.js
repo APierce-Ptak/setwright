@@ -4,11 +4,11 @@ import { DEGREE, linearRgb } from './units.js';
 import { MATERIALS, materialName, parts } from './parts.js';
 import { WALL_TYPES } from './link.js';
 import { takeoff } from './takeoff.js';
-import { foot } from './geom.js';
+import { footprint } from './geom.js';
 import { planSheet } from './plan.js';
 import { sheetsHtml } from './sheets.js';
 import { propsCsv } from './props.js';
-export const V = {
+export const vec3 = {
   sub: (a, b) => a.map((v, i) => v - b[i]),
   dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
   cross: (a, b) => [
@@ -21,7 +21,7 @@ export const V = {
     return a.map(v => v / l);
   },
 };
-export function csv(scs, prices) {
+export function buildCsv(scs, prices) {
   const t = takeoff(scs, prices),
     q = v =>
       '"' +
@@ -170,12 +170,12 @@ export const dxf = (layers, ents) =>
     'EOF',
     '',
   ].join('\r\n');
-export const n4 = v => (+v).toFixed(4),
+export const dxfNumber = v => (+v).toFixed(4),
   ascii = t =>
     String(t)
       .replace(/[\u2018\u2019]/g, "'")
       .replace(/[^\x20-\x7e]/g, '-');
-export const poly = (l, pts) => [
+export const dxfPolyline = (l, pts) => [
   '0',
   'POLYLINE',
   '8',
@@ -190,29 +190,40 @@ export const poly = (l, pts) => [
   '0.0',
   '30',
   '0.0',
-  ...pts.flatMap(([x, y]) => ['0', 'VERTEX', '8', l, '10', n4(x), '20', n4(y), '30', '0.0']),
+  ...pts.flatMap(([x, y]) => [
+    '0',
+    'VERTEX',
+    '8',
+    l,
+    '10',
+    dxfNumber(x),
+    '20',
+    dxfNumber(y),
+    '30',
+    '0.0',
+  ]),
   '0',
   'SEQEND',
   '8',
   l,
 ];
-export const text = (l, x, y, h, t) => [
+export const dxfText = (l, x, y, h, t) => [
   '0',
   'TEXT',
   '8',
   l,
   '10',
-  n4(x),
+  dxfNumber(x),
   '20',
-  n4(y),
+  dxfNumber(y),
   '30',
   '0.0',
   '40',
-  n4(h),
+  dxfNumber(h),
   '1',
   ascii(t),
 ];
-export const IO = [
+export const PACKAGE_FILES = [
   {
     file: 'ground-plan.dxf',
     who: 'Vectorworks, AutoCAD, SketchUp Pro',
@@ -230,21 +241,21 @@ export const IO = [
           ['LABELS', 1],
         ],
         [
-          poly('STAGE', [
+          dxfPolyline('STAGE', [
             [-W / 2, -H / 2],
             [W / 2, -H / 2],
             [W / 2, H / 2],
             [-W / 2, H / 2],
           ]),
           ...s.pieces.flatMap(p => [
-            poly(
+            dxfPolyline(
               LAYER(p.type),
-              foot(p).map(([x, z]) => [x, -z]),
+              footprint(p).map(([x, z]) => [x, -z]),
             ),
-            text('LABELS', p.x - p.w / 3, -p.z, 4, p.name),
+            dxfText('LABELS', p.x - p.w / 3, -p.z, 4, p.name),
           ]),
           ...s.l.flatMap(l => [
-            poly(
+            dxfPolyline(
               'LIGHTS',
               [
                 [-4, -4],
@@ -253,7 +264,7 @@ export const IO = [
                 [-4, 4],
               ].map(([x, y]) => [l.x + x, -l.z + y]),
             ),
-            text('LABELS', l.x + 7, -l.z, 4, l.n),
+            dxfText('LABELS', l.x + 7, -l.z, 4, l.n),
           ]),
         ],
       );
@@ -269,17 +280,17 @@ export const IO = [
       for (const [m, b] of takeoff([s], ctx.prices).lay)
         b.forEach((B, i) => {
           e.push(
-            poly('SHEET', [
+            dxfPolyline('SHEET', [
               [0, oy],
               [96, oy],
               [96, oy + 48],
               [0, oy + 48],
             ]),
-            text('NOTES', 0, oy + 50, 2.5, MATERIALS[m] + ', sheet ' + (i + 1)),
+            dxfText('NOTES', 0, oy + 50, 2.5, MATERIALS[m] + ', sheet ' + (i + 1)),
           );
           for (const [x, y, a, c] of B.c)
             e.push(
-              poly('CUT', [
+              dxfPolyline('CUT', [
                 [x, oy + y],
                 [x + a, oy + y],
                 [x + a, oy + y + c],
@@ -310,9 +321,9 @@ export const IO = [
         const g = by.get(k);
         for (const F of FACES) {
           const q = F.map(f => corner(b, f).map(v => v * 0.0254)),
-            u = V.sub(q[1], q[0]),
-            w = V.sub(q[2], q[0]),
-            N = V.norm(V.cross(u, w));
+            u = vec3.sub(q[1], q[0]),
+            w = vec3.sub(q[2], q[0]),
+            N = vec3.norm(vec3.cross(u, w));
           for (const i of [0, 1, 2, 0, 2, 3]) {
             g.v.push(...q[i]);
             g.n.push(...N);
@@ -378,7 +389,7 @@ export const IO = [
         j.nodes.push({
           name: p.name,
           mesh: j.meshes.length - 1,
-          extras: { type: p.type, scriptLine: lineIn(s, p)?.t || '', scriptWord: p.word },
+          extras: { type: p.type, scriptLine: scriptLineFor(s, p)?.t || '', scriptWord: p.word },
         });
         j.scenes[0].nodes.push(j.nodes.length - 1);
       }
@@ -420,7 +431,7 @@ export const IO = [
         }
         o += 'usemtl c' + b.col.slice(1) + '\n';
         for (const F of FACES) {
-          for (const k of F) o += 'v ' + corner(b, k).map(n4).join(' ') + '\n';
+          for (const k of F) o += 'v ' + corner(b, k).map(dxfNumber).join(' ') + '\n';
           o += `f ${n + 1} ${n + 2} ${n + 3} ${n + 4}\n`;
           n += 4;
         }
@@ -457,7 +468,7 @@ export const IO = [
     file: 'build-list.csv',
     who: 'Excel, Google Sheets',
     what: 'Materials, prices and cut list',
-    make: (s, ctx) => '\ufeff' + csv([s], ctx.prices),
+    make: (s, ctx) => '\ufeff' + buildCsv([s], ctx.prices),
   },
   {
     file: 'props-list.csv',
@@ -472,14 +483,14 @@ export const IO = [
     make: (s, ctx) => s.text.map(l => l.t).join('\r\n\r\n'),
   },
 ];
-export const lineIn = (s, p) => s.text.find(l => l.id === p.line);
-export const crcT = Array.from({ length: 256 }, (_, n) => {
+export const scriptLineFor = (s, p) => s.text.find(l => l.id === p.line);
+export const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
     for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1;
     return n >>> 0;
   }),
   crc = b => {
     let c = ~0;
-    for (const x of b) c = crcT[(c ^ x) & 255] ^ (c >>> 8);
+    for (const x of b) c = CRC_TABLE[(c ^ x) & 255] ^ (c >>> 8);
     return ~c >>> 0;
   };
 export function zip(fs) {
@@ -529,6 +540,6 @@ export function zip(fs) {
   d.setUint32(16, off, true);
   return new Blob([...parts, ...dir, end], { type: 'application/zip' });
 }
-export const pack = (s, ctx) => zip(IO.map(x => [x.file, x.make(s, ctx)]));
+export const productionPackage = (s, ctx) => zip(PACKAGE_FILES.map(x => [x.file, x.make(s, ctx)]));
 // Script files in: see script.js (no DOM). Re-exported here for older imports.
 export { scriptText } from './script.js';

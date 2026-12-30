@@ -2,7 +2,7 @@
 // Drawn from parts' footprints, so they always match the 3D view and the cut list.
 // Every text comes from the project, which may hold AI or imported text: all of it is escaped.
 import { esc, feetAndInches } from './units.js';
-import { foot } from './geom.js';
+import { footprint } from './geom.js';
 import { WALL_TYPES } from './link.js';
 
 export const SHEET = [17, 11]; // tabloid, landscape
@@ -88,7 +88,7 @@ export function planSheet(s, ctx, page = 1, pages = 1) {
           : 2;
   const list = s.pieces.map((p, i) => ({ p, n: i + 1 })).sort((a, b) => order(a.p) - order(b.p));
   for (const { p, n } of list) {
-    const f = foot(p).map(P),
+    const f = footprint(p).map(P),
       cls = WALL_TYPES.test(p.type)
         ? 'w'
         : p.type === 'platform' || p.type === 'steps'

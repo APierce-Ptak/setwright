@@ -1,6 +1,6 @@
 // 4 x 4 matrix math for the 3D view, in WebGL's column-major order (each run of four numbers is one
 // column). Angles are in radians, distances in inches.
-import { V } from '../engine/exchange.js';
+import { vec3 } from '../engine/exchange.js';
 
 // a × b: apply b first, then a.
 export function multiplyMatrices(a, b) {
@@ -30,9 +30,9 @@ export function perspective(fieldOfView, aspect, near, far) {
 
 // The right (x), up (y) and backward (z) directions of a camera at eye looking at target.
 export function cameraAxes(eye, target, up = [0, 1, 0]) {
-  const z = V.norm(V.sub(eye, target));
-  const x = V.norm(V.cross(up, z));
-  return { x, y: V.cross(z, x), z };
+  const z = vec3.norm(vec3.sub(eye, target));
+  const x = vec3.norm(vec3.cross(up, z));
+  return { x, y: vec3.cross(z, x), z };
 }
 
 // The view matrix for a camera at eye with the given axes: world to camera space.
@@ -42,6 +42,6 @@ export function lookAt(eye, axes) {
     x[0], y[0], z[0], 0,
     x[1], y[1], z[1], 0,
     x[2], y[2], z[2], 0,
-    -V.dot(x, eye), -V.dot(y, eye), -V.dot(z, eye), 1,
+    -vec3.dot(x, eye), -vec3.dot(y, eye), -vec3.dot(z, eye), 1,
   ]; // prettier-ignore
 }

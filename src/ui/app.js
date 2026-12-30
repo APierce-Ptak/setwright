@@ -7,7 +7,7 @@ import { clean } from '../engine/project.js';
 import { score } from '../engine/benchmark.js';
 import { TESTS } from '../engine/test-plays.js';
 import { takeoff } from '../engine/takeoff.js';
-import { pack, scriptText } from '../engine/exchange.js';
+import { productionPackage, scriptText } from '../engine/exchange.js';
 import { byId } from './dom.js';
 import {
   app,
@@ -156,7 +156,7 @@ function exposeEngineForConsole() {
     TESTS,
     nouns: pieceWords,
     view: app.camera,
-    pack: s => pack(s, exportContext()),
+    pack: s => productionPackage(s, exportContext()),
     scriptText,
     parseFt: parseFeetAndInches,
     ft: feetAndInches,

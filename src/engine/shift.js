@@ -7,7 +7,7 @@ import { feetAndInches } from './units.js';
 const close = (a, b, t) => Math.abs(a - b) <= t;
 // Same physical piece: same type and size, and the same name or the same paint. Strict on purpose:
 // a missed reuse only costs money; a wrong one would leave a piece unbuilt.
-export const same = (a, b) =>
+export const isSamePiece = (a, b) =>
   a.type === b.type &&
   close(a.w, b.w, 0.5) &&
   close(a.h, b.h, 0.5) &&
@@ -16,10 +16,10 @@ export const same = (a, b) =>
 
 // Pair pieces of two scenes, closest first, each used once. Returns [[a, b]] plus the unpaired
 // ones.
-export function pair(A, B) {
+export function pairPieces(A, B) {
   const opts = [];
   for (const a of A)
-    for (const b of B) if (same(a, b)) opts.push([a, b, Math.hypot(a.x - b.x, a.z - b.z)]);
+    for (const b of B) if (isSamePiece(a, b)) opts.push([a, b, Math.hypot(a.x - b.x, a.z - b.z)]);
   opts.sort((p, q) => p[2] - q[2]);
   const ua = new Set(),
     ub = new Set(),
@@ -33,7 +33,7 @@ export function pair(A, B) {
   return { pairs, strike: A.filter(a => !ua.has(a)), set: B.filter(b => !ub.has(b)) };
 }
 
-export const where = p => {
+export const stageDirection = p => {
   const x =
       Math.abs(p.x) < 6 ? 'center' : `${feetAndInches(Math.abs(p.x))} ${p.x > 0 ? 'SL' : 'SR'}`,
     z = Math.abs(p.z) < 6 ? 'center' : `${feetAndInches(Math.abs(p.z))} ${p.z < 0 ? 'US' : 'DS'}`;
@@ -42,9 +42,10 @@ export const where = p => {
 
 // The change from scene a to scene b: strikes, sets and moves, in a crew's order (strike first).
 export function shiftPlot(a, b) {
-  const { pairs, strike, set } = pair(a.pieces, b.pieces),
+  const { pairs, strike, set } = pairPieces(a.pieces, b.pieces),
     out = [];
-  for (const p of strike) out.push({ do: 'Strike', piece: p.name, from: where(p), to: '' });
+  for (const p of strike)
+    out.push({ do: 'Strike', piece: p.name, from: stageDirection(p), to: '' });
   for (const [p, q] of pairs) {
     const moved = Math.hypot(p.x - q.x, p.z - q.z) > 3 || !close(p.y, q.y, 1),
       turned = !close(((((p.rot - q.rot) % 360) + 540) % 360) - 180, 0, 5);
@@ -52,9 +53,9 @@ export function shiftPlot(a, b) {
       out.push({
         do: moved ? 'Move' : 'Turn',
         piece: q.name,
-        from: where(p),
+        from: stageDirection(p),
         to:
-          where(q) +
+          stageDirection(q) +
           (turned && moved
             ? `, turned ${Math.round(q.rot)}°`
             : turned
@@ -62,7 +63,7 @@ export function shiftPlot(a, b) {
               : ''),
       });
   }
-  for (const q of set) out.push({ do: 'Set', piece: q.name, from: '', to: where(q) });
+  for (const q of set) out.push({ do: 'Set', piece: q.name, from: '', to: stageDirection(q) });
   return {
     from: a.title,
     to: b.title,
@@ -83,7 +84,7 @@ export function buildOnce(scenes) {
     const taken = new Set();
     const pieces = s.pieces.map(p => {
       if (p.owned) return p;
-      const k = pool.findIndex((b, i) => !taken.has(i) && same(b, p));
+      const k = pool.findIndex((b, i) => !taken.has(i) && isSamePiece(b, p));
       if (k < 0) return p;
       taken.add(k);
       reused++;

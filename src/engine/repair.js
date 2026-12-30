@@ -7,7 +7,7 @@ import { TYPES } from './parts.js';
 import { clamp, numberOr } from './units.js';
 import { checkScene, support } from './check.js';
 
-export const ROUNDS = 2; // repair attempts per scene
+export const REPAIR_ROUNDS = 2; // repair attempts per scene
 
 export function repairSchema() {
   const n = { type: 'number' };
@@ -105,7 +105,7 @@ export function safeScene(s) {
 
 // Repair one scene. ask(scene) returns the AI's {moves} for that scene. Returns {scene, before,
 // after, rounds}.
-export async function repairScene(s, stage, ask, rounds = ROUNDS) {
+export async function repairScene(s, stage, ask, rounds = REPAIR_ROUNDS) {
   let best = s,
     score = badness(s, stage);
   const before = score;

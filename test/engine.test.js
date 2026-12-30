@@ -4,7 +4,7 @@ import { sample } from '../src/engine/sample.js';
 import { takeoff } from '../src/engine/takeoff.js';
 import { clean } from '../src/engine/project.js';
 import { TESTS, testScene, score } from '../src/engine/benchmark.js';
-import { pack } from '../src/engine/exchange.js';
+import { productionPackage } from '../src/engine/exchange.js';
 import { TYPES, parts } from '../src/engine/parts.js';
 const P = clean({ scenes: Object.keys(TESTS).map(testScene), stage: [360, 240] });
 test('sample take-off total is stable', () =>
@@ -58,5 +58,7 @@ test('plywood layouts never overlap or leave the sheet', () => {
 });
 test('production package builds for every scene', async () => {
   for (const s of P.scenes)
-    assert.ok((await pack(s, { stage: P.stage, prices: {} }).arrayBuffer()).byteLength > 1e5);
+    assert.ok(
+      (await productionPackage(s, { stage: P.stage, prices: {} }).arrayBuffer()).byteLength > 1e5,
+    );
 });

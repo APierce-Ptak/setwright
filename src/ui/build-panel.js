@@ -1,7 +1,7 @@
 // The Build tab: approval, the total, what to buy with editable prices, scene changes, files for
 // other tools, plywood layouts and the cut list. All numbers come from takeoff(); none are typed
 // here.
-import { IO } from '../engine/exchange.js';
+import { PACKAGE_FILES } from '../engine/exchange.js';
 import { MATERIALS, materialName } from '../engine/parts.js';
 import { buildOnce, shifts } from '../engine/shift.js';
 import { takeoff } from '../engine/takeoff.js';
@@ -101,7 +101,7 @@ function sceneChanges() {
 function handOff() {
   return `<h3>Hand off to other tools</h3><p class="s">One .zip for this scene, with a file for each
     department.</p><table><tbody>${each(
-      IO.filter(file => file.who),
+      PACKAGE_FILES.filter(file => file.who),
       file => `<tr><td><b>${file.file}</b><br><small>${file.what}</small></td>
         <td>${file.who}</td></tr>`,
     )}</tbody></table>${when(
