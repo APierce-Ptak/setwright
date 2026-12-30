@@ -1,7 +1,10 @@
-// What every piece is built from. The 3D view, cut list and exports all read these parts.
+// What every piece is built from: its boards and plywood, each a box with a size, position and
+// paint. This is the single source of truth: the 3D view, cut list, plans, build sheets and every
+// export read parts(piece). Never keep a second copy of a dimension. No DOM.
 import { clamp, shadeColor } from './units.js';
-// ---------- what each piece is made of. The 3D view and the cut list both come from these parts
-// ----------
+
+// Stock: lumber as [thickness, width] in inches (actual size: a 1x3 is 3/4 x 2 1/2), plywood by
+// name. Plywood comes in 4 x 8 ft sheets.
 export const MATERIALS = {
   '1x2': [0.75, 1.5],
   '1x3': [0.75, 2.5],
@@ -12,12 +15,25 @@ export const MATERIALS = {
   ply14: '1/4" plywood',
   ply34: '3/4" plywood',
 };
-export const materialName = m => (typeof MATERIALS[m] === 'string' ? MATERIALS[m] : m + ' lumber');
+export const materialName = material =>
+  typeof MATERIALS[material] === 'string' ? MATERIALS[material] : material + ' lumber';
+
+const SHEET_LONG = 96; // plywood sheet, inches
+const SHEET_SHORT = 48;
+
+// The parts of a piece, in its own space: x across, y up from the floor, z toward the audience,
+// centered on the piece. Each part is
+//   { n: name, m: material (a MATERIALS key, or '' for decoration that is never cut),
+//     x, y, z: center, sx, sy, sz: size,
+//     c: paint (0 raw wood, 1 the piece's main paint, 2 its trim paint, or a #rrggbb color),
+//     and sometimes hide (cut but not drawn), leaf (foliage), glow (lit from inside),
+//     split (height where trim paint below changes to main paint above) }.
 export function parts(piece) {
-  const partsList = [],
-    { w, h, d } = piece;
+  const partsList = [];
+  const { w, h, d } = piece;
+  // A darker shade of the main paint, for the back layer of foliage.
   piece = { ...piece, leaf2: shadeColor(piece.c1 || '#446644', 0.7) };
-  // c: 0 raw, 1 main colour, 2 trim colour, or a hex
+
   const addPart = (name, material, x, y, z, sizeX, sizeY, sizeZ, color, extra) =>
     partsList.push({
       n: name,
@@ -31,104 +47,101 @@ export function parts(piece) {
       c: color,
       ...extra,
     });
-  // shown but never cut
+
+  // Shown in 3D but never cut: leaves, picture glass, flames and the like.
   const addDecoration = (x, y, z, sizeX, sizeY, sizeZ, color, extra) =>
     addPart('', '', x, y, z, sizeX, sizeY, sizeZ, color, extra);
+
+  // A plywood panel, split into pieces that each fit on a 4 x 8 sheet: the longer of its two large
+  // sides in 8 ft lengths, the other in 4 ft widths.
   const addPlywood = (name, material, x, y, z, sizeX, sizeY, sizeZ, color, extra) => {
-    // split to fit 4x8 sheets
-    const s = [sizeX, sizeY, sizeZ],
-      k = s.indexOf(Math.min(...s)),
-      [a, b] = [0, 1, 2].filter(i => i !== k),
-      lim = [0, 0, 0];
-    const L = s[a] >= s[b] ? a : b,
-      S = L === a ? b : a;
-    lim[L] = 96;
-    lim[S] = 48;
-    for (let i = 0; i < s[L] - 0.01; i += 96)
-      for (let j = 0; j < s[S] - 0.01; j += 48) {
-        const q = [x, y, z],
-          t = [...s];
-        t[L] = Math.min(96, s[L] - i);
-        t[S] = Math.min(48, s[S] - j);
-        q[L] += -s[L] / 2 + i + t[L] / 2;
-        q[S] += -s[S] / 2 + j + t[S] / 2;
-        addPart(name, material, ...q, ...t, color, extra);
+    const size = [sizeX, sizeY, sizeZ];
+    const thin = size.indexOf(Math.min(...size));
+    const [a, b] = [0, 1, 2].filter(axis => axis !== thin);
+    const long = size[a] >= size[b] ? a : b;
+    const short = long === a ? b : a;
+    for (let along = 0; along < size[long] - 0.01; along += SHEET_LONG)
+      for (let across = 0; across < size[short] - 0.01; across += SHEET_SHORT) {
+        const center = [x, y, z];
+        const pieceSize = [...size];
+        pieceSize[long] = Math.min(SHEET_LONG, size[long] - along);
+        pieceSize[short] = Math.min(SHEET_SHORT, size[short] - across);
+        center[long] += -size[long] / 2 + along + pieceSize[long] / 2;
+        center[short] += -size[short] / 2 + across + pieceSize[short] / 2;
+        addPart(name, material, ...center, ...pieceSize, color, extra);
       }
   };
+
+  // A hard flat: a 1x3 frame (rails top and bottom, stiles at the sides, toggles every 4 ft) with a
+  // 1/4" plywood face toward the audience.
   const addHardFlat = (left, bottom, width, height, extra) => {
-    // hard flat: 1x3 frame, 1/4" face
-    const cx = left + width / 2,
-      z = -0.375;
-    addPart('Rail', '1x3', cx, bottom + 1.25, z, width, 2.5, 0.75, 0);
-    addPart('Rail', '1x3', cx, bottom + height - 1.25, z, width, 2.5, 0.75, 0);
+    const centerX = left + width / 2;
+    const frameZ = -0.375;
+    addPart('Rail', '1x3', centerX, bottom + 1.25, frameZ, width, 2.5, 0.75, 0);
+    addPart('Rail', '1x3', centerX, bottom + height - 1.25, frameZ, width, 2.5, 0.75, 0);
     if (height > 6)
       for (const x of [left + 1.25, left + width - 1.25])
-        addPart('Stile', '1x3', x, bottom + height / 2, z, 2.5, height - 5, 0.75, 0);
-    const n = Math.ceil(height / 48) - 1;
+        addPart('Stile', '1x3', x, bottom + height / 2, frameZ, 2.5, height - 5, 0.75, 0);
+    const toggles = Math.ceil(height / 48) - 1;
     if (width > 9)
-      for (let i = 1; i <= n; i++)
-        addPart('Toggle', '1x3', cx, bottom + (height * i) / (n + 1), z, width - 5, 2.5, 0.75, 0);
-    addPlywood('Face', 'ply14', cx, bottom + height / 2, 0.125, width, height, 0.25, 1, extra);
+      for (let i = 1; i <= toggles; i++) {
+        const y = bottom + (height * i) / (toggles + 1);
+        addPart('Toggle', '1x3', centerX, y, frameZ, width - 5, 2.5, 0.75, 0);
+      }
+    addPlywood('Face', 'ply14', centerX, bottom + height / 2, 0.125, width, height, 0.25, 1, extra);
   };
+
+  // A wall of hard flats, each no wider than 4 ft.
   const addWall = (left, bottom, width, height, extra) => {
-    const n = Math.ceil(width / 48 - 0.001);
-    for (let i = 0; i < n; i++)
-      addHardFlat(left + (width * i) / n, bottom, width / n, height, extra);
+    const flats = Math.ceil(width / 48 - 0.001);
+    for (let i = 0; i < flats; i++)
+      addHardFlat(left + (width * i) / flats, bottom, width / flats, height, extra);
   };
+
+  // Wood paneling to a 36 in chair rail: baseboard, chair rail and battens about every 2 ft, all in
+  // trim paint.
   const addWainscot = (left, width) => {
     addPart('Baseboard', '1x6', left + width / 2, 2.75, 0.625, width, 5.5, 0.75, 2);
     addPart('Chair rail', '1x3', left + width / 2, 36, 0.625, width, 2.5, 0.75, 2);
-    const n = Math.max(1, Math.round(width / 24));
-    for (let i = 0; i <= n; i++)
-      addPart(
-        'Batten',
-        '1x2',
-        clamp(left + (width * i) / n, left + 0.75, left + width - 0.75),
-        20.125,
-        0.625,
-        1.5,
-        29.25,
-        0.75,
-        2,
-      );
+    const spaces = Math.max(1, Math.round(width / 24));
+    for (let i = 0; i <= spaces; i++) {
+      const x = clamp(left + (width * i) / spaces, left + 0.75, left + width - 0.75);
+      addPart('Batten', '1x2', x, 20.125, 0.625, 1.5, 29.25, 0.75, 2);
+    }
   };
-  const wainscoted = piece.detail === 'wainscot',
-    wainscotSplit = wainscoted ? { split: 36 } : {};
-  // a profile cut from one plywood blank: the blank goes on the cut list, the leafy outline is what
-  // you see
+  const wainscoted = piece.detail === 'wainscot';
+  const wainscotSplit = wainscoted ? { split: 36 } : {};
+
+  // A shape cut from one plywood blank (a bush, a tree's canopy): the blank goes on the cut list
+  // but is not drawn; what is drawn is a leafy outline of thin slices. bottom 0 is a mound from the
+  // floor, above it an oval. seed varies the outline. color 'back' is the darker foliage shade.
   const addCutout = (name, x, bottom, z, blankWidth, blankHeight, color, seed) => {
-    const col = color === 'back' ? piece.leaf2 : color;
-    addPart(
-      name + ', cut to shape',
-      'ply14',
-      x,
-      bottom + blankHeight / 2,
-      z,
-      blankWidth,
-      blankHeight,
-      0.25,
-      col,
-      { hide: 1 },
-    );
-    const N = 26;
-    for (let i = 0; i < N; i++) {
-      const t = (i + 0.5) / N,
-        q = bottom
-          ? Math.sqrt(1 - (2 * t - 1) ** 2)
-          : Math.sqrt(1 - (Math.max(0, t - 0.3) / 0.7) ** 2);
-      const j = 0.9 + 0.1 * Math.sin(i * 2.3 + seed * 1.7) * Math.cos(i * 0.9 + seed);
+    const paint = color === 'back' ? piece.leaf2 : color;
+    const blankY = bottom + blankHeight / 2;
+    addPart(name + ', cut to shape', 'ply14', x, blankY, z, blankWidth, blankHeight, 0.25, paint, {
+      hide: 1,
+    });
+    const SLICES = 26;
+    for (let i = 0; i < SLICES; i++) {
+      const t = (i + 0.5) / SLICES;
+      const outline = bottom
+        ? Math.sqrt(1 - (2 * t - 1) ** 2)
+        : Math.sqrt(1 - (Math.max(0, t - 0.3) / 0.7) ** 2);
+      const ragged = 0.9 + 0.1 * Math.sin(i * 2.3 + seed * 1.7) * Math.cos(i * 0.9 + seed);
       addDecoration(
         x + Math.sin(i * 1.7 + seed * 2) * blankWidth * 0.025,
         bottom + blankHeight * t,
         z,
-        Math.max(1, blankWidth * 0.95 * q * j),
-        blankHeight / N + 0.02,
+        Math.max(1, blankWidth * 0.95 * outline * ragged),
+        blankHeight / SLICES + 0.02,
         0.25,
-        col,
+        paint,
         { leaf: 1 },
       );
     }
   };
+
+  // How each type of piece is built, from its size w, h, d.
   const RECIPES = {
     flat() {
       addWall(-w / 2, 0, w, h, wainscotSplit);
@@ -138,13 +151,13 @@ export function parts(piece) {
       }
     },
     door() {
-      const s = (w - 36) / 2;
-      addWall(-w / 2, 0, s, h, wainscotSplit);
-      addWall(18, 0, s, h, wainscotSplit);
+      const sideWidth = (w - 36) / 2;
+      addWall(-w / 2, 0, sideWidth, h, wainscotSplit);
+      addWall(18, 0, sideWidth, h, wainscotSplit);
       addWall(-18, 80, 36, h - 80);
       if (wainscoted) {
-        addWainscot(-w / 2, s - 3.5);
-        addWainscot(21.5, s - 3.5);
+        addWainscot(-w / 2, sideWidth - 3.5);
+        addWainscot(21.5, sideWidth - 3.5);
         addPart('Cornice', '1x4', 0, h - 1.75, 0.625, w, 3.5, 0.75, 2);
       }
       for (const x of [-19.75, 19.75])
@@ -159,9 +172,9 @@ export function parts(piece) {
       addDecoration(14, 37, 1, 2, 2, 2, '#b08d4a');
     },
     window() {
-      const s = (w - 36) / 2;
-      addWall(-w / 2, 0, s, h, wainscotSplit);
-      addWall(18, 0, s, h, wainscotSplit);
+      const sideWidth = (w - 36) / 2;
+      addWall(-w / 2, 0, sideWidth, h, wainscotSplit);
+      addWall(18, 0, sideWidth, h, wainscotSplit);
       addWall(-18, 0, 36, 36, wainscotSplit);
       addWall(-18, 84, 36, h - 84);
       if (wainscoted) {
@@ -176,30 +189,34 @@ export function parts(piece) {
       for (const y of [52, 68]) addPart('Muntin', '1x2', 0, y, -1.125, 36, 1.5, 0.75, 2);
     },
     platform() {
-      const nx = Math.ceil(w / 96 - 0.001),
-        nz = Math.ceil(d / 48 - 0.001),
-        a = w / nx,
-        b = d / nz,
+      const panelsAcross = Math.ceil(w / 96 - 0.001),
+        panelsDeep = Math.ceil(d / 48 - 0.001),
+        panelWidth = w / panelsAcross,
+        panelDepth = d / panelsDeep,
         leg = h - 4.25;
-      for (let i = 0; i < nx; i++)
-        for (let j = 0; j < nz; j++) {
-          const x = -w / 2 + a * (i + 0.5),
-            z = -d / 2 + b * (j + 0.5),
+      for (let i = 0; i < panelsAcross; i++)
+        for (let j = 0; j < panelsDeep; j++) {
+          const x = -w / 2 + panelWidth * (i + 0.5),
+            z = -d / 2 + panelDepth * (j + 0.5),
             y = h - 2.5;
-          addPart('Platform top', 'ply34', x, h - 0.375, z, a, 0.75, b, 1);
+          addPart('Platform top', 'ply34', x, h - 0.375, z, panelWidth, 0.75, panelDepth, 1);
           for (const s of [-1, 1])
-            addPart('Rim', '2x4', x, y, z + s * (b / 2 - 0.75), a, 3.5, 1.5, 0);
-          const n = Math.max(1, Math.ceil(a / 24));
-          for (let k = 0; k <= n; k++)
+            addPart('Rim', '2x4', x, y, z + s * (panelDepth / 2 - 0.75), panelWidth, 3.5, 1.5, 0);
+          const joists = Math.max(1, Math.ceil(panelWidth / 24));
+          for (let k = 0; k <= joists; k++)
             addPart(
               'Joist',
               '2x4',
-              clamp(x - a / 2 + (a * k) / n, x - a / 2 + 0.75, x + a / 2 - 0.75),
+              clamp(
+                x - panelWidth / 2 + (panelWidth * k) / joists,
+                x - panelWidth / 2 + 0.75,
+                x + panelWidth / 2 - 0.75,
+              ),
               y,
               z,
               1.5,
               3.5,
-              b - 3,
+              panelDepth - 3,
               0,
             );
           if (leg > 1)
@@ -208,9 +225,9 @@ export function parts(piece) {
                 addPart(
                   'Leg',
                   '2x4',
-                  x + sx * (a / 2 - 3.25),
+                  x + sx * (panelWidth / 2 - 3.25),
                   leg / 2,
-                  z + s * (b / 2 - 2.25),
+                  z + s * (panelDepth / 2 - 2.25),
                   3.5,
                   leg,
                   1.5,
@@ -222,26 +239,26 @@ export function parts(piece) {
         addPlywood('Facing', 'ply14', s * (w / 2 + 0.125), (h - 0.75) / 2, 0, 0.25, h - 0.75, d, 2);
     },
     steps() {
-      const n = Math.max(1, Math.round(h / 7)),
-        r = h / n,
-        t = d / n,
-        k = w > 36 ? [-1, 0, 1] : [-1, 1];
-      for (let i = 0; i < n; i++) {
-        const z = d / 2 - t * (i + 0.5),
-          y = r * (i + 1);
-        addPlywood('Tread', 'ply34', 0, y - 0.375, z, w, 0.75, t, 1);
+      const stepCount = Math.max(1, Math.round(h / 7)),
+        rise = h / stepCount,
+        tread = d / stepCount,
+        stringerSides = w > 36 ? [-1, 0, 1] : [-1, 1];
+      for (let i = 0; i < stepCount; i++) {
+        const z = d / 2 - tread * (i + 0.5),
+          y = rise * (i + 1);
+        addPlywood('Tread', 'ply34', 0, y - 0.375, z, w, 0.75, tread, 1);
         addPlywood(
           'Riser',
           'ply34',
           0,
-          y - 0.75 - (r - 0.75) / 2,
-          z + t / 2 - 0.375,
+          y - 0.75 - (rise - 0.75) / 2,
+          z + tread / 2 - 0.375,
           w,
-          r - 0.75,
+          rise - 0.75,
           0.75,
           2,
         );
-        for (const s of k)
+        for (const s of stringerSides)
           addPlywood(
             'Step support',
             'ply34',
@@ -250,7 +267,7 @@ export function parts(piece) {
             z - 0.375,
             0.75,
             y - 0.75,
-            t - 0.75,
+            tread - 0.75,
             2,
           );
       }
@@ -275,17 +292,17 @@ export function parts(piece) {
       }
     },
     chair() {
-      const s = 17.5;
-      addPart('Seat', 'ply34', 0, s - 0.375, 0, w, 0.75, d, 2);
+      const seatHeight = 17.5;
+      addPart('Seat', 'ply34', 0, seatHeight - 0.375, 0, w, 0.75, d, 2);
       for (const x of [-1, 1]) {
         addPart(
           'Front leg',
           '2x2',
           x * (w / 2 - 1),
-          (s - 0.75) / 2,
+          (seatHeight - 0.75) / 2,
           d / 2 - 1,
           1.5,
-          s - 0.75,
+          seatHeight - 0.75,
           1.5,
           1,
         );
@@ -297,87 +314,116 @@ export function parts(piece) {
       for (const x of [-3, 0, 3]) addDecoration(x, h - 20, -d / 2 - 0.75, 1, 19, 0.6, 1);
     },
     bench() {
-      const s = 17;
-      addPlywood('Seat', 'ply34', 0, s - 0.375, 0, w, 0.75, d, 2);
+      const seatHeight = 17;
+      addPlywood('Seat', 'ply34', 0, seatHeight - 0.375, 0, w, 0.75, d, 2);
       for (const x of [-1, 1])
         addPart('End panel', 'ply34', x * (w / 2 + 0.375), 12.5, 0, 0.75, 25, d, 1);
-      addPart('Front apron', '1x4', 0, s - 2.5, d / 2 - 0.375, w, 3.5, 0.75, 1);
+      addPart('Front apron', '1x4', 0, seatHeight - 2.5, d / 2 - 0.375, w, 3.5, 0.75, 1);
       addPlywood(
         'Back',
         'ply34',
         0,
-        s + (h - s) / 2,
+        seatHeight + (h - seatHeight) / 2,
         -d / 2 + 0.375,
         w,
-        h - s,
+        h - seatHeight,
         0.75,
         piece.detail === 'wainscot' ? 2 : 1,
       );
       if (w > 60)
-        addPart('Center support', 'ply34', 0, (s - 0.75) / 2, 0, 0.75, s - 0.75, d - 3, 1);
+        addPart(
+          'Center support',
+          'ply34',
+          0,
+          (seatHeight - 0.75) / 2,
+          0,
+          0.75,
+          seatHeight - 0.75,
+          d - 3,
+          1,
+        );
       if (piece.detail === 'wainscot') {
         const n = Math.round(w / 24);
         for (let i = 0; i < n; i++)
-          addDecoration(-w / 2 + (w * (i + 0.5)) / n, s + 1.5, 1, w / n - 0.6, 4, d - 3, 2);
+          addDecoration(
+            -w / 2 + (w * (i + 0.5)) / n,
+            seatHeight + 1.5,
+            1,
+            w / n - 0.6,
+            4,
+            d - 3,
+            2,
+          );
       }
     },
     bookcase() {
       for (const s of [-1, 1])
         addPart('Side', 'ply34', s * (w / 2 - 0.375), h / 2, 0, 0.75, h, d, 1);
       addPlywood('Back', 'ply14', 0, h / 2, -d / 2 + 0.125, w - 1.5, h, 0.25, 1);
-      const n = Math.max(2, Math.round(h / 14));
-      for (let i = 0; i <= n; i++) {
-        const y = i === n ? h - 0.375 : (i * (h - 0.75)) / n + (i ? 0 : 3) + 0.375;
+      const shelfSpaces = Math.max(2, Math.round(h / 14));
+      for (let i = 0; i <= shelfSpaces; i++) {
+        const y =
+          i === shelfSpaces ? h - 0.375 : (i * (h - 0.75)) / shelfSpaces + (i ? 0 : 3) + 0.375;
         addPart('Shelf', 'ply34', 0, y, 0.125, w - 1.5, 0.75, d - 0.25, 1);
-        if (i < n) {
+        if (i < shelfSpaces) {
           let x = -w / 2 + 2,
-            k = i * 7 + 3;
-          const cs = ['#6b2a2a', '#2f4538', '#3a3550', '#7a5a32', '#4b3626', '#8a7a5c'];
+            bookSeed = i * 7 + 3;
+          const bookColors = ['#6b2a2a', '#2f4538', '#3a3550', '#7a5a32', '#4b3626', '#8a7a5c'];
           while (x < w / 2 - 6) {
-            k = (k * 31 + 17) % 97;
-            const b = 1 + (k % 3) * 0.5;
-            if (k % 11)
+            bookSeed = (bookSeed * 31 + 17) % 97;
+            const bookWidth = 1 + (bookSeed % 3) * 0.5;
+            if (bookSeed % 11)
               addDecoration(
-                x + b / 2,
-                y + 0.4 + (7 + (k % 4)) / 2,
+                x + bookWidth / 2,
+                y + 0.4 + (7 + (bookSeed % 4)) / 2,
                 -1,
-                b - 0.1,
-                7 + (k % 4),
+                bookWidth - 0.1,
+                7 + (bookSeed % 4),
                 6.5,
-                cs[k % 6],
+                bookColors[bookSeed % 6],
               );
-            x += b;
+            x += bookWidth;
           }
         }
       }
     },
     fireplace() {
-      const lw = Math.max(8, w * 0.17),
-        ih = h - 14;
+      const legWidth = Math.max(8, w * 0.17),
+        openingHeight = h - 14;
       for (const s of [-1, 1]) {
-        const x = s * (w / 2 - lw / 2);
-        addPlywood('Surround leg', 'ply34', x, ih / 2, d / 2 - 0.375, lw, ih, 0.75, 1);
+        const x = s * (w / 2 - legWidth / 2);
+        addPlywood(
+          'Surround leg',
+          'ply34',
+          x,
+          openingHeight / 2,
+          d / 2 - 0.375,
+          legWidth,
+          openingHeight,
+          0.75,
+          1,
+        );
         for (const t of [-1, 1])
           addPart(
             'Return',
             'ply34',
-            x + t * (lw / 2 - 0.375),
-            ih / 2,
+            x + t * (legWidth / 2 - 0.375),
+            openingHeight / 2,
             -0.375,
             0.75,
-            ih,
+            openingHeight,
             d - 0.75,
             1,
           );
-        addDecoration(x, ih / 2, d / 2 + 0.3, lw - 4, ih - 8, 0.6, 1);
+        addDecoration(x, openingHeight / 2, d / 2 + 0.3, legWidth - 4, openingHeight - 8, 0.6, 1);
       }
-      addPlywood('Lintel', 'ply34', 0, ih + 6, d / 2 - 0.375, w, 12, 0.75, 1);
+      addPlywood('Lintel', 'ply34', 0, openingHeight + 6, d / 2 - 0.375, w, 12, 0.75, 1);
       for (const s of [-1, 1])
         addPart(
           'Lintel return',
           'ply34',
           s * (w / 2 - 0.375),
-          ih + 6,
+          openingHeight + 6,
           -0.375,
           0.75,
           12,
@@ -386,8 +432,18 @@ export function parts(piece) {
         );
       addPlywood('Mantel shelf', 'ply34', 0, h - 0.4, 1.5, w + 6, 0.75, d + 3, 1);
       addPart('Mantel mold', '1x3', 0, h - 2.1, d / 2 + 0.4, w + 2, 2.5, 0.75, 1);
-      addPlywood('Firebox back', 'ply14', 0, ih / 2, -d / 2 + 0.2, w - lw * 2, ih, 0.25, '#1b1816');
-      addDecoration(0, 3, 0, w - lw * 2 - 8, 4, 6, '#ff7a2a', { glow: 1 });
+      addPlywood(
+        'Firebox back',
+        'ply14',
+        0,
+        openingHeight / 2,
+        -d / 2 + 0.2,
+        w - legWidth * 2,
+        openingHeight,
+        0.25,
+        '#1b1816',
+      );
+      addDecoration(0, 3, 0, w - legWidth * 2 - 8, 4, 6, '#ff7a2a', { glow: 1 });
       addDecoration(3, 6, 0, 14, 3, 3, '#3a2115');
       addDecoration(-4, 7, -2, 16, 3, 3, '#2c1a12');
     },
@@ -529,31 +585,41 @@ export function parts(piece) {
       for (let y = 30; y < h - 6; y += 10) addDecoration(0, y, d / 2 + 0.2, w - 1, 0.6, 0.4, 2);
     },
     armchair() {
-      const st = 15;
-      addPart('Seat board', 'ply34', 0, st, 0, w - 1.5, 0.75, d - 2, 2);
+      const seatHeight = 15;
+      addPart('Seat board', 'ply34', 0, seatHeight, 0, w - 1.5, 0.75, d - 2, 2);
       for (const x of [-1, 1]) {
         addPart('Arm side', 'ply34', x * (w / 2 - 0.375), 12, 0, 0.75, 24, d, 1);
         addPart('Arm top', '1x4', x * (w / 2 - 1.6), 24.4, 0, 3.5, 0.75, d, 1);
         addDecoration(x * (w / 2 - 2.6), 18, 0, 3.6, 11, d - 2, 2);
       }
-      addPart('Chair back', 'ply34', 0, (h + st) / 2, -d / 2 + 0.375, w - 1.5, h - st, 0.75, 1);
-      addPart('Front apron', '1x4', 0, st - 2.2, d / 2 - 0.4, w - 1.5, 3.5, 0.75, 1);
-      addDecoration(0, st + 2.6, 1, w - 9, 4.4, d - 5, 2);
-      addDecoration(0, (h + st) / 2 + 2, -d / 2 + 2.6, w - 9, h - st - 5, 3.6, 2);
+      addPart(
+        'Chair back',
+        'ply34',
+        0,
+        (h + seatHeight) / 2,
+        -d / 2 + 0.375,
+        w - 1.5,
+        h - seatHeight,
+        0.75,
+        1,
+      );
+      addPart('Front apron', '1x4', 0, seatHeight - 2.2, d / 2 - 0.4, w - 1.5, 3.5, 0.75, 1);
+      addDecoration(0, seatHeight + 2.6, 1, w - 9, 4.4, d - 5, 2);
+      addDecoration(0, (h + seatHeight) / 2 + 2, -d / 2 + 2.6, w - 9, h - seatHeight - 5, 3.6, 2);
     },
     rocker() {
-      const st = 17;
-      addPart('Seat', 'ply34', 0, st, 0, w - 2, 0.75, d * 0.55, 2);
+      const seatHeight = 17;
+      addPart('Seat', 'ply34', 0, seatHeight, 0, w - 2, 0.75, d * 0.55, 2);
       for (const x of [-1, 1]) {
-        const X = x * (w / 2 - 1);
-        addPart('Front leg', '2x2', X, 9.8, d * 0.24, 1.5, 13.6, 1.5, 1);
-        addPart('Back post', '2x2', X, (h + 3) / 2, -d * 0.26, 1.5, h - 3, 1.5, 1);
-        addPart('Arm', '1x3', X, 25, 0, 2.5, 0.75, d * 0.58, 1);
-        addPart('Arm post', '2x2', X, 20.9, d * 0.24, 1.5, 7, 1.5, 1);
-        addPart('Rocker runner, cut to shape', 'ply34', X, 2.5, 0, 0.75, 5, d, 1, { hide: 1 });
+        const postX = x * (w / 2 - 1);
+        addPart('Front leg', '2x2', postX, 9.8, d * 0.24, 1.5, 13.6, 1.5, 1);
+        addPart('Back post', '2x2', postX, (h + 3) / 2, -d * 0.26, 1.5, h - 3, 1.5, 1);
+        addPart('Arm', '1x3', postX, 25, 0, 2.5, 0.75, d * 0.58, 1);
+        addPart('Arm post', '2x2', postX, 20.9, d * 0.24, 1.5, 7, 1.5, 1);
+        addPart('Rocker runner, cut to shape', 'ply34', postX, 2.5, 0, 0.75, 5, d, 1, { hide: 1 });
         for (let i = 0; i < 11; i++) {
           const t = (i - 5) / 5;
-          addDecoration(X, 1.2 + t * t * 3.4, t * (d / 2 - 1.5), 1.2, 2.2, d / 11 + 0.3, 1);
+          addDecoration(postX, 1.2 + t * t * 3.4, t * (d / 2 - 1.5), 1.2, 2.2, d / 11 + 0.3, 1);
         }
       }
       for (const [y, k] of [
@@ -566,8 +632,8 @@ export function parts(piece) {
         addDecoration(x, (h + 22) / 2, -d * 0.26, 0.9, h - 26, 0.6, 1);
     },
     throne() {
-      const st = 18;
-      addPart('Seat', 'ply34', 0, st, 0, w - 1.5, 0.75, d, 2);
+      const seatHeight = 18;
+      addPart('Seat', 'ply34', 0, seatHeight, 0, w - 1.5, 0.75, d, 2);
       for (const x of [-1, 1]) {
         addPart('Side', 'ply34', x * (w / 2 - 0.375), 14, 0, 0.75, 28, d, 1);
         addPart('Arm', '1x4', x * (w / 2 - 1.7), 28.4, 0, 3.5, 0.75, d + 2, 1);
@@ -578,17 +644,27 @@ export function parts(piece) {
         'Throne back',
         'ply34',
         0,
-        (h + st) / 2 - 1,
+        (h + seatHeight) / 2 - 1,
         -d / 2 + 0.4,
         w - 7,
-        h - st - 2,
+        h - seatHeight - 2,
         0.75,
         1,
       );
       addPart('Crest', '1x6', 0, h + 0.5, -d / 2 + 1, w, 5.5, 0.75, 2);
-      addPart('Front', 'ply34', 0, (st - 0.75) / 2, d / 2 - 0.4, w - 1.5, st - 0.75, 0.75, 1);
-      addDecoration(0, st + 2, 1, w - 5, 3.4, d - 4, 2);
-      addDecoration(0, st + 22, -d / 2 + 1.6, w - 12, 30, 1.4, 2);
+      addPart(
+        'Front',
+        'ply34',
+        0,
+        (seatHeight - 0.75) / 2,
+        d / 2 - 0.4,
+        w - 1.5,
+        seatHeight - 0.75,
+        0.75,
+        1,
+      );
+      addDecoration(0, seatHeight + 2, 1, w - 5, 3.4, d - 4, 2);
+      addDecoration(0, seatHeight + 22, -d / 2 + 1.6, w - 12, 30, 1.4, 2);
     },
     stool() {
       addPart('Stool top', 'ply34', 0, h - 0.375, 0, w, 0.75, d, 1);
@@ -609,14 +685,23 @@ export function parts(piece) {
         addPart('Stretcher', '1x2', 0, 6, z * (d / 2 - 1.6), w - 4.7, 1.5, 0.75, 1);
     },
     roundtable() {
-      const R = w / 2,
-        N = 22;
+      const radius = w / 2,
+        slices = 22;
       addPlywood('Round top, cut to shape', 'ply34', 0, h - 0.375, 0, w, 0.75, w, 1, { hide: 1 });
-      for (let i = 0; i < N; i++) {
-        const x = (((i + 0.5) / N) * 2 - 1) * R;
-        addDecoration(x, h - 0.375, 0, w / N + 0.02, 0.75, 2 * Math.sqrt(R * R - x * x), 1, {
-          leaf: 1,
-        });
+      for (let i = 0; i < slices; i++) {
+        const x = (((i + 0.5) / slices) * 2 - 1) * radius;
+        addDecoration(
+          x,
+          h - 0.375,
+          0,
+          w / slices + 0.02,
+          0.75,
+          2 * Math.sqrt(radius * radius - x * x),
+          1,
+          {
+            leaf: 1,
+          },
+        );
       }
       for (const k of [-1, 1]) {
         addPart('Pedestal', 'ply34', 0, (h + 1) / 2, k * 3.6, 8, h - 3.5, 0.75, 1);
@@ -639,8 +724,8 @@ export function parts(piece) {
         addPart('Side', 'ply34', x * (w / 2 - 0.375), h / 2, 0, 0.75, h, d, 1);
       addPlywood('Back', 'ply14', 0, h / 2, -d / 2 + 0.125, w - 1.5, h, 0.25, 2);
       addPart('Cornice', '1x4', 0, h - 1.2, d / 2 + 0.4, w + 2, 3.5, 0.75, 1);
-      const g = [3.4, h * 0.4, h * 0.58, h * 0.77, h - 0.4];
-      g.forEach(y => addPart('Shelf', 'ply34', 0, y, 0.125, w - 1.5, 0.75, d - 0.25, 1));
+      const shelfHeights = [3.4, h * 0.4, h * 0.58, h * 0.77, h - 0.4];
+      shelfHeights.forEach(y => addPart('Shelf', 'ply34', 0, y, 0.125, w - 1.5, 0.75, d - 0.25, 1));
       for (const k of [-1, 1]) {
         addPart(
           'Cupboard door',
@@ -655,7 +740,7 @@ export function parts(piece) {
         );
         addDecoration(k * 2.4, h * 0.22, d / 2 + 1.1, 0.9, 0.9, 0.9, '#c9a24a');
       }
-      for (const y of g.slice(1, 4))
+      for (const y of shelfHeights.slice(1, 4))
         for (let i = 0; i < 5; i++) {
           const x = ((i - 2) * (w - 8)) / 5;
           addDecoration(
@@ -798,8 +883,9 @@ export function parts(piece) {
   RECIPES[piece.type]();
   return partsList;
 }
+// Every piece type: [label, default size, smallest, largest], each size [width, height, depth] in
+// inches. Sizes are kept within these limits, which also keep every part within stock sizes.
 export const TYPES = {
-  // label, default w h d, min, max
   flat: ['Wall flat', [96, 120, 1], [24, 48, 1], [192, 192, 1]],
   door: ['Wall with door', [84, 120, 1], [62, 96, 1], [192, 192, 1]],
   window: ['Wall with window', [84, 120, 1], [62, 96, 1], [192, 192, 1]],
@@ -831,6 +917,8 @@ export const TYPES = {
   rug: ['Rug (buy or borrow)', [96, 1, 66], [24, 1, 24], [180, 1, 144]],
   lamp: ['Lamp (buy or borrow)', [14, 60, 14], [8, 18, 8], [20, 78, 20]],
 };
+// Pieces people sit, stand, lie or climb on. Their build sheets and the build list say to have a
+// technical director check them: this tool does not verify strength.
 export const CARRIES_PEOPLE = {
   armchair: 1,
   rocker: 1,
