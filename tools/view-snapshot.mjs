@@ -21,7 +21,7 @@ async function record(out, imageFolder) {
   const { run } = await import('../e2e/harness.mjs');
   await run(
     async ({ w, js }) => {
-      w.setSize(1200, 800);
+      w.setContentSize(1200, 800); // the page's size, whatever the window frame
       // A hidden window may not draw, so show it, but off-screen, without taking focus: the
       // check must not pop up on the person's screen while they work.
       w.setPosition(-4000, -4000);
