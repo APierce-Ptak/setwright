@@ -1,11 +1,13 @@
 # Contract for everyone working in this repository
 
-- Plain JavaScript ES modules, Node 22. The page and engine use no npm packages. The only runtime packages are the official Claude and OpenAI SDKs (`@anthropic-ai/sdk`, `openai`), used only in `desktop/ai.mjs`, and pdf.js (`pdfjs-dist`), used only in `desktop/pdf.mjs`. Electron and electron-builder are developer tools and do not ship. Nothing in `src/engine` may touch the DOM.
-- `desktop/` is the Electron shell. The page reaches it only through `window.setstage` (`desktop/preload.cjs`), and every call is checked again in `desktop/main.mjs`. The page never reads an API key and never reaches the internet.
-- Units are inches. x is right as the audience sees it, y is up, z is toward the audience. The stage is centered on 0,0. `rot` is degrees about y; rot 0 faces the audience.
-- A scene is `{title, amb, l:[lights], text:[{id,t}], pieces:[{id,type,name,x,y,z,rot,w,h,d,c1,c2,detail,line,word,owned}]}`. A light is `{n,c,i,b,x,y,z,tx,ty,tz,on}` (c color, i brightness 0-2, b beam degrees, t* aim point).
-- `parts(piece)` gives the boxes a piece is built from. `solids(scene)` (exchange.js) gives them in stage space.
-- An export format is `{file, who, what, make(scene, ctx)}` returning a string or Uint8Array. `ctx = {stage:[w,d], prices:{}, name}`.
-- Treat every imported file, script and AI answer as hostile data: bound sizes and counts, never eval, never build HTML from it.
-- Tests: `test/<area>.test.js` with `node:test`. Run `npm test`.
-- Only create or edit the files your task names. Do not commit; the lead integrates.
+- Plain JavaScript ES modules, Node 22. The page and engine use no npm packages at run time. The only runtime packages are the official Claude and OpenAI SDKs (`@anthropic-ai/sdk`, `openai`), used only in `desktop/ai.mjs`, and pdf.js (`pdfjs-dist`), used only in `desktop/pdf.mjs`.
+- Developer tools that never ship: Electron and electron-builder; Prettier and ESLint (with `eslint-plugin-import-x` and `globals`) for `npm run lint`; TypeScript 5 for the rename and move tools in `tools/` only. All are MIT or Apache-2.0. No code is written in TypeScript.
+- Nothing in `src/engine` touches the DOM. `src/ui` holds all screen code. No file may import, directly or through others, a file that imports it (ESLint `import-x/no-cycle`). The screen asks for a redraw through `draw()` in `src/ui/state.js`, which startup connects to the panels.
+- `desktop/` is the Electron shell. The page reaches it only through `window.setstage` (`desktop/preload.cjs`), and every call is checked again in `desktop/main.mjs`. The page never reads an API key and never reaches the internet. `desktop/serve.mjs` serves `src/` at `app://setstage/` with the content security policy.
+- Units are inches. x is right as the audience sees it, y is up, z is toward the audience. The stage is centered on 0,0. `rot` is degrees about y; rot 0 faces the audience. Stage directions in text use the actor's view: stage left (SL) is x > 0, upstage (US) is z < 0.
+- A scene is `{title, amb, l:[lights], text:[{id,t}], pieces:[...], props:[...]}`. A piece is `{id,type,name,x,y,z,rot,w,h,d,c1,c2,detail,src,why,line,word,off,owned}`. A light is `{n,c,i,b,x,y,z,tx,ty,tz,on}` (c color, i brightness 0-2, b beam degrees, t* aim point). These short field names are saved in project files: do not rename them. `src/engine/sample.js` explains each.
+- `parts(piece)` (`src/engine/parts.js`) gives the boxes a piece is built from: the single source of truth for every dimension. `solids(scene)` (`src/engine/geom.js`) gives them in stage space.
+- An export is a named function `(scene, context) => string or Uint8Array` listed in `PACKAGE_FILES` (`src/engine/exchange.js`) with its file name, who it is for and what it holds. `context = {stage:[w,d], prices:{}, name}`.
+- Treat every imported file, script and AI answer as hostile data: bound sizes and counts, never eval, escape before HTML (`esc`, or `options()` in `src/ui/html.js`), and write CSV cells with `csvCell` (`src/engine/units.js`), which stops spreadsheets running formulas.
+- Tests: `test/<area>.test.js` with `node:test` (`npm test`), and `e2e/<scenario>.test.mjs` driving the real app (`npm run e2e`). `npm run lint` must pass; a pre-commit hook enforces lint and unit tests.
+- Workers started by the lead: only create or edit the files your task names, and do not commit; the lead integrates.

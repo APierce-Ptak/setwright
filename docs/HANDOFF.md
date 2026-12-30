@@ -242,3 +242,21 @@ Rules for the improve-and-rerun loop:
 - Theater, film/TV, or both?
 - Own productions, or a product to sell? Budget and deadline?
 - Who can test it: a set designer, a technical director, a drama teacher?
+
+## Cleanup (December 30)
+
+The whole codebase was rewritten for people to read, on branch `cleanup/readable-code`, then merged. Standards are in CLAUDE.md; tools are in `tools/` (README, "Checks").
+- `src/ui/app.js` (1,929 dense lines) became 20 files by job; the engine and desktop code got descriptive names, small functions and comments. No line over 100 characters (ESLint enforces it).
+- Proof nothing changed: fingerprints of 358 engine outputs, 234 panel states and 84 3D views were identical before and after every step (`tools/check-all.sh`), plus unit and e2e tests. Each check was shown to catch a deliberate break (`tools/mutate.mjs`).
+- Duplicated rules made one: the technical-director warning, CSV formula protection, longest-match, scene headings, AI request handling.
+- Bugs fixed: "Remove from set only" saved script edits made in the dialog; a test opened example.com in the user's browser; tests popped up on screen.
+- New e2e: the script-to-set links (bushes to tree), props removal and words, build approval, arrow keys, the message Undo button.
+
+Known problems, to fix next in their own branch, each with a test that fails first:
+- Script reading on full plays (`tools/script-stress.mjs`): prop handler almost never found in stage-play formats; false props from dialogue ("watch", "ring", a teapot in Hamlet); a lowercase "scene" taken as a heading; hard-wrapped lines kept as separate script lines; prop finding takes 1-2 s on a full play.
+- Five swallowed errors marked `KNOWN PROBLEM` in the code: a corrupt saved project silently replaced by the sample; opening the test plays can lose the project; Remove key can show success after failing; full browser storage silently stops saving; a failed recovery copy is not reported.
+- The build-list CSV lacks formula protection for cells starting with a tab or line break (props and shift CSVs have it).
+
+Not tested: pressing Stop in the middle of an AI request; one e2e run failed once without a recorded reason and did not recur in five reruns (check-all now prints the failing scenario).
+
+Decided: the product will be named **Setwright** (rename after these fixes; keep the existing user-data folder and `setbuilder.*` storage keys). Exports still say "Set builder". Feature ideas ranked in the session: scene breakdown, props that travel, script revisions.
