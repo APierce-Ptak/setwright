@@ -1,64 +1,558 @@
-<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Set builder</title>
-<meta name="claude:search" content="A 3D stage set design tool for theater. Orbit, zoom and tilt a lit stage, move and resize walls, doors, platforms and furniture, pick paint colors, aim stage lights, and read off a lumber cut list, paint amounts and budget. Every piece links to a word in the script, so editing one updates or flags the other. Paste a script and it drafts a set for each scene. A scorecard tests it on scenes from A Doll's House, The Importance of Being Earnest and Macbeth. Dark stage view beside a plain white tool panel.">
-<style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#1d1c1c);--ink:light-dark(#191616,#f1eeee);--soft:light-dark(#645d5d,#b3abab);--line:light-dark(#d9d4d4,#403c3c);--fill:light-dark(#f3f0f0,#2b2828);--red:light-dark(#b3142a,#ff7383);--btn:#b3142a}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.45 Archivo,system-ui,sans-serif;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 400px;overflow:hidden}
-button,select,input,textarea{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;min-height:44px;padding:0 12px}
-button{cursor:pointer}button:hover{background:var(--fill)}button:disabled{opacity:.4;cursor:default}
-button.go{background:var(--btn);border-color:var(--btn);color:#fff;font-weight:600}
-:focus-visible{outline:3px solid var(--red);outline-offset:1px}
-h1,h2,h3,p{margin:0}h1{font-size:20px}h2{font-size:22px;line-height:1.15}h3{font-size:16px;margin-top:8px}
-small,.s{font-size:14px;color:var(--soft)}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-</style>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&display=swap">
-</head><body>
-<style>
-header{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 16px;border-bottom:1px solid var(--line)}
-header select{flex:1 1 180px;max-width:420px;font-weight:600}header .r{margin-left:auto;display:flex;gap:8px}
-#stage{position:relative;background:#262525;overflow:hidden}
-#cv{width:100%;height:100%;display:block;touch-action:none;cursor:grab}#cv.mv{cursor:move}
-.over{position:absolute;display:flex;gap:6px;flex-wrap:wrap}
-.over button{background:#171616e0;color:#fff;border-color:#5b5555;font-size:14px;padding:0 11px}.over button:hover{background:#3b3737}.over button[aria-pressed=true]{background:#fff;color:#171616}
-#views{left:12px;bottom:12px;right:12px}#tag{left:12px;top:12px;right:12px;color:#fff;font-size:14px;pointer-events:none;text-shadow:0 1px 3px #000}
-#nogl{position:absolute;inset:0;display:none;place-content:center;color:#fff;padding:30px;text-align:center}
-@media(max-width:860px){body{grid-template:auto minmax(200px,44%) minmax(0,1fr)/minmax(0,1fr)}header h1{display:none}#views button{min-height:40px;padding:0 9px}}
-@media(max-width:600px){header select{flex-basis:100%;max-width:none}header .r{margin:0;width:100%}header .r button{flex:1;padding:0 6px}#views{flex-wrap:nowrap;overflow-x:auto}#views button{flex:none}}
-</style>
-<header><h1>Set builder</h1><select id="scene" aria-label="Scene"></select>
-<div class="r"><button id="undo">Undo</button><button id="redo">Redo</button><button id="shot">Save picture</button></div></header>
-<div id="stage"><canvas id="cv" tabindex="0" aria-label="3D view of the set. Drag to orbit, scroll to zoom, arrow keys move the selected piece."></canvas>
-<div id="tag" class="over"></div>
-<div id="nogl">This browser can't show 3D. Turn on hardware acceleration or try another browser. The build list still works.</div>
-<div id="views" class="over"><button data-v="house">Audience</button><button data-v="three">Angle</button><button data-v="plan">Plan</button><button data-v="side">Side</button><button data-v="back">Behind</button><button data-z=".8" aria-label="Zoom in">+</button><button data-z="1.25" aria-label="Zoom out">−</button><button id="work" aria-pressed="false">Work lights</button><button id="grid" aria-pressed="false">1 ft grid</button><button id="man" aria-pressed="true">Actor</button></div></div>
-<style>
-aside{border-left:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
-nav{display:flex;border-bottom:1px solid var(--line)}nav button{flex:1;border:0;border-radius:0;border-bottom:3px solid transparent;padding:0 4px}nav button[aria-selected=true]{border-color:var(--red);font-weight:700}
-#panel{overflow-y:auto;flex:1;padding:16px;display:grid;gap:12px;align-content:start}
-.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row>*{flex:1}.row>.x{flex:none}
-.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-label{display:grid;gap:3px;font-size:14px;color:var(--soft)}label input,label select,label textarea{color:var(--ink);font-size:16px;width:100%}
-label.ck{display:flex;align-items:center;gap:8px;min-height:44px}label.ck input{width:20px;min-height:20px}
-input[type=color]{padding:4px;height:48px;width:100%}input[type=range]{padding:0;border:0;accent-color:var(--btn);background:none}
-textarea{width:100%;padding:10px 12px;min-height:150px;resize:vertical}
-.list{display:grid;border-top:1px solid var(--line)}.list button{border:0;border-bottom:1px solid var(--line);border-radius:0;display:flex;gap:10px;align-items:center;text-align:left;padding:4px}.list button span:nth-child(2){flex:1}.list button[aria-current=true]{background:var(--fill);font-weight:700}
-.sw{width:22px;height:22px;border-radius:4px;border:1px solid #0005;flex:none}
-.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{width:44px;padding:0;border-color:#0004}
-.why{background:var(--fill);border-radius:6px;padding:10px 12px;font-size:15px}
-.ln{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line)}.ln p{flex:1;padding:9px 0}.ln>button{border:0;color:var(--soft);font-size:14px}.ed{display:grid;gap:8px;padding:10px 0}.ed textarea{min-height:80px}.warn{color:var(--red);font-weight:700}summary{cursor:pointer;min-height:44px;padding-top:10px}details label{margin-bottom:8px}.lk{display:inline;min-height:0;border:0;padding:3px 1px;background:none;font-weight:700;text-decoration:underline;text-decoration-color:var(--red);text-decoration-thickness:2px;text-underline-offset:3px}small .lk{font-weight:400}.lk.bad{background:var(--red);color:var(--bg)}.lk.pr{text-decoration-style:dotted}
-dialog{border:0;border-radius:10px;padding:20px;width:min(480px,calc(100vw - 32px));max-height:86vh;overflow:auto;background:var(--bg);color:var(--ink);box-shadow:0 12px 50px #0008}dialog::backdrop{background:#0009}dialog>*+*{margin-top:12px}dialog textarea{min-height:64px}.btns{display:grid;gap:8px}
-table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}td,th{padding:7px 6px 7px 0;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}td.n,th.n{text-align:right}td input{width:76px;text-align:right;padding:0 6px}
-.big{font-size:40px;font-weight:700;line-height:1}
-.bars{display:grid;gap:10px}.bars div{display:grid;grid-template-columns:1fr auto;gap:4px}.bars i{grid-column:1/-1;height:10px;background:var(--fill);border-radius:3px;overflow:hidden}.bars u{display:block;height:100%;background:var(--btn)}.rate{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#panel a{color:var(--red)}td.warn{font-weight:700}
-.sheets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.sheets svg{width:100%;display:block;background:var(--fill)}
-@media(max-width:860px){aside{border-left:0;border-top:1px solid var(--line)}}
-</style>
-<aside><nav role="tablist"><button role="tab" data-t="script">Script</button><button role="tab" data-t="set">Set</button><button role="tab" data-t="props">Props</button><button role="tab" data-t="light">Lights</button><button role="tab" data-t="build">Build</button><button role="tab" data-t="score">Score</button></nav><div id="panel"></div></aside>
-<dialog id="dlg" aria-labelledby="dh"></dialog><input type="file" id="file" accept=".json,.fdx,.fountain,.txt" hidden>
-<script type="module" src="ui/app.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Set builder</title>
+    <meta
+      name="claude:search"
+      content="A 3D stage set design tool for theater. Orbit, zoom and tilt a lit stage, move and resize walls, doors, platforms and furniture, pick paint colors, aim stage lights, and read off a lumber cut list, paint amounts and budget. Every piece links to a word in the script, so editing one updates or flags the other. Paste a script and it drafts a set for each scene. A scorecard tests it on scenes from A Doll's House, The Importance of Being Earnest and Macbeth. Dark stage view beside a plain white tool panel."
+    />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: light-dark(#fff, #1d1c1c);
+        --ink: light-dark(#191616, #f1eeee);
+        --soft: light-dark(#645d5d, #b3abab);
+        --line: light-dark(#d9d4d4, #403c3c);
+        --fill: light-dark(#f3f0f0, #2b2828);
+        --red: light-dark(#b3142a, #ff7383);
+        --btn: #b3142a;
+      }
+      :root[data-theme='light'] {
+        color-scheme: light;
+      }
+      :root[data-theme='dark'] {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.45 Archivo,
+          system-ui,
+          sans-serif;
+        display: grid;
+        grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 400px;
+        overflow: hidden;
+      }
+      button,
+      select,
+      input,
+      textarea {
+        font: inherit;
+        color: inherit;
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        min-height: 44px;
+        padding: 0 12px;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:hover {
+        background: var(--fill);
+      }
+      button:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+      button.go {
+        background: var(--btn);
+        border-color: var(--btn);
+        color: #fff;
+        font-weight: 600;
+      }
+      :focus-visible {
+        outline: 3px solid var(--red);
+        outline-offset: 1px;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: 20px;
+      }
+      h2 {
+        font-size: 22px;
+        line-height: 1.15;
+      }
+      h3 {
+        font-size: 16px;
+        margin-top: 8px;
+      }
+      small,
+      .s {
+        font-size: 14px;
+        color: var(--soft);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+    </style>
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700&display=swap"
+    />
+  </head>
+  <body>
+    <style>
+      header {
+        grid-column: 1/-1;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        padding: 8px 16px;
+        border-bottom: 1px solid var(--line);
+      }
+      header select {
+        flex: 1 1 180px;
+        max-width: 420px;
+        font-weight: 600;
+      }
+      header .r {
+        margin-left: auto;
+        display: flex;
+        gap: 8px;
+      }
+      #stage {
+        position: relative;
+        background: #262525;
+        overflow: hidden;
+      }
+      #cv {
+        width: 100%;
+        height: 100%;
+        display: block;
+        touch-action: none;
+        cursor: grab;
+      }
+      #cv.mv {
+        cursor: move;
+      }
+      .over {
+        position: absolute;
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .over button {
+        background: #171616e0;
+        color: #fff;
+        border-color: #5b5555;
+        font-size: 14px;
+        padding: 0 11px;
+      }
+      .over button:hover {
+        background: #3b3737;
+      }
+      .over button[aria-pressed='true'] {
+        background: #fff;
+        color: #171616;
+      }
+      #views {
+        left: 12px;
+        bottom: 12px;
+        right: 12px;
+      }
+      #tag {
+        left: 12px;
+        top: 12px;
+        right: 12px;
+        color: #fff;
+        font-size: 14px;
+        pointer-events: none;
+        text-shadow: 0 1px 3px #000;
+      }
+      #nogl {
+        position: absolute;
+        inset: 0;
+        display: none;
+        place-content: center;
+        color: #fff;
+        padding: 30px;
+        text-align: center;
+      }
+      @media (max-width: 860px) {
+        body {
+          grid-template: auto minmax(200px, 44%) minmax(0, 1fr) / minmax(0, 1fr);
+        }
+        header h1 {
+          display: none;
+        }
+        #views button {
+          min-height: 40px;
+          padding: 0 9px;
+        }
+      }
+      @media (max-width: 600px) {
+        header select {
+          flex-basis: 100%;
+          max-width: none;
+        }
+        header .r {
+          margin: 0;
+          width: 100%;
+        }
+        header .r button {
+          flex: 1;
+          padding: 0 6px;
+        }
+        #views {
+          flex-wrap: nowrap;
+          overflow-x: auto;
+        }
+        #views button {
+          flex: none;
+        }
+      }
+    </style>
+    <header>
+      <h1>Set builder</h1>
+      <select id="scene" aria-label="Scene"></select>
+      <div class="r">
+        <button id="undo">Undo</button><button id="redo">Redo</button
+        ><button id="shot">Save picture</button>
+      </div>
+    </header>
+    <div id="stage">
+      <canvas
+        id="cv"
+        tabindex="0"
+        aria-label="3D view of the set. Drag to orbit, scroll to zoom, arrow keys move the selected piece."
+      ></canvas>
+      <div id="tag" class="over"></div>
+      <div id="nogl">
+        This browser can't show 3D. Turn on hardware acceleration or try another browser. The build
+        list still works.
+      </div>
+      <div id="views" class="over">
+        <button data-v="house">Audience</button><button data-v="three">Angle</button
+        ><button data-v="plan">Plan</button><button data-v="side">Side</button
+        ><button data-v="back">Behind</button><button data-z=".8" aria-label="Zoom in">+</button
+        ><button data-z="1.25" aria-label="Zoom out">−</button
+        ><button id="work" aria-pressed="false">Work lights</button
+        ><button id="grid" aria-pressed="false">1 ft grid</button
+        ><button id="man" aria-pressed="true">Actor</button>
+      </div>
+    </div>
+    <style>
+      aside {
+        border-left: 1px solid var(--line);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      nav {
+        display: flex;
+        border-bottom: 1px solid var(--line);
+      }
+      nav button {
+        flex: 1;
+        border: 0;
+        border-radius: 0;
+        border-bottom: 3px solid transparent;
+        padding: 0 4px;
+      }
+      nav button[aria-selected='true'] {
+        border-color: var(--red);
+        font-weight: 700;
+      }
+      #panel {
+        overflow-y: auto;
+        flex: 1;
+        padding: 16px;
+        display: grid;
+        gap: 12px;
+        align-content: start;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .row > * {
+        flex: 1;
+      }
+      .row > .x {
+        flex: none;
+      }
+      .g3 {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+      }
+      label {
+        display: grid;
+        gap: 3px;
+        font-size: 14px;
+        color: var(--soft);
+      }
+      label input,
+      label select,
+      label textarea {
+        color: var(--ink);
+        font-size: 16px;
+        width: 100%;
+      }
+      label.ck {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 44px;
+      }
+      label.ck input {
+        width: 20px;
+        min-height: 20px;
+      }
+      input[type='color'] {
+        padding: 4px;
+        height: 48px;
+        width: 100%;
+      }
+      input[type='range'] {
+        padding: 0;
+        border: 0;
+        accent-color: var(--btn);
+        background: none;
+      }
+      textarea {
+        width: 100%;
+        padding: 10px 12px;
+        min-height: 150px;
+        resize: vertical;
+      }
+      .list {
+        display: grid;
+        border-top: 1px solid var(--line);
+      }
+      .list button {
+        border: 0;
+        border-bottom: 1px solid var(--line);
+        border-radius: 0;
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        text-align: left;
+        padding: 4px;
+      }
+      .list button span:nth-child(2) {
+        flex: 1;
+      }
+      .list button[aria-current='true'] {
+        background: var(--fill);
+        font-weight: 700;
+      }
+      .sw {
+        width: 22px;
+        height: 22px;
+        border-radius: 4px;
+        border: 1px solid #0005;
+        flex: none;
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .chips button {
+        width: 44px;
+        padding: 0;
+        border-color: #0004;
+      }
+      .why {
+        background: var(--fill);
+        border-radius: 6px;
+        padding: 10px 12px;
+        font-size: 15px;
+      }
+      .ln {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        border-bottom: 1px solid var(--line);
+      }
+      .ln p {
+        flex: 1;
+        padding: 9px 0;
+      }
+      .ln > button {
+        border: 0;
+        color: var(--soft);
+        font-size: 14px;
+      }
+      .ed {
+        display: grid;
+        gap: 8px;
+        padding: 10px 0;
+      }
+      .ed textarea {
+        min-height: 80px;
+      }
+      .warn {
+        color: var(--red);
+        font-weight: 700;
+      }
+      summary {
+        cursor: pointer;
+        min-height: 44px;
+        padding-top: 10px;
+      }
+      details label {
+        margin-bottom: 8px;
+      }
+      .lk {
+        display: inline;
+        min-height: 0;
+        border: 0;
+        padding: 3px 1px;
+        background: none;
+        font-weight: 700;
+        text-decoration: underline;
+        text-decoration-color: var(--red);
+        text-decoration-thickness: 2px;
+        text-underline-offset: 3px;
+      }
+      small .lk {
+        font-weight: 400;
+      }
+      .lk.bad {
+        background: var(--red);
+        color: var(--bg);
+      }
+      .lk.pr {
+        text-decoration-style: dotted;
+      }
+      dialog {
+        border: 0;
+        border-radius: 10px;
+        padding: 20px;
+        width: min(480px, calc(100vw - 32px));
+        max-height: 86vh;
+        overflow: auto;
+        background: var(--bg);
+        color: var(--ink);
+        box-shadow: 0 12px 50px #0008;
+      }
+      dialog::backdrop {
+        background: #0009;
+      }
+      dialog > * + * {
+        margin-top: 12px;
+      }
+      dialog textarea {
+        min-height: 64px;
+      }
+      .btns {
+        display: grid;
+        gap: 8px;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
+      }
+      td,
+      th {
+        padding: 7px 6px 7px 0;
+        border-bottom: 1px solid var(--line);
+        text-align: left;
+        vertical-align: middle;
+      }
+      td.n,
+      th.n {
+        text-align: right;
+      }
+      td input {
+        width: 76px;
+        text-align: right;
+        padding: 0 6px;
+      }
+      .big {
+        font-size: 40px;
+        font-weight: 700;
+        line-height: 1;
+      }
+      .bars {
+        display: grid;
+        gap: 10px;
+      }
+      .bars div {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 4px;
+      }
+      .bars i {
+        grid-column: 1/-1;
+        height: 10px;
+        background: var(--fill);
+        border-radius: 3px;
+        overflow: hidden;
+      }
+      .bars u {
+        display: block;
+        height: 100%;
+        background: var(--btn);
+      }
+      .rate {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+      }
+      #panel a {
+        color: var(--red);
+      }
+      td.warn {
+        font-weight: 700;
+      }
+      .sheets {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+      }
+      .sheets svg {
+        width: 100%;
+        display: block;
+        background: var(--fill);
+      }
+      @media (max-width: 860px) {
+        aside {
+          border-left: 0;
+          border-top: 1px solid var(--line);
+        }
+      }
+    </style>
+    <aside>
+      <nav role="tablist">
+        <button role="tab" data-t="script">Script</button
+        ><button role="tab" data-t="set">Set</button><button role="tab" data-t="props">Props</button
+        ><button role="tab" data-t="light">Lights</button
+        ><button role="tab" data-t="build">Build</button
+        ><button role="tab" data-t="score">Score</button>
+      </nav>
+      <div id="panel"></div>
+    </aside>
+    <dialog id="dlg" aria-labelledby="dh"></dialog>
+    <input type="file" id="file" accept=".json,.fdx,.fountain,.txt" hidden />
+    <script type="module" src="ui/app.js"></script>
+  </body>
+</html>

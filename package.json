@@ -13,11 +13,17 @@
     "dist:win": "electron-builder --win",
     "dist:mac": "electron-builder --mac",
     "period-test": "electron desktop/period-test.mjs",
-    "e2e": "node e2e/run.mjs"
+    "e2e": "node e2e/run.mjs",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write ."
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "electron": "^45.8.2",
-    "electron-builder": "^26.18.0"
+    "electron-builder": "^26.18.0",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3"
   },
   "build": {
     "appId": "app.setstage.desktop",
