@@ -132,8 +132,20 @@ function schedule() {
         {
           backup: false,
         },
-      ).catch(() => {}), // KNOWN PROBLEM, to fix: a failed recovery copy is not reported
+      ).catch(reportRecoveryFailure),
     1500,
+  );
+}
+// If the recovery copy cannot be written, crash protection is off: say so once, so the person
+// saves more often, rather than letting them believe their work is protected.
+let recoveryFailureReported = false;
+function reportRecoveryFailure() {
+  if (recoveryFailureReported) return;
+  recoveryFailureReported = true;
+  mainWindow?.webContents.send(
+    'menu',
+    'notice',
+    'Crash protection is off: the recovery copy could not be written. Save your work often.',
   );
 }
 function dropRecovery() {

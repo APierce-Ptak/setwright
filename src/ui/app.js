@@ -135,6 +135,9 @@ function connectDesktop() {
       openAny();
     } else if (command === 'restore') {
       restoreUnsavedWork(arg);
+    } else if (command === 'notice') {
+      app.message = String(arg).slice(0, 300);
+      draw();
     }
   });
 }
