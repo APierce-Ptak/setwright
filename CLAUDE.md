@@ -8,6 +8,22 @@ Read `docs/HANDOFF.md` before planning work. Read `docs/CONTRACT.md` before chan
 
 - `npm start`: preview at http://localhost:8123
 - `npm test`: engine tests. Run after every change.
+- `npm run lint`: ESLint and Prettier. Must pass before every commit.
+- `npm run e2e`: drives the real desktop app. Run before merging a branch.
+
+## Engineering standards
+
+Code is written for the people who will read and change it, not for the AI writing it. Act as a senior engineering partner: apply these by default, without being asked.
+
+- **Names say what things are.** `project`, `sceneIndex`, `selectedPieceId`, not `P`, `si`, `sel`. Single letters only for short loop counters and math.
+- **One job per function**, short enough to read on one screen. If a description needs "and", split it.
+- **Abstract and reuse.** When the same logic appears twice, make it one named function. Keep shared state in one clearly named place, changed through a few functions.
+- **Readable layout.** Lines of 100 characters or fewer (Prettier enforces this). A comment at the top of every file and above every non-obvious function, saying what it is for and why.
+- **Never copy a bad existing style to stay consistent.** Fix it, or flag it to Austin the first time it is seen.
+- **Say problems up front**, inherited or new, with the cost and a proposed fix. Do not leave them only in a notes file.
+- **Small steps.** Change one thing, run lint and tests, commit. Work on a branch; merge to `main` only when lint, unit tests and e2e pass.
+- **Work out expected results before writing them into a test.**
+- **Ask Austin about product decisions**, not about whether to do the job properly.
 
 ## Rules
 
