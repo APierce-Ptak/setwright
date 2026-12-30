@@ -22,7 +22,10 @@ async function record(out, imageFolder) {
   await run(
     async ({ w, js }) => {
       w.setSize(1200, 800);
-      w.showInactive(); // a hidden window may not draw
+      // A hidden window may not draw, so show it, but off-screen, without taking focus: the
+      // check must not pop up on the person's screen while they work.
+      w.setPosition(-4000, -4000);
+      w.showInactive();
       await new Promise(r => setTimeout(r, 500));
       const shots = await js(`(async () => {
         const { app } = await import('./ui/state.js');
