@@ -9,7 +9,7 @@
 
 ## Not started
 
-1. Electron app: windows, open and save, Windows installer, then Mac.
+1. Electron app: done for Windows except signing and an icon. Mac build not done. See HANDOFF.md, "Desktop app status".
 2. Script reading through Claude or ChatGPT, using API keys kept out of the page.
 3. PDF script import.
 4. Printable shop drawings (PDF).

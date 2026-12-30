@@ -50,7 +50,7 @@ Not tested:
 - Exports have never been opened in AutoCAD, Vectorworks, SketchUp, Rhino or Blender.
 - Script reading has only run against a simulated answer.
 - No carpenter has checked a cut list.
-- `npm start` has not been run on Windows.
+- `npm start` has not been run on Windows. The desktop app has (see below).
 
 ## Known problems
 
@@ -61,7 +61,7 @@ Not tested:
 - When several acts share a room, the "all scenes" list counts the set twice unless pieces are marked as in stock.
 - A script is limited to 40,000 characters at a time, about 25 pages.
 - Everything is boxes, so foliage and curves look stepped.
-- Work saves only in browser storage and in the project file.
+- In a browser, work saves only in browser storage. The desktop app saves real files.
 
 ## Test plays
 
@@ -88,6 +88,8 @@ All three texts are public domain in the US. Production notes come from publishe
 
 **Competitors.** Filmustage (filmustage.com) now builds a 3D set for each scene of a script, but to generate video. M Studio does something similar. Dramatify links breakdowns to sets and 3D files. None found produces a buildable cut list. That, plus the live script link, is the edge.
 
+**Setplot**, named by Austin as the big competitor: free and theater-focused, with scaled ground plans, scenery libraries, custom pieces, 3D viewing, sightline checks, set changes, lighting placement, sharing and plan exports. It overlaps heavily with the 3D and plan side. Not yet checked: whether it reads scripts, links pieces to script lines, or produces cut lists and budgets. Those would be the difference, so check them before planning features.
+
 **File formats.** Vectorworks reads DXF, DWG, OBJ, SKP and MVR. SketchUp's help lists GLB support for Pro and Studio, and DXF from Go upward. MVR is an open lighting format: a zip with GeneralSceneDescription.xml plus glTF or 3DS models (github.com/mvrdevelopment/spec). DWG and SKP are proprietary and may need licensed libraries.
 
 **AI sign-in rules, as reported in December 2026.** Anthropic does not let third-party apps sign users in with a Claude subscription; use API keys. OpenAI has a gated "Sign in with ChatGPT" program. Check both policies again before building.
@@ -96,7 +98,7 @@ All three texts are public domain in the US. Production notes come from publishe
 
 Eight workers were briefed on these and stopped before producing anything.
 
-1. **Desktop app.** Electron with context isolation and sandbox, a custom `app://` scheme because ES modules do not load from file://, strict content security policy, blocked navigation. Open, Save, Save As, atomic saves with a backup, recovery copy, unsaved-changes prompt. Windows NSIS installer first; Mac dmg from the same config. Keys in `safeStorage`, main process only.
+1. **Desktop app. Mostly done, December 29.** See "Desktop app status" below. Original brief: Electron with context isolation and sandbox, a custom `app://` scheme because ES modules do not load from file://, strict content security policy, blocked navigation. Open, Save, Save As, atomic saves with a backup, recovery copy, unsaved-changes prompt. Windows NSIS installer first; Mac dmg from the same config. Keys in `safeStorage`, main process only.
 2. **AI layer.** One `draft({provider, apiKey, relayUrl, prompt, signal})` for Claude and OpenAI, with schema-constrained answers, clear error codes, retry and cancel. Split long scripts at scene headings and keep line numbers. Relay server with license tokens and spending limits.
 3. **Script import.** PDF through pdf.js, joining wrapped lines and dropping page numbers. A strict .fdx reader with no DOM.
 4. **Shop drawings.** 11x17 PDF: scaled ground plan, one build sheet per piece, cut lists, plywood layouts, and a note that structure is not engineered.
@@ -105,6 +107,35 @@ Eight workers were briefed on these and stopped before producing anything.
 7. **Shared sets.** Count a room once when several acts use it.
 8. **Blind test.** Give a fresh AI only the output of `draftPrompt()` for each play, then score it.
 9. **Suppliers.** Real prices first, ordering later. Nothing is ever bought without a person approving it.
+
+## Desktop app status (December 29)
+
+Run it with `npm run desktop`. Build the Windows installer with `npm run dist:win`; it lands in `dist/`.
+
+| File | What it does |
+|---|---|
+| `desktop/main.mjs` | Window, menu, `app://setstage/` file server, security settings, Open/Save/Save As, unsaved-changes prompt, recovery copy. |
+| `desktop/preload.cjs` | `window.setstage`, the page's only way to reach the computer. |
+| `desktop/files.mjs` | Atomic save with `.bak` backup, size-limited reads, safe file names. Tested in `test/desktop.test.js`. |
+| `desktop/keys.mjs` | API keys encrypted with `safeStorage`. The page can set, check and clear a key; only the main process can read one. |
+
+How saving works: the page sends its project JSON to the main process after every change. The main process compares it with the last saved copy to decide whether there are unsaved changes, writes a recovery copy 1.5 seconds after a change, and asks Save / Don't save / Cancel on close. Save writes to a temporary file, then swaps it in, keeping the previous version as `name.json.bak`.
+
+Security: context isolation, sandbox, no Node in the page, content security policy, all navigation and pop-ups blocked (https links open in the normal browser), every browser permission denied except clipboard writing, every request that is not `app://` cancelled. Electron fuses turn off run-as-Node and require the packaged app files.
+
+Checked on Windows 10 with a scripted launch: the page and 3D view load, the bridge is there, `require` and `process` are not, a fetch to the internet is blocked, `app://setstage/%2e%2e/package.json` returns 404, the title shows unsaved changes. The installer builds and the packaged app starts.
+
+Not done or not checked:
+- Clicking through Open, Save, Save As, the close prompt and recovery by hand. Only the file helpers are tested automatically.
+- Running the installer itself (only the unpacked app was started).
+- Mac build. It needs a Mac to build and test.
+- Code signing. Without it, Windows SmartScreen warns on install. Needs a certificate (about $200 to $400 a year).
+- App icon. The default Electron icon is used.
+- Key entry screen. `desktop/keys.mjs` is ready, but there is no screen for it until the AI layer (item 2).
+- Script reading still says "not available in this copy". That is item 2.
+- The Google font is blocked by the security policy, so the app uses the system font. Ship the font file inside the app if the look matters.
+- Opening a project while there are unsaved changes does not ask first. Undo brings the old set back.
+- `npm audit` reports issues inside electron-builder's own packages (tar, minimatch). They are build tools and do not ship in the app.
 
 ## Open questions for Austin
 

@@ -1,7 +1,56 @@
 {
   "name": "setstage",
+  "productName": "Setstage",
   "version": "0.1.0",
+  "description": "Reads a script, drafts a stage set in 3D, and produces the cut list, paint and budget.",
   "private": true,
   "type": "module",
-  "scripts": { "start": "node serve.mjs", "test": "node --test test/*.test.js" }
+  "main": "desktop/main.mjs",
+  "scripts": {
+    "start": "node serve.mjs",
+    "desktop": "electron .",
+    "test": "node --test test/*.test.js",
+    "dist:win": "electron-builder --win",
+    "dist:mac": "electron-builder --mac"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "app.setstage.desktop",
+    "productName": "Setstage",
+    "files": [
+      "desktop/**",
+      "src/**",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.graphics-design"
+    },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableCookieEncryption": true,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true
+    }
+  }
 }

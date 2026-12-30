@@ -38,7 +38,10 @@ async function askScript(p,type){const s=S(),w=p.word,del=!type,nw=type?Object.k
 let P=sample(),editing=0,note='',si=2,sel=0,tab='script',li=0,scope='scene',hist=[],hi=-1,busy='',confirmDel=false,view={az:22,el:13,dist:430,t:[0,48,-22]},opt={work:false,grid:false,man:true};
 const S=()=>P.scenes[si],piece=()=>S().pieces.find(p=>p.id===sel);
 const fixId=()=>{ids.next=1+Math.max(0,...P.scenes.flatMap(s=>s.pieces.map(p=>p.id)))};
-const store=()=>{try{localStorage.setItem('setbuilder.v2',JSON.stringify(P))}catch{}};
+// desk is the desktop app's bridge (desktop/preload.cjs). It is missing in a browser.
+// fresh marks the next change report as the saved state: after start, open or restore.
+const desk=window.setstage;let fresh=true;
+const store=()=>{const j=JSON.stringify(P);try{localStorage.setItem('setbuilder.v2',j)}catch{}desk?.changed(j,fresh);fresh=false};
 function commit(keep,msg=''){note=msg;if(!keep)S().approved=false;hist=hist.slice(0,hi+1);hist.push(JSON.stringify(P));if(hist.length>60)hist.shift();hi=hist.length-1;store();draw()}
 function go(n){if(!hist[n])return;note='';editing=0;hi=n;P=JSON.parse(hist[n]);si=Math.min(si,P.scenes.length-1);if(!piece())sel=0;store();draw()}
 
@@ -142,14 +145,22 @@ $('panel').addEventListener('click',async e=>{const t=e.target.closest('button')
   const p=piece(),A={tests(){try{localStorage.setItem('setbuilder.prev',JSON.stringify(P))}catch{}P=clean({name:'Test plays',stage:[360,240],prices:P.prices,scenes:Object.keys(TESTS).map(testScene)});fixId();si=0;sel=0;li=0;commit(true)},back(){try{P=clean(JSON.parse(localStorage.getItem('setbuilder.prev')));localStorage.removeItem('setbuilder.prev')}catch{return}fixId();si=0;sel=0;commit(true)},live(){readScript(s.test)},undo(){go(hi-1)},edit(){editing=+d.id;draw();$('le')?.focus()},cancelEdit(){editing=0;draw()},saveLine(){const l=s.text.find(l=>l.id===editing);if(l)editLine(l,$('le').value)},goline(){tab='script';editing=0;draw();$('L'+p.line)?.scrollIntoView({block:'center'})},fix(){askScript(p,p.type)},none(){sel=0;draw();top()},same(){s.pieces.forEach(q=>{if(q.type===p.type||(/flat|door|window|arch$/.test(q.type)&&/flat|door|window|arch$/.test(p.type))){q.c1=p.c1;q.c2=p.c2}});commit()},
    copy(){const q={...p,id:ids.next++,name:(p.name+' copy').slice(0,60),x:p.x+12,z:p.z+12};s.pieces.push(q);sel=q.id;commit()},del(){if(p.word&&s.text.some(l=>has(l.t,p.word)))return askScript(p,'');s.pieces=s.pieces.filter(q=>q!==p);sel=0;commit();top()},
    addl(){s.l.push(L('Light '+(s.l.length+1),'#ffffff',.7,35,0,210,180,0,0));li=s.l.length-1;commit(s.approved)},dell(){s.l.splice(li,1);li=0;commit(s.approved)},
-   ok(){s.approved=!s.approved;commit(true)},reset(){const k=P.draft;P=sample();P.draft=k;fixId();si=0;sel=0;commit()},open(){$('file').click()},read(){readScript()},stop(){ctl?.abort()},
-   save(){give(fileName('json'),JSON.stringify(P,null,1),'application/json')},pack(){give(fileName('zip'),pack(S(),ctx()))},csv(){give(fileName('csv'),csv(scope==='all'?P.scenes:[S()],P.prices),'text/csv')},
+   ok(){s.approved=!s.approved;commit(true)},reset(){const k=P.draft;P=sample();P.draft=k;fixId();si=0;sel=0;commit()},open(){openAny()},read(){readScript()},stop(){ctl?.abort()},
+   save(){if(desk)return saveDesk(false);give(fileName('json'),JSON.stringify(P,null,1),'application/json')},pack(){give(fileName('zip'),pack(S(),ctx()))},csv(){give(fileName('csv'),csv(scope==='all'?P.scenes:[S()],P.prices),'text/csv')},
    async copycsv(){try{await navigator.clipboard.writeText(csv(scope==='all'?P.scenes:[S()],P.prices).replace(/","/g,'"\t"').replace(/"/g,''));$('msg').textContent='Copied. Paste it into a spreadsheet.'}catch{$('msg').textContent='The browser blocked copying.'}}};
   if(d.a)A[d.a]()});
 const fileName=x=>(P.name.replace(/[^\p{L}\d _-]/gu,'').trim()||'Set')+(x==='csv'?' build list':x==='zip'?' production package':x==='png'?' stage view':' project')+'.'+x;
 const say=t=>{$('tag').textContent=t;setTimeout(()=>tag(),4000)};
 async function give(filename,data,type){if(!dl)return say('Saving files is not available in this copy yet.');try{await dl.save({filename,data:data instanceof Blob?data:new Blob([data],{type})})}catch(e){say('The file was not saved.')}}
-$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(!/\.json$/i.test(f.name)){try{P.draft=scriptText(f.name,await f.text()).slice(0,60000);busy='';tab='script';store();draw();$('draft').scrollIntoView({block:'center'})}catch{busy='That script file could not be read.';draw()}return}try{P=clean(JSON.parse(await f.text()));fixId();si=0;sel=0;busy='';commit(true)}catch{busy='That file is not a set builder project.';draw()}};
+$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)openText(f.name,await f.text())};
+// A script goes into the draft box. A project replaces the set, and in the desktop app becomes the file Save writes to.
+async function openText(name,text,fromDesk){if(!/\.json$/i.test(name)){try{P.draft=scriptText(name,text).slice(0,60000);busy='';tab='script';store();draw();$('draft').scrollIntoView({block:'center'})}catch{busy='That script file could not be read.';draw()}return}try{P=clean(JSON.parse(text));fixId();si=0;sel=0;busy='';if(fromDesk){await desk.adopt();fresh=true}commit(true)}catch{busy='That file is not a set builder project.';draw()}}
+async function openAny(){if(!desk)return $('file').click();try{const f=await desk.openFile();if(f)openText(f.name,f.text,true)}catch{busy='That file could not be opened.';draw()}}
+async function saveDesk(as){try{if(await desk.saveProject(as)==='saved')say('Saved.')}catch{say('The project was not saved.')}}
+if(desk){
+  dl={async save({filename,data}){if(await desk.saveFile(filename,new Uint8Array(await data.arrayBuffer()))==='saved')say('Saved.')}};
+  desk.onMenu((cmd,arg)=>{if(cmd==='open')openAny();else if(cmd==='restore'){try{P=clean(JSON.parse(arg));fixId();si=0;sel=0;busy='';commit(true,'Unsaved work restored.')}catch{say('The unsaved work could not be restored.')}}});
+}
 async function readScript(test){const text=test?TESTS[test].rows.join('\n'):P.draft.trim(),back=S();if(!ask||busy==='read')return;if(text.length<20){busy='Paste a scene first.';return draw()}
   if(text.length>40000){busy='That script is long. Paste up to about 25 pages at a time.';return draw()}
   const rows=text.split(/\r?\n/).map(t=>t.trim()).filter(Boolean);busy='read';draw();ctl=new AbortController;const prompt=draftPrompt(rows,P.stage);
@@ -252,7 +263,7 @@ $('shot').onclick=()=>{if(!gl)return;const k=sel;sel=0;scene3d();cancelAnimation
 // ---------- start ----------
 function start(d){let ok=false;try{const j=d?.P||JSON.parse(localStorage.getItem('setbuilder.v2')||'null');if(j){P=clean(j);sel=0;ok=true}}catch{}
   if(!d){try{if(!localStorage.getItem('setbuilder.tests')){tab='score';localStorage.setItem('setbuilder.tests','1')}}catch{}}
-  if(d){si=clamp(num(d.si,0),0,P.scenes.length-1);if(R[d.tab])tab=d.tab;if(d.view)view=d.view}fixId();hist=[JSON.stringify(P)];hi=0;draw()}
+  if(d){si=clamp(num(d.si,0),0,P.scenes.length-1);if(R[d.tab])tab=d.tab;if(d.view)view=d.view}fixId();hist=[JSON.stringify(P)];hi=0;draw();if(desk){desk.changed(hist[0],true);fresh=false;desk.ready()}}
 window.claude?.hot?.snapshot?.(()=>({P,si,tab,view}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data);
 window.claude?.use?.('sample').then(s=>{ask=s;if(tab==='script')draw()}).catch(()=>{});

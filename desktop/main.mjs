@@ -1,0 +1,151 @@
+// Setstage desktop shell. Serves src/ at app://setstage/ in a locked-down window,
+// and does everything that touches the computer: files, dialogs, keys.
+import{app,BrowserWindow,Menu,dialog,ipcMain,protocol,session,shell}from'electron';
+import{readFile,unlink}from'node:fs/promises';
+import{unlinkSync}from'node:fs';
+import{join,resolve,sep,extname,basename}from'node:path';
+import{writeAtomic,readLimited,safeName,LIMIT,SAVE_EXT}from'./files.mjs';
+import*as keys from'./keys.mjs';
+
+const ORIGIN='app://setstage',DEV=!app.isPackaged,MAC=process.platform==='darwin';
+const TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.png':'image/png','.svg':'image/svg+xml'};
+// The page may load only its own files. It never reaches the internet; AI calls will go through this process.
+const CSP="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'";
+
+protocol.registerSchemesAsPrivileged([{scheme:'app',privileges:{standard:true,secure:true,supportFetchAPI:true}}]);
+
+// The project state. The page sends its project as JSON after every change.
+// baseline is the JSON as last opened or saved; anything different is unsaved.
+let win=null,path=null,pending=null,latest=null,baseline=null,timer=null,closing=false;
+const dirty=()=>latest!==null&&latest!==baseline;
+const recoveryFile=()=>join(app.getPath('userData'),'recovery.json');
+const docName=()=>path?basename(path):'Untitled';
+const title=()=>{if(!win)return;win.setTitle(docName()+(dirty()?' •':'')+' - Setstage');win.setDocumentEdited?.(dirty())};
+const suggested=()=>{let n='Untitled';try{n=String(JSON.parse(latest).name||n)}catch{}return safeName(n+' project.json','Untitled project.json')};
+
+// ---------- serving the page ----------
+const missing=()=>new Response('Not found',{status:404});
+async function serve(req){
+  const u=new URL(req.url);if(u.host!=='setstage')return missing();
+  const root=join(app.getAppPath(),'src');let f;
+  try{f=resolve(root,'.'+decodeURIComponent(u.pathname==='/'?'/index.html':u.pathname))}catch{return missing()}
+  if(!f.startsWith(root+sep))return missing();
+  try{return new Response(await readFile(f),{headers:{'content-type':TYPES[extname(f)]||'application/octet-stream','content-security-policy':CSP,'x-content-type-options':'nosniff'}})}catch{return missing()}
+}
+
+// ---------- saving ----------
+async function saveProject(as=false){
+  if(latest===null)return'canceled';
+  let p=path;
+  if(as||!p){
+    const r=await dialog.showSaveDialog(win,{defaultPath:p||join(app.getPath('documents'),suggested()),filters:[{name:'Setstage project',extensions:['json']}]});
+    if(r.canceled||!r.filePath)return'canceled';p=r.filePath;
+  }
+  const snap=latest;
+  await writeAtomic(p,JSON.stringify(JSON.parse(snap),null,1));
+  path=p;baseline=snap;dropRecovery();title();return'saved';
+}
+const menuSave=as=>saveProject(as).catch(e=>dialog.showErrorBox('Not saved','The project was not saved. '+e.message));
+
+async function saveFile(name,bytes){
+  if(!(bytes instanceof Uint8Array)||bytes.length>LIMIT)throw Error('Nothing to save.');
+  name=safeName(name,'Setstage file');const ext=extname(name).slice(1).toLowerCase();
+  if(!SAVE_EXT.includes(ext))throw Error('That kind of file is not allowed.');
+  const r=await dialog.showSaveDialog(win,{defaultPath:join(app.getPath('documents'),name),filters:[{name:ext.toUpperCase()+' file',extensions:[ext]}]});
+  if(r.canceled||!r.filePath)return'canceled';
+  await writeAtomic(r.filePath,bytes,{backup:false});return'saved';
+}
+
+async function openFile(){
+  const r=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'Projects and scripts',extensions:['json','fdx','fountain','txt']}]});
+  if(r.canceled||!r.filePaths[0])return null;
+  const p=r.filePaths[0],text=await readLimited(p,20*1024*1024);
+  pending=/\.json$/i.test(p)?p:null;
+  return{name:basename(p),text};
+}
+
+// ---------- recovery copy, written a moment after each unsaved change ----------
+function schedule(){
+  clearTimeout(timer);if(!dirty())return dropRecovery();
+  timer=setTimeout(()=>writeAtomic(recoveryFile(),JSON.stringify({path,json:latest,time:Date.now()}),{backup:false}).catch(()=>{}),1500);
+}
+function dropRecovery(){clearTimeout(timer);unlink(recoveryFile()).catch(()=>{})}
+function dropRecoverySync(){clearTimeout(timer);try{unlinkSync(recoveryFile())}catch{}}
+async function offerRecovery(){
+  let r;try{r=JSON.parse(await readLimited(recoveryFile()))}catch{return}
+  if(typeof r?.json!=='string')return dropRecovery();
+  const when=Number.isFinite(r.time)?new Date(r.time).toLocaleString():'your last session';
+  const{response}=await dialog.showMessageBox(win,{type:'question',buttons:['Restore','Discard'],defaultId:0,cancelId:1,message:'Setstage closed before your changes were saved.',detail:'Restore the work from '+when+'?'});
+  if(response!==0)return dropRecovery();
+  path=typeof r.path==='string'?r.path:null;baseline=null;
+  win.webContents.send('menu','restore',r.json);
+}
+
+// ---------- messages from the page: only from our own page in our own window ----------
+const ours=e=>e.sender===win?.webContents&&String(e.senderFrame?.url).startsWith(ORIGIN+'/');
+const handle=(ch,fn)=>ipcMain.handle(ch,(e,...a)=>{if(!ours(e))throw Error('denied');return fn(...a)});
+const listen=(ch,fn)=>ipcMain.on(ch,(e,...a)=>{if(ours(e))fn(...a)});
+handle('file:save',saveFile);
+handle('project:open',openFile);
+handle('project:adopt',()=>{path=pending;pending=null;title()});
+handle('project:save',as=>saveProject(!!as));
+handle('keys:set',keys.set);handle('keys:has',keys.has);handle('keys:clear',keys.clear);
+listen('project:changed',(json,fresh)=>{if(typeof json!=='string'||json.length>LIMIT)return;latest=json;if(fresh)baseline=json;title();schedule()});
+listen('app:ready',()=>offerRecovery());
+
+// ---------- window and menu ----------
+function createWindow(){
+  win=new BrowserWindow({width:1400,height:900,minWidth:800,minHeight:560,title:'Setstage',backgroundColor:'#1d1c1c',show:false,
+    webPreferences:{preload:join(import.meta.dirname,'preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true,spellcheck:false,devTools:DEV}});
+  win.once('ready-to-show',()=>win.show());
+  win.on('page-title-updated',e=>e.preventDefault()); // the title shows the file name, not the page's own title
+  win.on('close',e=>{
+    if(closing)return;
+    if(!dirty()){dropRecoverySync();return}
+    e.preventDefault();
+    dialog.showMessageBox(win,{type:'warning',buttons:['Save',"Don't save",'Cancel'],defaultId:0,cancelId:2,message:'Save changes to '+docName()+'?',detail:"If you don't save, your changes since the last save are lost."}).then(async({response})=>{
+      if(response===2)return;
+      if(response===0){try{if(await saveProject()!=='saved')return}catch(err){dialog.showErrorBox('Not saved','The project was not saved. '+err.message);return}}
+      dropRecoverySync();closing=true;win.close();
+    });
+  });
+  win.on('closed',()=>{win=null;closing=false;latest=baseline=path=null});
+  win.loadURL(ORIGIN+'/index.html');
+}
+
+function buildMenu(){
+  const send=c=>win?.webContents.send('menu',c);
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    ...(MAC?[{role:'appMenu'}]:[]),
+    {label:'File',submenu:[
+      {label:'Open…',accelerator:'CmdOrCtrl+O',click:()=>send('open')},
+      {label:'Save',accelerator:'CmdOrCtrl+S',click:()=>menuSave(false)},
+      {label:'Save As…',accelerator:'CmdOrCtrl+Shift+S',click:()=>menuSave(true)},
+      {type:'separator'},MAC?{role:'close'}:{role:'quit',label:'Exit'}]},
+    // No undo or redo here: Ctrl+Z belongs to the set's own undo.
+    {label:'Edit',submenu:[{role:'cut'},{role:'copy'},{role:'paste'},{role:'selectAll'}]},
+    {label:'View',submenu:[{role:'resetZoom'},{role:'zoomIn'},{role:'zoomOut'},{type:'separator'},{role:'togglefullscreen'},...(DEV?[{type:'separator'},{role:'reload'},{role:'toggleDevTools'}]:[])]},
+  ]));
+}
+
+if(!app.requestSingleInstanceLock())app.quit();
+else{
+  app.on('second-instance',()=>{if(win){if(win.isMinimized())win.restore();win.focus()}});
+  // No navigation, no pop-up windows, no embedded pages. Web links open in the normal browser.
+  app.on('web-contents-created',(_,wc)=>{
+    wc.on('will-navigate',e=>e.preventDefault());wc.on('will-redirect',e=>e.preventDefault());
+    wc.on('will-attach-webview',e=>e.preventDefault());
+    wc.setWindowOpenHandler(({url})=>{if(/^https:\/\//i.test(url))shell.openExternal(url);return{action:'deny'}});
+  });
+  app.whenReady().then(()=>{
+    const s=session.defaultSession;
+    // Deny every browser permission except writing to the clipboard ("Copy for a spreadsheet").
+    const okPerm=p=>p==='clipboard-sanitized-write';
+    s.setPermissionRequestHandler((_,p,cb)=>cb(okPerm(p)));s.setPermissionCheckHandler((_,p)=>okPerm(p));
+    s.webRequest.onBeforeRequest((d,cb)=>cb({cancel:!/^(app|devtools|blob|data):/i.test(d.url)}));
+    protocol.handle('app',serve);
+    buildMenu();createWindow();
+    app.on('activate',()=>{if(!win)createWindow()});
+  });
+  app.on('window-all-closed',()=>app.quit());
+}
