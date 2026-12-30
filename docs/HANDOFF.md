@@ -158,6 +158,22 @@ Not tested:
 
 Next steps toward Austin's focus: a sourced period style library that the AI picks from instead of inventing colors, hand props linked to script lines with a props list, then Three.js for wallpaper, wood grain and moldings.
 
+## Period test (December 29)
+
+Question it answers: how much period detail can the AI get right from a script alone, and so how much a period style library is needed.
+
+- `npm run period-test` asks the AI for a "period brief" of each test play (setting, walls, wallpaper, wood, lighting, paint, furniture, build). It runs each play 3 times by default and scores every answer. Options: `-- --runs 5`, `-- --provider openai`, `-- --practice` (made-up answers, free, not added to the history).
+- It uses the key saved in the app (it reads the app's settings folder) and never prints it.
+- Output: `bench/period/<date>-<provider>/report.html` (scores, misses, every brief), `review.csv` (one row per detail with blank Verdict and Notes columns for a set designer), `results.json`. Each real run adds a line to `bench/period/history.csv`.
+- Code: prompt, schema, answer key and scorer in `src/engine/period.js`. Report in `desktop/period-report.mjs`. Runner in `desktop/period-test.mjs`. Tests in `test/period.test.js`.
+- Scoring: 10 or 11 checks per play. Context (year, country, class), period facts (light sources, anachronisms), script use (stove, basket chairs, stools, real line numbers), and specificity (three or more paint colors with a stated basis, no vague filler). "Must not mention" checks ignore denials ("no electric light") and fail when the AI said nothing.
+
+Rules for the improve-and-rerun loop:
+1. Run, read the misses in report.html, change `periodPrompt`, raise `PERIOD_PROMPT_VERSION`, rerun. Compare in history.csv.
+2. Never change `PERIOD_KEY` to raise a score (CLAUDE.md). A key change needs Austin's approval and a new `PERIOD_KEY_VERSION`.
+3. The key was drafted by Claude and not checked by a designer. Get one to look over the key and a review.csv.
+4. Three famous plays are easy, because the AI knows them by title. Tuning the prompt on them risks overfitting. Add an unseen script (a new one, or one with the title removed) before trusting a gain.
+
 ## Open questions for Austin
 
 - Theater, film/TV, or both?

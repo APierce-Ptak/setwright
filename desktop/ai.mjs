@@ -26,9 +26,9 @@ function why(e,SDK,signal){
   return new AIError('failed',String(e?.message||e));
 }
 
-const answer=text=>{let j;try{j=JSON.parse(text)}catch{throw new AIError('bad_answer')}if(!j||!Array.isArray(j.scenes))throw new AIError('bad_answer');return j};
+const answer=text=>{let j;try{j=JSON.parse(text)}catch{throw new AIError('bad_answer')}if(!j||typeof j!=='object')throw new AIError('bad_answer');return j};
 
-async function claude({apiKey,prompt,signal,baseURL}){
+async function claude({apiKey,prompt,schema,signal,baseURL}){
   // The SDK retries rate limits, overloads and dropped connections itself.
   const client=new Anthropic({apiKey,baseURL,maxRetries:3});
   for(let attempt=0;attempt<2;attempt++){
@@ -39,7 +39,7 @@ async function claude({apiKey,prompt,signal,baseURL}){
       const stream=client.beta.messages.stream({
         model:MODELS.anthropic,max_tokens:64000,
         betas:['server-side-fallback-2026-07-01'],fallbacks:'default',
-        output_config:{effort:'high',format:{type:'json_schema',schema:draftSchema()}},
+        output_config:{effort:'high',format:{type:'json_schema',schema}},
         messages:[{role:'user',content:prompt}],
       },{signal});
       msg=await stream.finalMessage();
@@ -52,13 +52,13 @@ async function claude({apiKey,prompt,signal,baseURL}){
   throw new AIError('bad_answer');
 }
 
-async function chatgpt({apiKey,prompt,signal,baseURL}){
+async function chatgpt({apiKey,prompt,schema,name,signal,baseURL}){
   const client=new OpenAI({apiKey,baseURL,maxRetries:3});
   let r;
   try{
     r=await client.responses.create({
       model:MODELS.openai,input:prompt,
-      text:{format:{type:'json_schema',name:'set_draft',schema:draftSchema(),strict:true}},
+      text:{format:{type:'json_schema',name,schema,strict:true}},
     },{signal});
   }catch(e){throw why(e,OpenAI,signal)}
   if(r.status==='incomplete')throw new AIError(r.incomplete_details?.reason==='content_filter'?'refused':'too_long');
@@ -66,16 +66,23 @@ async function chatgpt({apiKey,prompt,signal,baseURL}){
   return answer(r.output_text);
 }
 
+// One schema-constrained request. Used by draft() and by the period test (desktop/period-test.mjs).
+export function askJSON({provider,apiKey,prompt,schema,name='answer',signal,baseURL}){
+  if(!PROVIDERS.includes(provider))throw new AIError('bad_request','Unknown AI service.');
+  return(provider==='anthropic'?claude:chatgpt)({apiKey,prompt,schema,name,signal,baseURL});
+}
+
 // Read a whole script, in parts if it is long. Line numbers stay those of the whole script,
 // so the page can link every piece to its line. progress(part, parts) is called before each part.
 export async function draft({provider,apiKey,rows,stage,signal,progress,baseURL}){
   if(!PROVIDERS.includes(provider))throw new AIError('bad_request','Unknown AI service.');
   if(!apiKey)throw new AIError('no_key');
-  const parts=splitScript(rows,PART_CHARS),out={name:'',scenes:[]},ask=provider==='anthropic'?claude:chatgpt;
+  const parts=splitScript(rows,PART_CHARS),out={name:'',scenes:[]},schema=draftSchema();
   for(const[i,p]of parts.entries()){
     if(signal?.aborted)throw new AIError('canceled');
     progress?.(i+1,parts.length);
-    const j=await ask({apiKey,prompt:draftPrompt(p.rows,stage,p.start),signal,baseURL});
+    const j=await askJSON({provider,apiKey,prompt:draftPrompt(p.rows,stage,p.start),schema,name:'set_draft',signal,baseURL});
+    if(!Array.isArray(j.scenes))throw new AIError('bad_answer');
     if(!out.name&&typeof j.name==='string')out.name=j.name;
     out.scenes.push(...j.scenes);
   }

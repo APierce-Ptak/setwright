@@ -14,6 +14,7 @@ Drafting sets from your own script and saving files work only in the desktop app
 
 - `npm install` once, then `npm run desktop` to run it.
 - `npm run dist:win` builds the Windows installer into `dist/`.
+- `npm run period-test` checks how much period detail the AI gets right on the three test plays. See docs/HANDOFF.md, "Period test". Add `-- --practice` for a free dry run.
 - To draft sets from a script, open the Script tab, choose Claude or ChatGPT under "AI service", and paste an API key. Claude keys come from platform.claude.com; OpenAI keys come from platform.openai.com. Reading a script is billed to that account.
 
 Run `npm test` to check the engine.
