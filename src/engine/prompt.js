@@ -3,6 +3,7 @@
 // clean() still checks every value of the answer. No DOM.
 import { TYPES } from './parts.js';
 import { LIGHTING_MOODS } from './sample.js';
+import { HEADING } from './script.js';
 
 // The prompt for drafting a set. rows: script lines; stage: [width, depth] in inches; start: the
 // line number of rows[0], so a long script read in parts keeps its real line numbers.
@@ -116,9 +117,6 @@ export function draftSchema() {
   });
   return object({ name: string, scenes: { type: 'array', items: scene } });
 }
-
-// A line that starts a scene: ACT, SCENE, INT., EXT., INT/EXT or I/E.
-export const HEADING = /^(act\b|scene\b|int\.|ext\.|int\/ext|i\/e\b)/i;
 
 // Split a long script into parts of at most maxCharacters, cutting at the last scene heading
 // before the limit where there is one. Returns [{ start, rows }], start being the line number of

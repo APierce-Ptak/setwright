@@ -1,258 +1,302 @@
-// Script files in: Final Draft (.fdx), Fountain and plain text. No DOM, so it runs anywhere.
-// Imported files are hostile data: the XML reader is strict, bounded, and refuses document type
-// declarations.
+// Script files in: Final Draft (.fdx), Fountain, plain text, and the text of a PDF. Imported files
+// are hostile data: the XML reader is strict and bounded and refuses document type declarations
+// (which can read local files or expand without limit). No DOM, so it runs anywhere.
 
-const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
-const decode = s =>
-  s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, e) => {
-    if (e[0] === '#') {
-      const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
-      return n > 0 && n < 0x110000 && !(n >= 0xd800 && n < 0xe000) ? String.fromCodePoint(n) : '';
+// A line that starts a scene: ACT, SCENE, INT., EXT., INT/EXT or I/E.
+export const HEADING = /^(act\b|scene\b|int\.|ext\.|int\/ext|i\/e\b)/i;
+
+// ---------- XML ----------
+
+const NAMED_ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+const MAX_XML_LENGTH = 20 * 1024 * 1024;
+
+// Text with its entities (&amp; &#8212; &#x41;) turned into characters. A number that is not a
+// valid character becomes nothing; an unknown name is refused.
+const decodeEntities = text =>
+  text.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (match, entity) => {
+    if (entity[0] === '#') {
+      const hex = entity[1] === 'x' || entity[1] === 'X';
+      const code = hex ? parseInt(entity.slice(2), 16) : parseInt(entity.slice(1), 10);
+      const valid = code > 0 && code < 0x110000 && !(code >= 0xd800 && code < 0xe000);
+      return valid ? String.fromCodePoint(code) : '';
     }
-    if (Object.hasOwn(ENT, e)) return ENT[e];
-    throw Error('xml: unknown entity &' + e + ';');
+    if (Object.hasOwn(NAMED_ENTITIES, entity)) return NAMED_ENTITIES[entity];
+    throw Error('xml: unknown entity &' + entity + ';');
   });
 
-// A small XML reader: elements, attributes, text, CDATA and comments. Returns the root element as
-// {name, attrs, kids:[element or string]}. Throws on anything malformed.
-export function readXml(src, { maxNodes = 500000, maxDepth = 64 } = {}) {
-  if (typeof src !== 'string') throw Error('xml: not text');
-  if (src.length > 20 * 1024 * 1024) throw Error('xml: too large');
-  let i = 0,
-    nodes = 0;
-  const root = { name: '', attrs: {}, kids: [] },
-    stack = [root];
-  const top = () => stack[stack.length - 1];
-  while (i < src.length) {
-    const lt = src.indexOf('<', i);
-    if (lt < 0) {
-      if (src.slice(i).trim()) throw Error('xml: text after the root');
+// A small XML reader: elements, attributes, text, CDATA and comments, nothing else. Returns the
+// root element as { name, attrs, kids: [element or string] }. Throws on anything malformed, too
+// large, too deep or with too many elements.
+export function readXml(source, { maxNodes = 500000, maxDepth = 64 } = {}) {
+  if (typeof source !== 'string') throw Error('xml: not text');
+  if (source.length > MAX_XML_LENGTH) throw Error('xml: too large');
+  let at = 0;
+  let elements = 0;
+  const root = { name: '', attrs: {}, kids: [] };
+  const open = [root]; // the elements not yet closed, innermost last
+  const current = () => open[open.length - 1];
+  while (at < source.length) {
+    const tagStart = source.indexOf('<', at);
+    if (tagStart < 0) {
+      if (source.slice(at).trim()) throw Error('xml: text after the root');
       break;
     }
-    if (lt > i) {
-      const t = src.slice(i, lt);
-      if (stack.length > 1) top().kids.push(decode(t));
-      else if (t.trim()) throw Error('xml: text outside the root');
+    if (tagStart > at) {
+      const text = source.slice(at, tagStart);
+      if (open.length > 1) current().kids.push(decodeEntities(text));
+      else if (text.trim()) throw Error('xml: text outside the root');
     }
-    if (src.startsWith('<!--', lt)) {
-      const e = src.indexOf('-->', lt + 4);
-      if (e < 0) throw Error('xml: open comment');
-      i = e + 3;
+    if (source.startsWith('<!--', tagStart)) {
+      const end = source.indexOf('-->', tagStart + 4);
+      if (end < 0) throw Error('xml: open comment');
+      at = end + 3;
       continue;
     }
-    if (src.startsWith('<![CDATA[', lt)) {
-      const e = src.indexOf(']]>', lt + 9);
-      if (e < 0 || stack.length < 2) throw Error('xml: bad CDATA');
-      top().kids.push(src.slice(lt + 9, e));
-      i = e + 3;
+    if (source.startsWith('<![CDATA[', tagStart)) {
+      const end = source.indexOf(']]>', tagStart + 9);
+      if (end < 0 || open.length < 2) throw Error('xml: bad CDATA');
+      current().kids.push(source.slice(tagStart + 9, end));
+      at = end + 3;
       continue;
     }
-    if (src.startsWith('<?', lt)) {
-      const e = src.indexOf('?>', lt + 2);
-      if (e < 0) throw Error('xml: open declaration');
-      i = e + 2;
+    if (source.startsWith('<?', tagStart)) {
+      const end = source.indexOf('?>', tagStart + 2);
+      if (end < 0) throw Error('xml: open declaration');
+      at = end + 2;
       continue;
     }
-    if (src.startsWith('<!', lt)) throw Error('xml: document type declarations are not allowed');
-    const gt = src.indexOf('>', lt);
-    if (gt < 0) throw Error('xml: open tag');
-    const body = src.slice(lt + 1, gt);
-    if (body[0] === '/') {
-      const name = body.slice(1).trim(),
-        el = stack.pop();
-      if (!el || el === root || el.name !== name) throw Error('xml: mismatched </' + name + '>');
-      i = gt + 1;
+    if (source.startsWith('<!', tagStart))
+      throw Error('xml: document type declarations are not allowed');
+    const tagEnd = source.indexOf('>', tagStart);
+    if (tagEnd < 0) throw Error('xml: open tag');
+    const tag = source.slice(tagStart + 1, tagEnd);
+    at = tagEnd + 1;
+    if (tag[0] === '/') {
+      const name = tag.slice(1).trim();
+      const closing = open.pop();
+      if (!closing || closing === root || closing.name !== name)
+        throw Error('xml: mismatched </' + name + '>');
       continue;
     }
-    const self = body.endsWith('/'),
-      m = /^([A-Za-z_][\w.:-]*)([\s\S]*?)\/?$/.exec(body);
-    if (!m) throw Error('xml: bad tag');
-    const attrs = {},
-      re = /\s*([A-Za-z_][\w.:-]*)\s*=\s*("([^"]*)"|'([^']*)')/gy;
-    let rest = m[2],
-      k = 0,
-      a;
-    re.lastIndex = 0;
-    while ((a = re.exec(rest))) {
-      attrs[a[1]] = decode(a[3] ?? a[4]);
-      k = re.lastIndex;
+    const element = parseStartTag(tag);
+    if (++elements > maxNodes) throw Error('xml: too many elements');
+    if (open.length === 1 && root.kids.length) throw Error('xml: two roots');
+    current().kids.push(element);
+    if (!tag.endsWith('/')) {
+      open.push(element);
+      if (open.length > maxDepth + 1) throw Error('xml: nested too deeply');
     }
-    if (rest.slice(k).trim()) throw Error('xml: bad attributes');
-    if (++nodes > maxNodes) throw Error('xml: too many elements');
-    const el = { name: m[1], attrs, kids: [] };
-    if (stack.length === 1 && root.kids.length) throw Error('xml: two roots');
-    top().kids.push(el);
-    if (!self) {
-      stack.push(el);
-      if (stack.length > maxDepth + 1) throw Error('xml: nested too deeply');
-    }
-    i = gt + 1;
   }
-  if (stack.length !== 1) throw Error('xml: unclosed <' + top().name + '>');
+  if (open.length !== 1) throw Error('xml: unclosed <' + current().name + '>');
   if (!root.kids.length) throw Error('xml: empty');
   return root.kids[0];
 }
-const kids = (el, name) => el.kids.filter(k => typeof k === 'object' && k.name === name);
-const textOf = el => el.kids.map(k => (typeof k === 'string' ? k : textOf(k))).join('');
 
-// Final Draft to script lines: scene headings in capitals with a blank line before,
-// "NAME: dialogue" for each speech (parentheticals included), everything else as written.
-export function fdxText(src) {
-  const fd = readXml(src);
-  if (fd.name !== 'FinalDraft') throw Error('fdx: not a Final Draft file');
-  const content = kids(fd, 'Content')[0];
-  if (!content) throw Error('fdx: no content');
-  const c = kids(content, 'Paragraph').map(p => ({
-      k: p.attrs.Type || '',
-      t: kids(p, 'Text').map(textOf).join('').trim(),
-    })),
-    out = [];
-  for (let i = 0; i < c.length; i++) {
-    if (!c[i].t) continue;
-    if (c[i].k === 'Character') {
-      let l = c[i].t + ':';
-      while (c[i + 1] && /^(Dialogue|Parenthetical)$/.test(c[i + 1].k)) l += ' ' + c[++i].t;
-      out.push(l);
-    } else out.push(c[i].k === 'Scene Heading' ? '\n' + c[i].t.toUpperCase() : c[i].t);
+// <Name attr="value" other='value'> (or ending in />), without the angle brackets.
+function parseStartTag(tag) {
+  const match = /^([A-Za-z_][\w.:-]*)([\s\S]*?)\/?$/.exec(tag);
+  if (!match) throw Error('xml: bad tag');
+  const attrs = {};
+  const attribute = /\s*([A-Za-z_][\w.:-]*)\s*=\s*("([^"]*)"|'([^']*)')/gy;
+  const rest = match[2];
+  let parsedTo = 0;
+  let found;
+  attribute.lastIndex = 0;
+  while ((found = attribute.exec(rest))) {
+    attrs[found[1]] = decodeEntities(found[3] ?? found[4]);
+    parsedTo = attribute.lastIndex;
   }
-  if (!out.length) throw Error('fdx: empty');
-  return out.join('\n').trim();
+  if (rest.slice(parsedTo).trim()) throw Error('xml: bad attributes');
+  return { name: match[1], attrs, kids: [] };
+}
+
+const childElements = (element, name) =>
+  element.kids.filter(kid => typeof kid === 'object' && kid.name === name);
+const textOf = element =>
+  element.kids.map(kid => (typeof kid === 'string' ? kid : textOf(kid))).join('');
+
+// ---------- Final Draft ----------
+
+// Final Draft to script lines: scene headings in capitals with a blank line before, "NAME:
+// dialogue" for each speech (parentheticals included), everything else as written. The title page
+// is left out.
+export function fdxText(source) {
+  const document = readXml(source);
+  if (document.name !== 'FinalDraft') throw Error('fdx: not a Final Draft file');
+  const content = childElements(document, 'Content')[0];
+  if (!content) throw Error('fdx: no content');
+  const paragraphs = childElements(content, 'Paragraph').map(paragraph => ({
+    kind: paragraph.attrs.Type || '',
+    text: childElements(paragraph, 'Text').map(textOf).join('').trim(),
+  }));
+  const lines = [];
+  for (let i = 0; i < paragraphs.length; i++) {
+    const { kind, text } = paragraphs[i];
+    if (!text) continue;
+    if (kind === 'Character') {
+      let speech = text + ':';
+      while (paragraphs[i + 1] && /^(Dialogue|Parenthetical)$/.test(paragraphs[i + 1].kind))
+        speech += ' ' + paragraphs[++i].text;
+      lines.push(speech);
+    } else lines.push(kind === 'Scene Heading' ? '\n' + text.toUpperCase() : text);
+  }
+  if (!lines.length) throw Error('fdx: empty');
+  return lines.join('\n').trim();
 }
 
 // Any script file as text. Fountain and plain text are already lines.
-export function scriptText(name, t) {
-  return /\.fdx$/i.test(name) ? fdxText(t) : t;
+export function scriptText(name, text) {
+  return /\.fdx$/i.test(name) ? fdxText(text) : text;
 }
 
-// ---------- PDF scripts ----------
-// pdf.js (desktop/pdf.mjs) gives each page as text pieces with positions: {str, x, y, w, h}, y up
-// from the bottom.
-// pdfLayout() rebuilds script lines: wrapped lines joined, page numbers and "(CONTINUED)" marks
-// dropped,
-// scene headings set apart, and a character cue followed by speech turned into "NAME: speech".
-const HEAD = /^(int\.|ext\.|int\/ext|i\/e\b|act\b|scene\b)/i;
-const FURNITURE =
+// ---------- PDF ----------
+// pdf.js (desktop/pdf.mjs) gives each page as text pieces with positions: { str, x, y, w, h }, y
+// up from the bottom. pdfLayout() rebuilds script lines: wrapped lines joined, page numbers and
+// "(CONTINUED)" marks dropped, scene headings set apart, and a character cue followed by speech
+// turned into "NAME: speech".
+
+// Page numbers, (CONTINUED), (MORE) and the like.
+const PAGE_FURNITURE =
   /^(\d{1,4}\.?|page \d+( of \d+)?|\(?continued\)?:?|\(more\)|cont(inued|'d)\.?|\d+\s*\(continued\))$/i;
-const cueName = t => {
-  const s = t.replace(/\s*\((cont'?d|continued|v\.o\.|o\.s\.|o\.c\.)\)\s*$/i, '').trim();
-  return s.length >= 2 &&
-    s.length <= 40 &&
-    /[A-Z]/.test(s) &&
-    s === s.toUpperCase() &&
-    !/[.!?:]$/.test(s) &&
-    !HEAD.test(s) &&
-    /^[A-Z][A-Z0-9 .'&-]*$/.test(s)
-    ? s
-    : '';
+const SPEECH_GAP = 1.5; // a gap over this many line spaces starts a new paragraph
+
+// The character's name if the line is a cue ("EDITH", "EDITH (CONT'D)"), else ''.
+const cueName = text => {
+  const name = text.replace(/\s*\((cont'?d|continued|v\.o\.|o\.s\.|o\.c\.)\)\s*$/i, '').trim();
+  const looksLikeName =
+    name.length >= 2 &&
+    name.length <= 40 &&
+    /[A-Z]/.test(name) &&
+    name === name.toUpperCase() &&
+    !/[.!?:]$/.test(name) &&
+    !HEADING.test(name) &&
+    /^[A-Z][A-Z0-9 .'&-]*$/.test(name);
+  return looksLikeName ? name : '';
 };
 
-// One page's pieces as lines, top to bottom: {t, x, y, h}.
+// One page's pieces as lines, top to bottom: { t, x, y, h }. Pieces at about the same height are
+// one line; a gap wider than a little of the text height becomes a space.
 function pageLines(items) {
-  const it = items
+  const pieces = items
     .filter(
-      q =>
-        q &&
-        typeof q.str === 'string' &&
-        q.str.trim() &&
-        Number.isFinite(q.x) &&
-        Number.isFinite(q.y),
+      piece =>
+        piece &&
+        typeof piece.str === 'string' &&
+        piece.str.trim() &&
+        Number.isFinite(piece.x) &&
+        Number.isFinite(piece.y),
     )
-    .map(q => ({
-      ...q,
-      h: q.h > 0 ? q.h : 10,
-      w: q.w > 0 ? q.w : q.str.length * (q.h || 10) * 0.5,
+    .map(piece => ({
+      ...piece,
+      h: piece.h > 0 ? piece.h : 10,
+      w: piece.w > 0 ? piece.w : piece.str.length * (piece.h || 10) * 0.5,
     }));
-  it.sort((a, b) => b.y - a.y || a.x - b.x);
+  pieces.sort((a, b) => b.y - a.y || a.x - b.x);
   const lines = [];
-  for (const q of it) {
-    const l = lines.find(l => Math.abs(l.y - q.y) <= Math.max(l.h, q.h) * 0.45);
-    if (l) l.items.push(q);
-    else lines.push({ y: q.y, h: q.h, items: [q] });
+  for (const piece of pieces) {
+    const line = lines.find(l => Math.abs(l.y - piece.y) <= Math.max(l.h, piece.h) * 0.45);
+    if (line) line.items.push(piece);
+    else lines.push({ y: piece.y, h: piece.h, items: [piece] });
   }
   return lines
     .sort((a, b) => b.y - a.y)
-    .map(l => {
-      l.items.sort((a, b) => a.x - b.x);
-      let t = '',
-        end = null;
-      for (const q of l.items) {
-        if (end !== null && q.x - end > q.h * 0.15 && !t.endsWith(' ') && !q.str.startsWith(' '))
-          t += ' ';
-        t += q.str;
-        end = q.x + q.w;
+    .map(line => {
+      line.items.sort((a, b) => a.x - b.x);
+      let text = '';
+      let end = null;
+      for (const piece of line.items) {
+        const gap = end !== null && piece.x - end > piece.h * 0.15;
+        if (gap && !text.endsWith(' ') && !piece.str.startsWith(' ')) text += ' ';
+        text += piece.str;
+        end = piece.x + piece.w;
       }
-      return { t: t.replace(/\s+/g, ' ').trim(), x: l.items[0].x, y: l.y, h: l.h };
+      return { t: text.replace(/\s+/g, ' ').trim(), x: line.items[0].x, y: line.y, h: line.h };
     })
-    .filter(l => l.t);
+    .filter(line => line.t);
+}
+
+// A line that repeats at the top or bottom of most pages (60%, with 3 or more pages) is a running
+// header or footer. Numbers count as the same, so "Page 3" matches "Page 4".
+function runningHeadersAndFooters(pages) {
+  const atEdge = new Map();
+  for (const lines of pages)
+    for (const line of [lines[0], lines[lines.length - 1]])
+      if (line) {
+        const key = line.t.replace(/\d+/g, '#');
+        atEdge.set(key, (atEdge.get(key) || 0) + 1);
+      }
+  return new Set(
+    [...atEdge]
+      .filter(([, count]) => pages.length >= 3 && count >= pages.length * 0.6)
+      .map(([key]) => key),
+  );
+}
+
+// Single line spacing across the whole script: the tight end of the gaps between lines, since
+// scripts double-space between blocks.
+function lineSpacing(pages) {
+  const gaps = pages
+    .flatMap(lines => lines.slice(1).map((line, i) => lines[i].y - line.y))
+    .filter(gap => gap > 0)
+    .sort((a, b) => a - b);
+  return gaps[Math.floor(gaps.length / 4)] || 12;
 }
 
 export function pdfLayout(pages, { maxPages = 400 } = {}) {
-  const P = (Array.isArray(pages) ? pages : [])
+  const pageList = (Array.isArray(pages) ? pages : [])
     .slice(0, maxPages)
-    .map(p => pageLines(Array.isArray(p) ? p : []));
-  // A line that repeats at the top or bottom of most pages is a running header or footer.
-  const edge = new Map();
-  for (const ls of P)
-    for (const l of [ls[0], ls[ls.length - 1]])
-      if (l) {
-        const k = l.t.replace(/\d+/g, '#');
-        edge.set(k, (edge.get(k) || 0) + 1);
-      }
-  const running = new Set(
-    [...edge].filter(([, n]) => P.length >= 3 && n >= P.length * 0.6).map(([k]) => k),
-  );
-  // Single line spacing, across the whole script: the tight end of the gaps, since scripts
-  // double-space between blocks.
-  const gaps = P.flatMap(ls => ls.slice(1).map((l, i) => ls[i].y - l.y))
-      .filter(g => g > 0)
-      .sort((a, b) => a - b),
-    step = gaps[Math.floor(gaps.length / 4)] || 12;
+    .map(page => pageLines(Array.isArray(page) ? page : []));
+  const running = runningHeadersAndFooters(pageList);
+  const step = lineSpacing(pageList);
   const out = [];
-  let cur = null,
-    speech = false;
-  for (const ls0 of P) {
-    const ls = ls0.filter(l => !FURNITURE.test(l.t) && !running.has(l.t.replace(/\d+/g, '#')));
-    ls.forEach((l, i) => {
-      const big = i === 0 || ls[i - 1].y - l.y > step * 1.5;
-      if (HEAD.test(l.t)) {
-        out.push('\n' + l.t.toUpperCase());
-        cur = null;
-        speech = false;
+  let paragraph = null; // the paragraph or speech being built
+  let speaking = false; // whether that paragraph is a speech
+  for (const allLines of pageList) {
+    const lines = allLines.filter(
+      line => !PAGE_FURNITURE.test(line.t) && !running.has(line.t.replace(/\d+/g, '#')),
+    );
+    lines.forEach((line, i) => {
+      const newParagraph = i === 0 || lines[i - 1].y - line.y > step * SPEECH_GAP;
+      if (HEADING.test(line.t)) {
+        out.push('\n' + line.t.toUpperCase());
+        paragraph = null;
+        speaking = false;
         return;
       }
-      const name = cueName(l.t),
-        next = ls[i + 1];
-      if (
+      const name = cueName(line.t);
+      const next = lines[i + 1];
+      const cueFollowedBySpeech =
         name &&
         next &&
         !cueName(next.t) &&
-        !HEAD.test(next.t) &&
-        next.y < l.y &&
-        l.y - next.y <= step * 1.5
-      ) {
+        !HEADING.test(next.t) &&
+        next.y < line.y &&
+        line.y - next.y <= step * SPEECH_GAP;
+      if (cueFollowedBySpeech) {
         // "THOMAS (CONT'D)" right after Thomas spoke carries the same speech on, usually across a
         // page break.
         const last = out[out.length - 1];
-        if (/\(cont'?d\)|\(continued\)/i.test(l.t) && speech && last?.t?.startsWith(name + ':')) {
-          cur = last;
+        const continued = /\(cont'?d\)|\(continued\)/i.test(line.t);
+        if (continued && speaking && last?.t?.startsWith(name + ':')) {
+          paragraph = last;
           return;
         }
-        cur = { t: name + ':' };
-        out.push(cur);
-        speech = true;
+        paragraph = { t: name + ':' };
+        out.push(paragraph);
+        speaking = true;
         return;
       }
-      if (cur && !big) {
-        cur.t += (cur.t.endsWith('-') ? '' : ' ') + l.t;
+      if (paragraph && !newParagraph) {
+        paragraph.t += (paragraph.t.endsWith('-') ? '' : ' ') + line.t;
         return;
       }
-      cur = { t: l.t };
-      out.push(cur);
-      speech = false;
+      paragraph = { t: line.t };
+      out.push(paragraph);
+      speaking = false;
     });
   }
   const text = out
-    .map(o => (typeof o === 'string' ? o : o.t))
+    .map(item => (typeof item === 'string' ? item : item.t))
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
