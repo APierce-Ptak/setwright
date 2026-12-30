@@ -97,11 +97,16 @@ function collectParts(scenes) {
   return found;
 }
 
+// A part's sizes longest first, and whether it is cut from plywood sheet (else from lumber).
+const shapeOf = part => ({
+  dims: [part.sx, part.sy, part.sz].sort((a, b) => b - a),
+  isSheet: part.m.startsWith('ply'),
+});
+
 // One part: into the cut list (identical parts of a piece counted together), the lumber or sheet
-// pile, the screw count, and its painted area.
+// pile and the screw count, and then painted.
 function addCut(found, scene, piece, part, addPaint) {
-  const dims = [part.sx, part.sy, part.sz].sort((a, b) => b - a); // longest first
-  const isSheet = part.m.startsWith('ply');
+  const { dims, isSheet } = shapeOf(part);
   const size = isSheet ? [dims[0], dims[1]] : [dims[0]];
   const key = [piece.id, scene.title, part.n, part.m, ...size.map(v => v.toFixed(2))].join('|');
   const cut = found.cuts.get(key);
@@ -112,7 +117,14 @@ function addCut(found, scene, piece, part, addPaint) {
   pile[part.m].push({ s: size, n: part.n, p: piece.name });
   // A screw every 8 in around a sheet's edge; four per board.
   found.screws += isSheet ? Math.ceil(((dims[0] + dims[1]) * 2) / 8) : 4;
-  if (!part.c) return; // raw wood
+  paintPart(piece, part, addPaint);
+}
+
+// A part's painted area: a board's four long faces, or a sheet's face (split between trim and
+// main paint at a wainscot line). Raw wood is not painted.
+function paintPart(piece, part, addPaint) {
+  if (!part.c) return;
+  const { dims, isSheet } = shapeOf(part);
   const color = part.c === 1 ? piece.c1 : part.c === 2 ? piece.c2 : part.c;
   if (!isSheet) return addPaint(color, 2 * dims[0] * (dims[1] + dims[2])); // all four long faces
   const face = dims[0] * dims[1];
