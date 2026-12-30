@@ -1,7 +1,7 @@
 // Tour: open every scene and every tab, select pieces, edit a light, use every view button and
 // drag in 3D. It checks little by itself; its job is to reach every panel and control so that any
 // page error (a missed rename, a broken handler) fails the run. Add a step when a panel is added.
-import { run, ok, wait, click, tab, asked } from './harness.mjs';
+import { run, ok, eq, wait, click, tab, asked, answers } from './harness.mjs';
 
 const TABS = ['script', 'set', 'props', 'light', 'build', 'score'];
 
@@ -67,6 +67,16 @@ await run(
     await js(dragCanvas(120, 40));
     await js(dragCanvas(-60, -20));
     await wait(200);
+    // Screenshot: renders a frame without the selection, then asks where to save (cancelled here).
+    answers.save.push(null);
+    await js(click('#shot'));
+    await wait(500);
+    eq(
+      asked.map(([kind]) => kind),
+      ['save'],
+      'the screenshot asked where to save',
+    );
+    asked.length = 0;
     // Undo and redo everything the tour changed.
     for (let i = 0; i < 5; i++) await js(`document.getElementById('undo').click()`);
     for (let i = 0; i < 5; i++) await js(`document.getElementById('redo').click()`);
