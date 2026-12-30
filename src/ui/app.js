@@ -47,16 +47,7 @@ if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) exposeEngineForConsole
 // Restore the last project, or claude.ai's hot-reload snapshot (hotData), then draw.
 function start(hotData) {
   setRedraw(drawScreen);
-  try {
-    const saved = hotData?.P || JSON.parse(localStorage.getItem(STORAGE.project) || 'null');
-    if (saved) {
-      app.project = clean(saved);
-      app.selectedPieceId = 0;
-    }
-  } catch {
-    // KNOWN PROBLEM, to fix: a saved project that cannot be read is replaced by the sample with
-    // no message. (Storage switched off also lands here, and the sample is right then.)
-  }
+  restoreSavedProject(hotData);
   if (!hotData) {
     // The first visit opens on the Score tab, once.
     try {
@@ -80,6 +71,34 @@ function start(hotData) {
     platform.desktop.changed(app.history[0], true);
     app.nextChangeIsSaved = false;
     platform.desktop.ready();
+  }
+}
+
+// The last project, from claude.ai's hot-reload snapshot or browser storage. One that cannot be
+// read is kept aside under STORAGE.unreadable (the next change would overwrite it) and reported;
+// the sample opens instead.
+function restoreSavedProject(hotData) {
+  let raw = null;
+  try {
+    raw = localStorage.getItem(STORAGE.project);
+  } catch {
+    // Storage switched off: nothing was saved, so the sample is right.
+  }
+  try {
+    const saved = hotData?.P || JSON.parse(raw || 'null');
+    if (saved) {
+      app.project = clean(saved);
+      app.selectedPieceId = 0;
+    }
+  } catch {
+    try {
+      localStorage.setItem(STORAGE.unreadable, raw);
+    } catch {
+      // Could not keep a copy either; the message still says what happened.
+    }
+    app.message =
+      'Your last project could not be read, so the sample is open. A copy of it was kept in ' +
+      'browser storage.';
   }
 }
 

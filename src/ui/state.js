@@ -20,6 +20,7 @@ export const STORAGE = {
   beforeTests: 'setbuilder.prev', // the person's project while the test plays are open
   seenTests: 'setbuilder.tests', // the Score tab was shown once, on the first visit
   aiProvider: 'setstage.ai', // which AI service the desktop app reads scripts with
+  unreadable: 'setbuilder.unreadable', // a saved project that could not be read, kept aside
 };
 
 // Connections to the outside world. Each is null where it does not exist.
@@ -83,13 +84,18 @@ export const sceneProps = (scene = currentScene()) => scene.props || (scene.prop
 export const selectedProp = () => sceneProps().find(prop => prop.id === app.selectedPropId);
 // Keep the project in browser storage, and tell the desktop app it changed (for the unsaved
 // marker, the recovery copy and the close prompt).
+let storageWarned = false;
 export const saveState = () => {
   const json = JSON.stringify(app.project);
   try {
     localStorage.setItem(STORAGE.project, json);
   } catch {
-    // KNOWN PROBLEM, to fix: in a browser, full storage stops keeping the project with no word.
-    // (The desktop app saves real files, reported just below.)
+    // In a browser this was the only copy, so say so, once. (The desktop app saves real files.)
+    if (!platform.desktop && !storageWarned) {
+      storageWarned = true;
+      app.message =
+        'This browser could not keep a copy of your work. Save the project file to keep it.';
+    }
   }
   platform.desktop?.changed(json, app.nextChangeIsSaved);
   app.nextChangeIsSaved = false;

@@ -308,7 +308,10 @@ const PANEL_ACTIONS = {
     try {
       localStorage.setItem(STORAGE.beforeTests, JSON.stringify(app.project));
     } catch {
-      // KNOWN PROBLEM, to fix: if this fails the switch goes ahead and the project is lost.
+      app.message =
+        'Your project could not be put aside, so the test plays were not opened. Save the ' +
+        'project file first.';
+      return draw();
     }
     app.project = clean({
       name: 'Test plays',
@@ -517,10 +520,11 @@ const PANEL_ACTIONS = {
   async dropkey() {
     try {
       await platform.desktop.keys.clear(app.aiProvider);
+      app.aiKeySaved = false;
+      app.scriptStatus = '';
     } catch {
-      // KNOWN PROBLEM, to fix: a failed removal still shows the key as removed.
+      app.scriptStatus = 'The key could not be removed. Try again.';
     }
-    app.aiKeySaved = false;
     draw();
   },
 };
