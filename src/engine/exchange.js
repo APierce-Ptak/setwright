@@ -10,6 +10,7 @@ import { planSheet } from './plan.js';
 import { sheetsHtml } from './sheets.js';
 import { propsCsv } from './props.js';
 import { breakdownCsv } from './breakdown.js';
+import { tapeOutCsv } from './tape-out.js';
 import { ascii, dxf, dxfNumber, dxfPolyline, dxfText } from './dxf.js';
 import { zip } from './zip.js';
 export function buildCsv(scenes, prices) {
@@ -311,6 +312,11 @@ function sceneBreakdownCsv(scene) {
   return '\ufeff' + breakdownCsv([scene]);
 }
 
+// tape-out.csv: where to tape the set's outline on a rehearsal room floor.
+function tapeOutFile(scene, context) {
+  return '\ufeff' + tapeOutCsv([scene], context.stage);
+}
+
 // script.txt: The scene text with every change made here.
 function scriptTxt(scene) {
   return scene.text.map(line => line.t).join('\r\n\r\n');
@@ -376,6 +382,12 @@ export const PACKAGE_FILES = [
     who: 'Stage management',
     what: "The scene's lines, characters, set pieces and props",
     make: sceneBreakdownCsv,
+  },
+  {
+    file: 'tape-out.csv',
+    who: 'Stage management, rehearsal room',
+    what: "Where to tape each piece's corners on the floor",
+    make: tapeOutFile,
   },
   {
     file: 'script.txt',

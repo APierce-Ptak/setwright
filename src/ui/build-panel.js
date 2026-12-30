@@ -108,6 +108,9 @@ function handOff() {
       platform.fileSaver,
       '<button class="go" data-a="pack">Download production package</button>',
     )}${when(
+      platform.fileSaver,
+      '<button data-a="tapeout">Save rehearsal tape-out for every scene</button>',
+    )}${when(
       platform.desktop,
       `<button data-a="planpdf">Save ground plans for every scene (PDF, 11 × 17)</button><button
       data-a="sheetpdf">Save build sheets for every piece (PDF, 11 × 17)</button>`,

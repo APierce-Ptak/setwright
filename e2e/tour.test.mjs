@@ -2,7 +2,9 @@
 // drag in 3D. It checks little by itself; its job is to reach every panel and control so that any
 // page error (a missed rename, a broken handler) fails the run. Add a step when a panel is added.
 import { pathToFileURL } from 'node:url';
-import { run, ok, eq, wait, click, tab, asked, answers, ROOT } from './harness.mjs';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { run, ok, eq, wait, click, tab, asked, answers, ROOT, profile } from './harness.mjs';
 
 const { parseFeetAndInches } = await import(pathToFileURL(ROOT + '/src/engine/units.js').href);
 
@@ -124,6 +126,17 @@ await run(
     await js(click('#panel [data-a=undo]'));
     await wait(50);
     eq(await js(props), before, 'the message Undo button undoes the change');
+    // The rehearsal tape-out saves every scene's corners.
+    const tapeFile = join(profile, 'tape-out.csv');
+    answers.save.push(tapeFile);
+    await js(tab('build'));
+    await js(click('[data-a=tapeout]'));
+    await wait(500);
+    asked.length = 0;
+    ok(
+      readFileSync(tapeFile, 'utf8').includes('"Upstage of the front edge"'),
+      'the tape-out saves',
+    );
     // Undo and redo everything the tour changed.
     for (let i = 0; i < 5; i++) await js(`document.getElementById('undo').click()`);
     for (let i = 0; i < 5; i++) await js(`document.getElementById('redo').click()`);

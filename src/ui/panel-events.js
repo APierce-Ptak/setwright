@@ -18,6 +18,7 @@ import { buildOnce, shiftCsv } from '../engine/shift.js';
 import { esc, validColor, parseFeetAndInches, clamp, feetAndInches } from '../engine/units.js';
 import { scrollPanelToTop, byId, showDialog } from './dom.js';
 import { reviseScene } from '../engine/revise.js';
+import { tapeOutCsv } from '../engine/tape-out.js';
 import { scriptLines } from '../engine/script.js';
 import { openAny, printPdf, saveDesk, saveOrDownload, fileName } from './files.js';
 import { percent } from './html.js';
@@ -515,6 +516,11 @@ const PANEL_ACTIONS = {
       '\ufeff' + shiftCsv(app.project.scenes),
       'text/csv',
     );
+  },
+
+  tapeout() {
+    const csv = '\ufeff' + tapeOutCsv(app.project.scenes, app.project.stage);
+    saveOrDownload(fileName('csv', 'tape-out'), csv, 'text/csv');
   },
 
   pack(scene) {

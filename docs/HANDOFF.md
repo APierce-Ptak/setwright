@@ -276,3 +276,7 @@ Decided: the product will be named **Setwright** (rename after these fixes; keep
 ## Script revisions (December 30)
 
 Script tab, "Revise this scene": paste a revised scene and Compare. `reviseScene()` (`src/engine/revise.js`) keeps unchanged lines and their ids, pairs a new line with a removed one when they share 40% or more of their words (a change, which goes through `followLineEdit()` in `src/engine/follow.js`, the same rules as editing one line), and adds or removes the rest. A summary dialog lists the changes, the pieces that followed and those left showing "Check script"; nothing changes until Apply, and Undo restores. Not done: revising several scenes at once, or a whole play with scene breaks; a line moved elsewhere in the scene counts as removed and added.
+
+## Rehearsal tape-out (December 30)
+
+`src/engine/tape-out.js`: each piece's footprint corners measured from the center line (SL/SR) and upstage of the front edge, for taping the set on a rehearsal room floor. Saved from the Build tab for every scene, and as `tape-out.csv` in each production package. Not done: a printed tape-out plan drawing, and a plaster line other than the front edge.
