@@ -2,7 +2,7 @@
 // (strike, set, move) between scenes, and a build list that counts reused pieces once. Stage
 // directions use the actor's view: stage left is the audience's right (x > 0), upstage is the back
 // (z < 0). No DOM.
-import { feetAndInches } from './units.js';
+import { csvCell, feetAndInches } from './units.js';
 
 const close = (a, b, tolerance) => Math.abs(a - b) <= tolerance;
 const MOVED = 3; // inches a piece must move to count as moved
@@ -111,15 +111,9 @@ export function buildOnce(scenes) {
 }
 
 // The shift plot as CSV for every change in the show, with formula-safe cells.
-// A spreadsheet starting a cell with = + - @ would run it as a formula; a leading quote stops that.
-const cell = value => {
-  let text = String(value ?? '');
-  if (/^[=+\-@\t\r]/.test(text)) text = "'" + text;
-  return '"' + text.replace(/"/g, '""') + '"';
-};
 export function shiftCsv(scenes) {
   const rows = [['From scene', 'To scene', 'Do', 'Piece', 'From', 'To']];
   for (const s of shifts(scenes))
     for (const m of s.moves) rows.push([s.from, s.to, m.do, m.piece, m.from, m.to]);
-  return rows.map(r => r.map(cell).join(',')).join('\r\n') + '\r\n';
+  return rows.map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }

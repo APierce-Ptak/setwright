@@ -55,16 +55,22 @@ export const hasWord = (text, word) => findWord(text, word) >= 0;
 
 // The words in text that name a piece: [{ w: the word, i: where it starts, t: the piece type }].
 // The longest match wins: "rocking-chair" is a rocker, not a chair.
-export const pieceWords = text => {
-  const found = Object.keys(SCRIPT_WORDS)
-    .map(word => ({ w: word, i: findWord(text, word), t: SCRIPT_WORDS[word] }))
-    .filter(hit => hit.i >= 0);
+export const pieceWords = text =>
+  longestMatches(
+    Object.keys(SCRIPT_WORDS)
+      .map(word => ({ w: word, i: findWord(text, word), t: SCRIPT_WORDS[word] }))
+      .filter(hit => hit.i >= 0),
+  );
+
+// Word matches [{ w, i }] without any that sit inside a longer match: "rocking-chair", not
+// "chair" too.
+export const longestMatches = hits => {
   const insideLonger = (hit, other) =>
     other !== hit &&
     other.w.length > hit.w.length &&
     other.i <= hit.i &&
     other.i + other.w.length >= hit.i + hit.w.length;
-  return found.filter(hit => !found.some(other => insideLonger(hit, other)));
+  return hits.filter(hit => !hits.some(other => insideLonger(hit, other)));
 };
 
 export const capitalize = word => word[0].toUpperCase() + word.slice(1);

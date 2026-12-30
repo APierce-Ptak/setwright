@@ -2,7 +2,7 @@
 // built, so they stay off the cut list. The tab's buttons use data-pa (prop action), its fields
 // data-pp (prop property), and a prop in any list data-prop (its id).
 import { hasWord, wordPattern, capitalize, findWord } from '../engine/link.js';
-import { propBroken, findProps, propsCsv, propWords, PROP_VOC } from '../engine/props.js';
+import { propBroken, findProps, propsCsv, propWords, PROP_WORDS } from '../engine/props.js';
 import { pieceIds } from '../engine/sample.js';
 import { esc } from '../engine/units.js';
 import { byId, scrollPanelToTop, showDialog } from './dom.js';
@@ -221,7 +221,7 @@ function linkToLine(scene, prop, lineId) {
   prop.line = lineId;
   const line = scene.text.find(l => l.id === lineId);
   const name = prop.name.toLowerCase();
-  prop.word = line ? propWords(line.t).find(w => PROP_VOC[w.w] === name)?.w || '' : '';
+  prop.word = line ? propWords(line.t).find(w => PROP_WORDS[w.w] === name)?.w || '' : '';
   prop.off = false;
   prop.src = prop.word ? 'script' : 'idea';
   commitKeepingApproval();

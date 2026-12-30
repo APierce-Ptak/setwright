@@ -8,6 +8,14 @@ export const DEGREE = Math.PI / 180;
 export const esc = text =>
   String(text ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 
+// One CSV cell, quoted. A spreadsheet runs a cell starting with = + - @ (or a tab or line break)
+// as a formula, so such cells get a leading apostrophe.
+export const csvCell = value => {
+  let text = String(value ?? '');
+  if (/^[=+\-@\t\r]/.test(text)) text = "'" + text;
+  return '"' + text.replace(/"/g, '""') + '"';
+};
+
 export const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 
 // The value as a number, or fallback if it is not one (empty text and null are not numbers).
