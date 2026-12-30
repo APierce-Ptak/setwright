@@ -23,7 +23,7 @@ const dry = args.includes('--dry');
 const headerAt = args.indexOf('--header');
 const header = headerAt >= 0 ? args[headerAt + 1] : null;
 const [fromArg, toArg, ...names] = args.filter(
-  (a, i) => a !== '--dry' && i !== headerAt && i !== headerAt + 1,
+  (a, i) => a !== '--dry' && (headerAt < 0 || (i !== headerAt && i !== headerAt + 1)),
 );
 if (!fromArg || !toArg || !names.length) fail('Usage: node tools/move.mjs <from> <to> <name>...');
 // TypeScript names files with forward slashes, even on Windows.

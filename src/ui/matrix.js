@@ -1,6 +1,6 @@
 // 4 x 4 matrix math for the 3D view, in WebGL's column-major order (each run of four numbers is one
 // column). Angles are in radians, distances in inches.
-import { vec3 } from '../engine/exchange.js';
+import { vec3 } from '../engine/geom.js';
 
 // a × b: apply b first, then a.
 export function multiplyMatrices(a, b) {

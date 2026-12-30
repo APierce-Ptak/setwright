@@ -1,29 +1,55 @@
-// Floor footprints of pieces and whether two footprints overlap (separating-axis test).
+// Geometry shared by the checks, plans, exports and 3D view: a piece's footprint on the floor,
+// whether two footprints overlap, and 3D vector math. No DOM.
 import { DEGREE } from './units.js';
-export const footprint = (p, m = 0) => {
-  const a = p.rot * DEGREE,
-    c = Math.cos(a),
-    n = Math.sin(a),
-    w = p.w / 2 + m,
-    d = p.d / 2 + m;
+
+// The four corners [x, z] of a piece's footprint on the floor, turned with it. margin grows (or,
+// if negative, shrinks) it on every side, in inches.
+export const footprint = (piece, margin = 0) => {
+  const turn = piece.rot * DEGREE;
+  const cos = Math.cos(turn);
+  const sin = Math.sin(turn);
+  const halfWidth = piece.w / 2 + margin;
+  const halfDepth = piece.d / 2 + margin;
   return [
-    [-w, -d],
-    [w, -d],
-    [w, d],
-    [-w, d],
-  ].map(([x, z]) => [p.x + c * x + n * z, p.z - n * x + c * z]);
+    [-halfWidth, -halfDepth],
+    [halfWidth, -halfDepth],
+    [halfWidth, halfDepth],
+    [-halfWidth, halfDepth],
+  ].map(([x, z]) => [piece.x + cos * x + sin * z, piece.z - sin * x + cos * z]);
 };
+
+// Whether two footprints overlap by more than a sliver (1.5 in), by the separating-axis test:
+// they are apart if, along some edge's normal, their shadows do not overlap.
 export const footprintsOverlap = (a, b) => {
-  for (const q of [a, b])
+  for (const shape of [a, b])
     for (let i = 0; i < 4; i++) {
-      const e = [q[(i + 1) % 4][0] - q[i][0], q[(i + 1) % 4][1] - q[i][1]],
-        n = [-e[1], e[0]],
-        l = Math.hypot(...n) || 1,
-        f = g => g.map(v => (v[0] * n[0] + v[1] * n[1]) / l),
-        A = f(a),
-        C = f(b);
-      if (Math.min(Math.max(...A), Math.max(...C)) - Math.max(Math.min(...A), Math.min(...C)) < 1.5)
-        return false;
+      const next = shape[(i + 1) % 4];
+      const edge = [next[0] - shape[i][0], next[1] - shape[i][1]];
+      const normal = [-edge[1], edge[0]];
+      const length = Math.hypot(...normal) || 1;
+      const shadow = corners => corners.map(p => (p[0] * normal[0] + p[1] * normal[1]) / length);
+      const shadowA = shadow(a);
+      const shadowB = shadow(b);
+      const overlap =
+        Math.min(Math.max(...shadowA), Math.max(...shadowB)) -
+        Math.max(Math.min(...shadowA), Math.min(...shadowB));
+      if (overlap < 1.5) return false;
     }
   return true;
+};
+
+// Operations on 3D vectors [x, y, z].
+export const vec3 = {
+  sub: (a, b) => a.map((v, i) => v - b[i]),
+  dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+  cross: (a, b) => [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0],
+  ],
+  // The same direction, length 1 (a zero vector stays zero).
+  norm: a => {
+    const length = Math.hypot(...a) || 1;
+    return a.map(v => v / length);
+  },
 };

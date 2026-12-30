@@ -1,7 +1,7 @@
 // The 3D view: every part of every piece is a box, drawn in one instanced WebGL2 call, lit by up to
 // six spotlights with a shadow map each. Also the camera, and picking which piece is under the
 // pointer. Sizes come from parts(piece), the single source of truth; nothing here is a copy.
-import { vec3 } from '../engine/exchange.js';
+import { vec3 } from '../engine/geom.js';
 import { parts } from '../engine/parts.js';
 import { makeLight } from '../engine/sample.js';
 import { linearRgb, DEGREE, feetAndInches } from '../engine/units.js';

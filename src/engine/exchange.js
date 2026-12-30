@@ -4,23 +4,10 @@ import { DEGREE, linearRgb } from './units.js';
 import { MATERIALS, materialName, parts } from './parts.js';
 import { WALL_TYPES } from './link.js';
 import { takeoff } from './takeoff.js';
-import { footprint } from './geom.js';
+import { footprint, vec3 } from './geom.js';
 import { planSheet } from './plan.js';
 import { sheetsHtml } from './sheets.js';
 import { propsCsv } from './props.js';
-export const vec3 = {
-  sub: (a, b) => a.map((v, i) => v - b[i]),
-  dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
-  cross: (a, b) => [
-    a[1] * b[2] - a[2] * b[1],
-    a[2] * b[0] - a[0] * b[2],
-    a[0] * b[1] - a[1] * b[0],
-  ],
-  norm: a => {
-    const l = Math.hypot(...a) || 1;
-    return a.map(v => v / l);
-  },
-};
 export function buildCsv(scs, prices) {
   const t = takeoff(scs, prices),
     q = v =>
