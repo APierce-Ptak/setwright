@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { pullFromStock } from '../src/engine/stock.js';
 import { makePiece } from '../src/engine/sample.js';
 import { clean } from '../src/engine/project.js';
+import { takeoff } from '../src/engine/takeoff.js';
 
 const wall = name =>
   makePiece('flat', name, 0, -100, 0, '#808080', '#404040', 'idea', '', { w: 120, h: 120 });
@@ -75,4 +76,25 @@ test('clean keeps only sensible stock entries', () => {
     { kind: 'flat', width: 48, height: 144, count: 0 },
   ]);
   assert.deepEqual(clean({ scenes }).stock, []);
+});
+
+test('the take-off builds nothing for units from stock, but still paints them', () => {
+  const back = wall('Back wall');
+  const scenes = [{ title: 'A', pieces: [back] }];
+  const built = takeoff(scenes, {});
+  const fromStock = takeoff(scenes, {}, flats(3));
+  assert.equal(fromStock.cuts.length, 0);
+  assert.equal(fromStock.area, built.area);
+  assert.ok(fromStock.total < built.total);
+  assert.deepEqual(fromStock.fromStock, [{ stock: 'flat 40x120', have: 3, needed: 3, used: 3 }]);
+  const braces = list => list.items.find(item => item.k === 'brace').q;
+  assert.equal(braces(fromStock), braces(built));
+});
+
+test('without stock, the take-off is unchanged', () => {
+  const scenes = [{ title: 'A', pieces: [wall('Back wall')] }];
+  const { fromStock, ...withEmptyStock } = takeoff(scenes, {}, []);
+  const { fromStock: none, ...plain } = takeoff(scenes, {});
+  assert.deepEqual(withEmptyStock, plain);
+  assert.deepEqual([fromStock, none], [[], []]);
 });

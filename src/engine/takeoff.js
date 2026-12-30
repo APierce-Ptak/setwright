@@ -2,6 +2,7 @@
 // into stock lengths, plywood nested on 4 x 8 sheets with saw cuts allowed, paint, hardware
 // estimates and a total. All arithmetic is here, from parts(); none comes from the AI. No DOM.
 import { MATERIALS, needsTechnicalDirector, parts } from './parts.js';
+import { pullFromStock } from './stock.js';
 
 // Placeholder prices in dollars, before tax, until the person types a supplier's price (which
 // replaces these by item key). The Build tab says they are placeholders; never present them as
@@ -28,15 +29,18 @@ const SCREWS_PER_BOX = 100;
 const CUTS_PER_GLUE_BOTTLE = 60;
 const WALL_LIKE = /flat|door|window|arch$/; // (pattern kept exactly as it was)
 
-// What to build and buy for these scenes. prices: the person's prices by item key.
-// Returns { cuts, items, lay, warn, area, total }:
+// What to build and buy for these scenes. prices: the person's prices by item key. stock: the
+// shop's stock list; units that come from it are painted but not built.
+// Returns { cuts, items, lay, warn, area, total, fromStock }:
 //   cuts: [{ q: how many, n: part name, m: material, size: [length] or [length, width], p: piece
 //          name, s: scene title }]
 //   items: [{ k: price key, n: what to buy, q: how many, p: price each, c: paint color }]
 //   lay: [[material, sheets]], each sheet { c: [[x, y, width, height]] of parts on it }
 //   warn: names of pieces a technical director should check; area: painted sq ft; total: dollars
-export function takeoff(scenes, prices = {}) {
-  const found = collectParts(scenes);
+//   fromStock: per stock size, [{ stock, have, needed, used }] (see pullFromStock)
+export function takeoff(scenes, prices = {}, stock = []) {
+  const { pulled, sizes } = pullFromStock(scenes, stock);
+  const found = collectParts(scenes, pulled);
   const lumber = packLumber(found.sticks);
   const plywood = nestPlywood(found.sheets);
   const items = [
@@ -59,12 +63,14 @@ export function takeoff(scenes, prices = {}) {
     warn: [...new Set(found.warn)],
     area: found.area,
     total: items.reduce((total, item) => total + item.q * item.p, 0),
+    fromStock: sizes,
   };
 }
 
 // Every part to cut, grouped for the cut list and by material, with painted area, screws and
-// braces. Pieces in stock are skipped; rugs and lamps are bought, not built.
-function collectParts(scenes) {
+// braces. Pieces in stock are skipped, and units pulled from the stock list (a Set of
+// 'pieceId:unit') are painted but not cut; rugs and lamps are bought, not built.
+function collectParts(scenes, pulled) {
   const found = {
     cuts: new Map(),
     sticks: {},
@@ -91,7 +97,11 @@ function collectParts(scenes) {
       if (needsTechnicalDirector(piece)) found.warn.push(piece.name);
       if (WALL_LIKE.test(piece.type)) found.braces += Math.ceil(piece.w / 48);
       if (piece.type === 'door') found.doors++;
-      for (const part of parts(piece)) if (part.m) addCut(found, scene, piece, part, addPaint);
+      for (const part of parts(piece)) {
+        if (!part.m) continue;
+        if (pulled.has(`${piece.id}:${part.unit}`)) paintPart(piece, part, addPaint);
+        else addCut(found, scene, piece, part, addPaint);
+      }
       if (piece.type === 'door') addPaint(piece.c2, 36 * 80 * 2); // the bought door, both faces
     }
   return found;
