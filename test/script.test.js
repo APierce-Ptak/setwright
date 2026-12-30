@@ -120,3 +120,22 @@ test('reads a real screenplay PDF', async () => {
 test('garbage instead of a PDF is refused', async () => {
   await assert.rejects(pdfToText(Buffer.from('not a pdf at all')));
 });
+
+test('a scene heading starts with a capital: a wrapped line "scene is playing" is not one', async () => {
+  const { HEADING } = await import('../src/engine/script.js');
+  for (const heading of [
+    'ACT I',
+    'Act II',
+    'SCENE 3',
+    'Scene II. A Camp near Forres.',
+    'INT. PARLOR',
+    'EXT. GARDEN',
+  ])
+    assert.ok(HEADING.test(heading), heading);
+  for (const line of [
+    'scene is playing the music of the last figure',
+    'act now, before it is too late',
+    'interior of the room',
+  ])
+    assert.ok(!HEADING.test(line), line);
+});

@@ -2,8 +2,9 @@
 // are hostile data: the XML reader is strict and bounded and refuses document type declarations
 // (which can read local files or expand without limit). No DOM, so it runs anywhere.
 
-// A line that starts a scene: ACT, SCENE, INT., EXT., INT/EXT or I/E.
-export const HEADING = /^(act\b|scene\b|int\.|ext\.|int\/ext|i\/e\b)/i;
+// A line that starts a scene: ACT, SCENE, INT., EXT., INT/EXT or I/E, capitalized (Act or ACT),
+// so a wrapped line that happens to begin "scene is" or "act now" is not taken for a heading.
+export const HEADING = /^(ACT\b|Act\b|SCENE\b|Scene\b|INT\.|EXT\.|INT\/EXT|I\/E\b)/;
 
 // ---------- XML ----------
 
