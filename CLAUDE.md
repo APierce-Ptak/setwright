@@ -25,6 +25,18 @@ Code is written for the people who will read and change it, not for the AI writi
 - **Work out expected results before writing them into a test.**
 - **Ask Austin about product decisions**, not about whether to do the job properly.
 
+## AI features
+
+Sources: OWASP Top 10 for LLM Applications (2025), NIST AI 600-1 (Generative AI Profile), Anthropic's guidance on evals.
+
+- **The AI's answer is untrusted input.** It is checked against a schema, run through `clean()`, and escaped. Scripts can contain instructions meant for the AI (prompt injection); keep tests that prove a hostile script cannot make the AI change anything beyond pieces, props and links.
+- **Least power.** The AI proposes data; code decides and applies it. It never edits the script, spends money, or touches files. Repairs may only move, turn or resize.
+- **Measure, don't assume.** Every prompt change is checked with an eval: several runs, scored by code where possible, compared with the last version. Prompts carry a version number, and results record the model and prompt version that made them.
+- **Evals must be honest.** Cover real scripts, not just famous ones. The AI that writes a draft must not be its only judge; a person reviews the answer keys.
+- **Say what is a guess.** AI period details and design ideas are shown as suggestions with their basis, never as verified fact.
+- **Bound the cost.** Cap input size and repair rounds, and tell users roughly what a read will cost before it starts.
+- **Tell users where their script goes**, and how long the AI service keeps it.
+
 ## Rules
 
 - `src/engine` never touches the DOM. `src/ui` holds all screen code.
