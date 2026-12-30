@@ -1,0 +1,31 @@
+// What is driving the cost: for each piece, how much the build total drops without it, worked out
+// by running the real take-off again (so sheet nesting and lumber packing count), and for paneled
+// pieces, what plain would save. Prices are placeholders unless the person typed real ones. No DOM.
+import { takeoff } from './takeoff.js';
+
+// [{ id, name, scene, cost, plainSaves }] for every piece that is built, largest cost first.
+export function costByPiece(scenes, prices = {}) {
+  const total = takeoff(scenes, prices).total;
+  const without = (id, change) =>
+    takeoff(
+      scenes.map(scene => ({
+        ...scene,
+        pieces: scene.pieces.flatMap(piece =>
+          piece.id !== id ? [piece] : change ? [change(piece)] : [],
+        ),
+      })),
+      prices,
+    ).total;
+  const rows = [];
+  for (const scene of scenes)
+    for (const piece of scene.pieces) {
+      if (piece.owned) continue;
+      const cost = total - without(piece.id);
+      const plainSaves =
+        piece.detail === 'wainscot'
+          ? total - without(piece.id, p => ({ ...p, detail: 'plain' }))
+          : 0;
+      rows.push({ id: piece.id, name: piece.name, scene: scene.title, cost, plainSaves });
+    }
+  return rows.sort((a, b) => b.cost - a.cost);
+}
