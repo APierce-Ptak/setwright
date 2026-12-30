@@ -74,6 +74,14 @@ export async function run(test, { timeout = 60000, keepOpen = false, allow = nul
   const timer = setTimeout(() => fail('timed out'), timeout);
   app.on('browser-window-created', (_, w) => {
     if (w.id !== 1) return; // hidden helper windows (PDF printing) are not the app window
+    // Tests must not pop up on the person's screen while they work. The window is shown (a window
+    // never shown skips drawing, and dialogs and screenshots depend on it), but off-screen, off
+    // the taskbar, and without taking focus.
+    w.setSkipTaskbar(true);
+    w.show = () => {
+      w.setPosition(-4000, -4000);
+      w.showInactive();
+    };
     w.webContents.on('console-message', e => {
       if (e.level === 'error' && !/fonts\.googleapis/.test(e.message) && !allow?.test(e.message))
         fail('page error: ' + e.message);
