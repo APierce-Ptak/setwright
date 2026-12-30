@@ -1,4 +1,5 @@
-// Script reading end to end against a stand-in Claude: a flawed Macbeth draft is drafted, then repaired.
+// Script reading end to end against a stand-in Claude: a flawed Macbeth draft is drafted, then
+// repaired.
 import { createServer } from 'node:http';
 import { run, ok, eq, wait, ROOT, click, note } from './harness.mjs';
 import { pathToFileURL } from 'node:url';

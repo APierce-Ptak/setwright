@@ -1,6 +1,7 @@
 // What every piece is built from. The 3D view, cut list and exports all read these parts.
 import { clamp, shade } from './units.js';
-// ---------- what each piece is made of. The 3D view and the cut list both come from these parts ----------
+// ---------- what each piece is made of. The 3D view and the cut list both come from these parts
+// ----------
 export const MAT = {
   '1x2': [0.75, 1.5],
   '1x3': [0.75, 2.5],
@@ -16,8 +17,10 @@ export function parts(p) {
   const o = [],
     { w, h, d } = p;
   p = { ...p, leaf2: shade(p.c1 || '#446644', 0.7) };
-  const add = (n, m, x, y, z, sx, sy, sz, c, ex) => o.push({ n, m, x, y, z, sx, sy, sz, c, ...ex }); // c: 0 raw, 1 main colour, 2 trim colour, or a hex
-  const dress = (x, y, z, sx, sy, sz, c, ex) => add('', '', x, y, z, sx, sy, sz, c, ex); // shown but never cut
+  // c: 0 raw, 1 main colour, 2 trim colour, or a hex
+  const add = (n, m, x, y, z, sx, sy, sz, c, ex) => o.push({ n, m, x, y, z, sx, sy, sz, c, ...ex });
+  // shown but never cut
+  const dress = (x, y, z, sx, sy, sz, c, ex) => add('', '', x, y, z, sx, sy, sz, c, ex);
   const sheet = (n, m, x, y, z, sx, sy, sz, c, ex) => {
     // split to fit 4x8 sheets
     const s = [sx, sy, sz],
@@ -77,7 +80,8 @@ export function parts(p) {
   };
   const W = p.detail === 'wainscot',
     dado = W ? { split: 36 } : {};
-  // a profile cut from one plywood blank: the blank goes on the cut list, the leafy outline is what you see
+  // a profile cut from one plywood blank: the blank goes on the cut list, the leafy outline is what
+  // you see
   const leaf = (n, x, y0, z, bw, bh, c, k) => {
     const col = c === 'back' ? p.leaf2 : c;
     add(n + ', cut to shape', 'ply14', x, y0 + bh / 2, z, bw, bh, 0.25, col, { hide: 1 });

@@ -1,4 +1,5 @@
-﻿// Lint rules: catch likely mistakes (unused or undefined names) across the engine, UI, desktop and tests.
+﻿// Lint rules: catch likely mistakes (unused or undefined names) across the engine, UI, desktop and
+// tests.
 import js from '@eslint/js';
 import globals from 'globals';
 import importX from 'eslint-plugin-import-x';

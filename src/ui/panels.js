@@ -265,7 +265,8 @@ export function drawScreen() {
   if (f && el.contains(byId(f))) byId(f).focus({ preventScroll: true });
   scene3d();
 }
-// Scene changes for the Build tab: one block per change, strikes first, positions in stage directions.
+// Scene changes for the Build tab: one block per change, strikes first, positions in stage
+// directions.
 function sceneChanges() {
   return `<h3>Scene changes</h3><p class="s">What the crew strikes, sets and moves between scenes. Stage left and right are the actor's, facing the audience; distances are from center.</p>
   ${shifts(app.project.scenes)

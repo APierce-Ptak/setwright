@@ -1,4 +1,5 @@
-// The two-way link between script words and the set: script edits carried to pieces and props, and set changes carried to the script only after asking.
+// The two-way link between script words and the set: script edits carried to pieces and props, and
+// set changes carried to the script only after asking.
 
 import { has, at, nouns, become, cap, swap, rx, VOC } from '../engine/link.js';
 import { TYPES } from '../engine/parts.js';

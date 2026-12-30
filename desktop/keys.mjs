@@ -24,7 +24,8 @@ export async function set(p, key) {
   check(p);
   if (typeof key !== 'string' || !key.trim() || key.length > 400)
     throw Error('That key does not look right.');
-  // On Linux without a key ring, Electron falls back to a fixed password. That is not real encryption, so refuse.
+  // On Linux without a key ring, Electron falls back to a fixed password. That is not real
+  // encryption, so refuse.
   if (
     !safeStorage.isEncryptionAvailable() ||
     safeStorage.getSelectedStorageBackend?.() === 'basic_text'

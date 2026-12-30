@@ -1,5 +1,7 @@
-// Build sheets: one 11 x 17 sheet per piece a shop must build, drawn from parts() so it always matches
-// the cut list and the 3D view. Third-angle projection, as US shops expect: top view above the front view,
+// Build sheets: one 11 x 17 sheet per piece a shop must build, drawn from parts() so it always
+// matches
+// the cut list and the 3D view. Third-angle projection, as US shops expect: top view above the
+// front view,
 // right side view to its right. All project text is escaped.
 import { esc, ft, frac } from './units.js';
 import { parts, matName, LOAD } from './parts.js';
@@ -69,7 +71,8 @@ export function buildSheet(p, s, ctx, page = 1, pages = 1) {
   const cls = q => (!q.m ? 'dec' : q.m.startsWith('ply') ? 'ply' : 'lum');
   const rect = (x, y, w, h, c) =>
     `<rect x="${n2(x)}" y="${n2(y)}" width="${n2(Math.max(w, 0.004))}" height="${n2(Math.max(h, 0.004))}" class="${c}"/>`;
-  // Front view: from the audience (+z), x to the right, y up. Far parts first so near ones cover them.
+  // Front view: from the audience (+z), x to the right, y up. Far parts first so near ones cover
+  // them.
   for (const q of [...bs].sort((a, b) => a.z - b.z))
     L.push(
       rect(
@@ -270,7 +273,8 @@ ${L.join('\n')}
 </svg>`;
 }
 
-// Every buildable piece in the project, one sheet each. A piece reused from an earlier scene gets no second sheet.
+// Every buildable piece in the project, one sheet each. A piece reused from an earlier scene gets
+// no second sheet.
 export function sheetsHtml(project) {
   const ctx = { name: project.name, stage: project.stage, prices: project.prices },
     list = [];

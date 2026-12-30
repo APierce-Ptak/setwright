@@ -1,5 +1,6 @@
 // Hand props: things actors carry or use, each linked to the script line that calls for it.
-// Props are not built, so they have no parts and no place in the cut list. Set pieces come from VOC (link.js);
+// Props are not built, so they have no parts and no place in the cut list. Set pieces come from VOC
+// (link.js);
 // a word that names a set piece is never also found as a prop.
 import { VOC, at, has, cap, nouns } from './link.js';
 
@@ -83,9 +84,11 @@ export function propWords(t) {
         ),
     )
     .sort((a, b) => a.i - b.i);
-  return best.filter((q, k) => best.findIndex(b => b.name === q.name) === k); // one of each prop per line
+  // one of each prop per line
+  return best.filter((q, k) => best.findIndex(b => b.name === q.name) === k);
 }
-// Find props in a scene's script lines. One prop per name per scene: it links to the first line that names it,
+// Find props in a scene's script lines. One prop per name per scene: it links to the first line
+// that names it,
 // and later lines are listed in also. Props already in have are not found again.
 // Returns new props (without ids): {name, line, word, also, who, preset, notes, owned, src, why}.
 export function findProps(text, have = []) {
@@ -152,7 +155,8 @@ export const cleanProps = (list, next) =>
       off: !!p.off,
     }));
 
-// The props list as CSV, one row per prop. Cells that start like a formula get an apostrophe so a spreadsheet won't run them.
+// The props list as CSV, one row per prop. Cells that start like a formula get an apostrophe so a
+// spreadsheet won't run them.
 const cell = v => {
   let s = String(v ?? '');
   if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;

@@ -1,6 +1,8 @@
-// Repairing a drafted scene. The set checker finds the problems; the AI may only move, turn or resize
+// Repairing a drafted scene. The set checker finds the problems; the AI may only move, turn or
+// resize
 // existing pieces to fix them; code applies the moves within each piece's limits and checks again.
-// A repair is kept only if it leaves fewer problems. Pieces are never added or removed, so script links hold.
+// A repair is kept only if it leaves fewer problems. Pieces are never added or removed, so script
+// links hold.
 import { TYPES } from './parts.js';
 import { clamp, num } from './units.js';
 import { checkScene, support } from './check.js';
@@ -37,7 +39,8 @@ PIECES:
 ${rows.join('\n')}`;
 }
 
-// Apply moves to a copy of the scene. Unknown ids and nonsense values are ignored; sizes and positions are clamped.
+// Apply moves to a copy of the scene. Unknown ids and nonsense values are ignored; sizes and
+// positions are clamped.
 export function applyMoves(s, moves, [W, Dp]) {
   const out = { ...s, pieces: s.pieces.map(p => ({ ...p })) };
   for (const m of Array.isArray(moves) ? moves.slice(0, 200) : []) {
@@ -51,7 +54,8 @@ export function applyMoves(s, moves, [W, Dp]) {
     p.rot = ((num(m.rot, p.rot) % 360) + 360) % 360;
     p.moved = true;
   }
-  // Code settles moved pieces: on top of the platform under them, or on the floor. Platforms and pictures stay put.
+  // Code settles moved pieces: on top of the platform under them, or on the floor. Platforms and
+  // pictures stay put.
   for (const p of out.pieces)
     if (p.moved) {
       delete p.moved;
@@ -66,7 +70,8 @@ export const badness = (s, stage) => {
   return c.filter(x => x.fix).length * 10 + c.filter(x => !x.fix && x.kind !== 'link').length;
 };
 
-// A bounded copy of a scene from the page, keeping piece ids so moves can be matched. Used by the main process.
+// A bounded copy of a scene from the page, keeping piece ids so moves can be matched. Used by the
+// main process.
 export function safeScene(s) {
   const n = (v, d, a, b) => clamp(num(v, d), a, b);
   if (!s || typeof s !== 'object') return null;
@@ -98,7 +103,8 @@ export function safeScene(s) {
   };
 }
 
-// Repair one scene. ask(scene) returns the AI's {moves} for that scene. Returns {scene, before, after, rounds}.
+// Repair one scene. ask(scene) returns the AI's {moves} for that scene. Returns {scene, before,
+// after, rounds}.
 export async function repairScene(s, stage, ask, rounds = ROUNDS) {
   let best = s,
     score = badness(s, stage);

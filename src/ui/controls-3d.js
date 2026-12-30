@@ -1,4 +1,5 @@
-// Mouse, touch and keys in the 3D view: orbit, pan, zoom, select and drag pieces, view presets and the screenshot button.
+// Mouse, touch and keys in the 3D view: orbit, pan, zoom, select and drag pieces, view presets and
+// the screenshot button.
 
 import { clamp } from '../engine/units.js';
 import { scrollPanelToTop, byId } from './dom.js';

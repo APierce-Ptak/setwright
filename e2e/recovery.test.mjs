@@ -1,4 +1,5 @@
-// Crash recovery: phase 1 makes a change and dies without closing; phase 2 relaunches and restores it.
+// Crash recovery: phase 1 makes a change and dies without closing; phase 2 relaunches and restores
+// it.
 import { app } from 'electron';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -7,7 +8,8 @@ import { run, answers, asked, wait, ok, eq, profile } from './harness.mjs';
 const rec = join(profile, 'recovery.json'),
   phase = process.env.E2E_PHASE || '1';
 const add = `(()=>{document.querySelector('nav [data-t=set]').click();const s=document.getElementById('addp');s.value='stool';s.dispatchEvent(new Event('change',{bubbles:true}))})()`;
-// Stools across every scene: restoring opens the first scene, while the stool went into the scene that was showing.
+// Stools across every scene: restoring opens the first scene, while the stool went into the scene
+// that was showing.
 const stools = `(()=>{const s=document.getElementById('scene');let n=0;for(let i=0;i<s.options.length;i++){s.value=i;s.dispatchEvent(new Event('change',{bubbles:true}));document.querySelector('nav [data-t=set]').click();n+=[...document.querySelectorAll('#panel .list button[data-find]')].filter(b=>/Stool/.test(b.textContent)).length}return n})()`;
 
 if (phase === '1')

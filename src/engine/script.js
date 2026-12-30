@@ -1,5 +1,6 @@
 // Script files in: Final Draft (.fdx), Fountain and plain text. No DOM, so it runs anywhere.
-// Imported files are hostile data: the XML reader is strict, bounded, and refuses document type declarations.
+// Imported files are hostile data: the XML reader is strict, bounded, and refuses document type
+// declarations.
 
 const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 const decode = s =>
@@ -124,8 +125,10 @@ export function scriptText(name, t) {
 }
 
 // ---------- PDF scripts ----------
-// pdf.js (desktop/pdf.mjs) gives each page as text pieces with positions: {str, x, y, w, h}, y up from the bottom.
-// pdfLayout() rebuilds script lines: wrapped lines joined, page numbers and "(CONTINUED)" marks dropped,
+// pdf.js (desktop/pdf.mjs) gives each page as text pieces with positions: {str, x, y, w, h}, y up
+// from the bottom.
+// pdfLayout() rebuilds script lines: wrapped lines joined, page numbers and "(CONTINUED)" marks
+// dropped,
 // scene headings set apart, and a character cue followed by speech turned into "NAME: speech".
 const HEAD = /^(int\.|ext\.|int\/ext|i\/e\b|act\b|scene\b)/i;
 const FURNITURE =
@@ -198,7 +201,8 @@ export function pdfLayout(pages, { maxPages = 400 } = {}) {
   const running = new Set(
     [...edge].filter(([, n]) => P.length >= 3 && n >= P.length * 0.6).map(([k]) => k),
   );
-  // Single line spacing, across the whole script: the tight end of the gaps, since scripts double-space between blocks.
+  // Single line spacing, across the whole script: the tight end of the gaps, since scripts
+  // double-space between blocks.
   const gaps = P.flatMap(ls => ls.slice(1).map((l, i) => ls[i].y - l.y))
       .filter(g => g > 0)
       .sort((a, b) => a - b),
@@ -226,7 +230,8 @@ export function pdfLayout(pages, { maxPages = 400 } = {}) {
         next.y < l.y &&
         l.y - next.y <= step * 1.5
       ) {
-        // "THOMAS (CONT'D)" right after Thomas spoke carries the same speech on, usually across a page break.
+        // "THOMAS (CONT'D)" right after Thomas spoke carries the same speech on, usually across a
+        // page break.
         const last = out[out.length - 1];
         if (/\(cont'?d\)|\(continued\)/i.test(l.t) && speech && last?.t?.startsWith(name + ':')) {
           cur = last;

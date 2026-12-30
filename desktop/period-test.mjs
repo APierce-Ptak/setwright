@@ -1,8 +1,10 @@
 // Period test runner.  npm run period-test -- [--runs 3] [--provider anthropic|openai] [--practice]
 // Runs in Electron so it can use the API key saved in the Setstage app (encrypted, never printed).
 // Asks the AI for a period brief of each test play, scores it against PERIOD_KEY, and writes
-// bench/period/<date>/report.html, review.csv and results.json, plus a line in bench/period/history.csv.
-// --practice uses made-up answers instead of an AI, to check the pipeline for free. It is not added to the history.
+// bench/period/<date>/report.html, review.csv and results.json, plus a line in
+// bench/period/history.csv.
+// --practice uses made-up answers instead of an AI, to check the pipeline for free. It is not added
+// to the history.
 import { app } from 'electron';
 import { mkdir, writeFile, readFile, appendFile } from 'node:fs/promises';
 import { join } from 'node:path';

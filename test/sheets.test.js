@@ -22,7 +22,9 @@ test('extent covers every drawn part, and hidden blanks are left out', () => {
 test('scale: furniture large, walls smaller, always a standard scale', () => {
   assert.equal(sheetScale([42, 30, 30]).label, `1" = 1'-0"`);
   assert.equal(sheetScale([84, 120, 4]).label, `1/2" = 1'-0"`);
-  assert.equal(sheetScale([12, 12, 12]).label, `3" = 1'-0"`); // 3 + .9 + 3 in each way fits 9.6 x 8.5assert.equal(sheetScale([5000,5000,5000]).label,`1/8" = 1'-0"`);
+  // 3 + .9 + 3 in each way fits 9.6 x 8.5assert.equal(sheetScale([5000,5000,5000]).label,`1/8" =
+  // 1'-0"`);
+  assert.equal(sheetScale([12, 12, 12]).label, `3" = 1'-0"`);
 });
 
 test('a sheet draws three views of every part and lists every cut', () => {

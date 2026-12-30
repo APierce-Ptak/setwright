@@ -10,7 +10,8 @@ export const PART_CHARS = 30000; // about 20 pages a request
 export const MAX_CHARS = 250000; // about a full-length play
 
 // Error codes the page turns into plain messages.
-// no_key, bad_key, rate_limited, busy, network, refused, too_long, bad_request, bad_answer, canceled, failed
+// no_key, bad_key, rate_limited, busy, network, refused, too_long, bad_request, bad_answer,
+// canceled, failed
 export class AIError extends Error {
   constructor(code, detail = '') {
     super(detail || code);
@@ -26,7 +27,8 @@ function why(e, SDK, signal) {
     return new AIError('bad_key');
   if (e instanceof SDK.RateLimitError) return new AIError('rate_limited');
   if (e instanceof SDK.APIConnectionError) return new AIError('network'); // includes timeouts
-  if (e instanceof SDK.InternalServerError) return new AIError('busy'); // 5xx, including Claude's 529 overloaded
+  // 5xx, including Claude's 529 overloaded
+  if (e instanceof SDK.InternalServerError) return new AIError('busy');
   if (e instanceof SDK.BadRequestError) return new AIError('bad_request', e.message);
   if (e instanceof SDK.APIError) return new AIError('failed', e.message);
   return new AIError('failed', String(e?.message || e));
@@ -50,7 +52,8 @@ async function claude({ apiKey, prompt, schema, signal, baseURL }) {
     let msg;
     try {
       // Streaming keeps a long answer from hitting a request timeout.
-      // Server-side fallback: if Opus declines for a safety reason, Anthropic retries on a suitable model in the same call.
+      // Server-side fallback: if Opus declines for a safety reason, Anthropic retries on a suitable
+      // model in the same call.
       const stream = client.beta.messages.stream(
         {
           model: MODELS.anthropic,

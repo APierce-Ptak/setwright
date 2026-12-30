@@ -6,7 +6,8 @@ export const LIMIT = 50 * 1024 * 1024; // largest file we read or write: 50 MB
 export const SAVE_EXT = ['json', 'zip', 'csv', 'png', 'dxf', 'glb', 'obj', 'txt', 'fountain'];
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
-// Write to a temporary file, flush it to disk, then swap it in. A crash mid-save leaves the old file whole.
+// Write to a temporary file, flush it to disk, then swap it in. A crash mid-save leaves the old
+// file whole.
 // With backup on, the previous version is kept as name.bak.
 export async function writeAtomic(path, data, { backup = true } = {}) {
   const tmp = join(dirname(path), '.' + basename(path) + '.' + process.pid + '.tmp');
@@ -45,7 +46,8 @@ export async function readLimited(path, max = LIMIT) {
   return readFile(path, 'utf8');
 }
 
-// A file name suggested by the page. Strip anything that could act as a path or is illegal on Windows.
+// A file name suggested by the page. Strip anything that could act as a path or is illegal on
+// Windows.
 export function safeName(name, fallback = 'Untitled') {
   let s = String(name ?? '')
     // Control characters are stripped on purpose.

@@ -1,4 +1,5 @@
-// The app's state: the open project, what is selected and shown, undo history, and saving. Changes go through commitChange() (undoable) or draw() (display only).
+// The app's state: the open project, what is selected and shown, undo history, and saving. Changes
+// go through commitChange() (undoable) or draw() (display only).
 
 import { checkScene } from '../engine/check.js';
 import { has } from '../engine/link.js';
@@ -42,7 +43,8 @@ export const app = {
 };
 export const currentScene = () => app.project.scenes[app.sceneIndex],
   selectedPiece = () => currentScene().pieces.find(p => p.id === app.selectedPieceId);
-// Set checks for a scene, remembered until a piece or the stage changes (the sightline check is a few hundred thousand ray tests).
+// Set checks for a scene, remembered until a piece or the stage changes (the sightline check is a
+// few hundred thousand ray tests).
 let checkCacheKey = '',
   checkCacheResult = [];
 export const sceneChecks = (s = currentScene()) => {

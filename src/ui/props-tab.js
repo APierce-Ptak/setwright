@@ -1,4 +1,5 @@
-// The Props tab: hand props, each linked to the script line that calls for it. Props are never built, so they stay off the cut list.
+// The Props tab: hand props, each linked to the script line that calls for it. Props are never
+// built, so they stay off the cut list.
 
 import { has, rx, cap, at } from '../engine/link.js';
 import { propBroken, findProps, propsCsv, propWords, PROP_VOC } from '../engine/props.js';

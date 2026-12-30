@@ -1,4 +1,5 @@
-// Props: found in the script, followed when the script changes, and the script changed only after asking.
+// Props: found in the script, followed when the script changes, and the script changed only after
+// asking.
 import { run, asked, ok, eq, wait, click, note } from './harness.mjs';
 await run(async ({ js }) => {
   await js(

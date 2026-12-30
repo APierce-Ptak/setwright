@@ -31,7 +31,8 @@ export function score(s, stage = [360, 240]) {
       old,
     };
   });
-  // Overlaps, blocked doors and pieces off the stage use the same rules as the set checker (check.js).
+  // Overlaps, blocked doors and pieces off the stage use the same rules as the set checker
+  // (check.js).
   const solid = s.pieces.filter(
     p =>
       !WALL.test(p.type) &&

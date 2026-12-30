@@ -1,13 +1,17 @@
 // Set checks for any scene: problems a designer or scene shop would flag.
-// The first four use exactly the rules of the benchmark's design checks (benchmark.js), so scores and checks agree.
-// The sightline check is new: it samples seats across the house and looks for pieces that block the view.
-// It is a guide, like Setplot's: flat stage, fixed eye height, a simple raked house, no balcony, no heads in front.
+// The first four use exactly the rules of the benchmark's design checks (benchmark.js), so scores
+// and checks agree.
+// The sightline check is new: it samples seats across the house and looks for pieces that block the
+// view.
+// It is a guide, like Setplot's: flat stage, fixed eye height, a simple raked house, no balcony, no
+// heads in front.
 import { WALL } from './link.js';
 import { foot, hit } from './geom.js';
 import { solids } from './exchange.js';
 import { D } from './units.js';
 
-// Pieces that take up floor space. Rugs, platforms, steps and trees are meant to be stood on, sat on or under.
+// Pieces that take up floor space. Rugs, platforms, steps and trees are meant to be stood on, sat
+// on or under.
 const SOLID = p =>
   !WALL.test(p.type) && !['rug', 'platform', 'picture', 'lamp', 'tree', 'steps'].includes(p.type);
 export const ENTRANCE = p => p.type === 'door' || p.type === 'arch';
@@ -37,7 +41,8 @@ export const offStage = (s, stage) =>
     foot(p).some(([x, z]) => Math.abs(x) > stage[0] / 2 + 1 || Math.abs(z) > stage[1] / 2 + 1),
   );
 export const unlinked = s => s.pieces.filter(p => !s.text.some(l => l.id === p.line));
-// What a piece stands on: the top of the highest platform or steps under its center (with a 3 in margin,
+// What a piece stands on: the top of the highest platform or steps under its center (with a 3 in
+// margin,
 // since walls stand on a platform's edge), else the floor.
 const inside = ([x, z], f) => {
   let c = false;
@@ -66,7 +71,8 @@ export const floating = s =>
 
 // ---------- sightlines ----------
 // Seats: five across the house (a little wider than the stage), four rows from front to back.
-// The stage floor is 30 in above the house floor, a seated eye is 44 in up, and each row rises 4 in.
+// The stage floor is 30 in above the house floor, a seated eye is 44 in up, and each row rises 4
+// in.
 export function seats([W, Dp]) {
   const out = [];
   for (const r of [0, 5, 10, 15])
@@ -74,7 +80,8 @@ export function seats([W, Dp]) {
       out.push([f * W, 14 + r * 4, Dp / 2 + 72 + r * 36]);
   return out;
 }
-// Points on a piece that the audience needs to see: across an entrance at an actor's body and head height,
+// Points on a piece that the audience needs to see: across an entrance at an actor's body and head
+// height,
 // the head of an actor sitting on a seat (or lying on a bed), or the top of any other piece.
 const SEAT = new Set(['chair', 'armchair', 'rocker', 'bench', 'stool', 'throne']);
 export function lookAt(p) {

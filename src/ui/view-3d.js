@@ -1,4 +1,5 @@
-// The 3D view: every part is a box, drawn in one instanced WebGL2 call with a shadow map per light. Also the camera, and picking which piece is under the pointer.
+// The 3D view: every part is a box, drawn in one instanced WebGL2 call with a shadow map per light.
+// Also the camera, and picking which piece is under the pointer.
 
 import { V } from '../engine/exchange.js';
 import { parts } from '../engine/parts.js';
@@ -7,7 +8,8 @@ import { lin, D, ft } from '../engine/units.js';
 import { byId } from './dom.js';
 import { app, currentScene, selectedPiece, scriptLineOf } from './state.js';
 
-// ---------- 3D: every part is a box, drawn in one instanced call, with a shadow map per light ----------
+// ---------- 3D: every part is a box, drawn in one instanced call, with a shadow map per light
+// ----------
 export const canvas = byId('cv'),
   gl = canvas.getContext('webgl2', { antialias: true });
 let boxCount = 0,

@@ -11,7 +11,8 @@ const only = process.argv.slice(2),
   );
 let failed = 0;
 for (const f of tests) {
-  // A test may print "E2E NEXT <profile>" and exit: it is run again as phase 2, 3... with the same profile (crash and relaunch).
+  // A test may print "E2E NEXT <profile>" and exit: it is run again as phase 2, 3... with the same
+  // profile (crash and relaunch).
   const t0 = Date.now();
   let out = '',
     r,

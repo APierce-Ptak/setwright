@@ -1,6 +1,7 @@
 // Scene changes: which pieces are the same physical piece from one scene to the next,
 // a shift plot (strike, set, move) between scenes, and a build list that counts reused pieces once.
-// Stage directions use the actor's view: stage left is the audience's right (x > 0), upstage is the back (z < 0).
+// Stage directions use the actor's view: stage left is the audience's right (x > 0), upstage is the
+// back (z < 0).
 import { ft } from './units.js';
 
 const close = (a, b, t) => Math.abs(a - b) <= t;
@@ -13,7 +14,8 @@ export const same = (a, b) =>
   close(a.d, b.d, 0.5) &&
   (a.name.trim().toLowerCase() === b.name.trim().toLowerCase() || (a.c1 === b.c1 && a.c2 === b.c2));
 
-// Pair pieces of two scenes, closest first, each used once. Returns [[a, b]] plus the unpaired ones.
+// Pair pieces of two scenes, closest first, each used once. Returns [[a, b]] plus the unpaired
+// ones.
 export function pair(A, B) {
   const opts = [];
   for (const a of A)
@@ -69,8 +71,10 @@ export function shiftPlot(a, b) {
 }
 export const shifts = scenes => scenes.slice(1).map((b, i) => shiftPlot(scenes[i], b));
 
-// Scenes for an "all scenes" build list: a piece that is the same physical piece as one built for an
-// earlier scene is marked owned (built already), so takeoff() counts it once. Returns copies, and how many were reused.
+// Scenes for an "all scenes" build list: a piece that is the same physical piece as one built for
+// an
+// earlier scene is marked owned (built already), so takeoff() counts it once. Returns copies, and
+// how many were reused.
 export function buildOnce(scenes) {
   const pool = [];
   let reused = 0;

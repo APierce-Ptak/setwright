@@ -47,7 +47,8 @@ export function csv(scs, prices) {
     ];
   return rows.map(r => r.map(q).join(',')).join('\n');
 }
-// ---------- exchange with other tools: each format is one entry, so adding one touches nothing else ----------
+// ---------- exchange with other tools: each format is one entry, so adding one touches nothing
+// else ----------
 export const LAYER = t =>
   WALL.test(t) || t === 'column'
     ? 'WALLS'

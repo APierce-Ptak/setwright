@@ -1,5 +1,6 @@
 // Script reading, tested against a stand-in server that imitates the Claude and OpenAI APIs.
-// No real key or internet needed. This checks what we send and how we handle each answer, not answer quality.
+// No real key or internet needed. This checks what we send and how we handle each answer, not
+// answer quality.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -38,7 +39,8 @@ const SET = {
 };
 const rows = ['ACT 1. A parlor.', 'NORA enters.', 'She hides the letter.'];
 
-// One fake server for both APIs. reply(kind, body, res) decides each answer; seen collects request bodies.
+// One fake server for both APIs. reply(kind, body, res) decides each answer; seen collects request
+// bodies.
 async function fake(t, reply) {
   const seen = [];
   const server = createServer((req, res) => {

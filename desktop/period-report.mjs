@@ -1,5 +1,6 @@
 // Builds the period test report (HTML) and the review sheet (CSV). Plain Node, no Electron.
-// Everything the AI wrote is hostile data: escaped for HTML, and guarded against spreadsheet formulas in CSV.
+// Everything the AI wrote is hostile data: escaped for HTML, and guarded against spreadsheet
+// formulas in CSV.
 import { esc } from '../src/engine/units.js';
 import { TESTS } from '../src/engine/benchmark.js';
 import { PERIOD_KEY } from '../src/engine/period.js';

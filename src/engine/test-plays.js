@@ -1,4 +1,5 @@
-// The three test plays: script lines, answer keys and first drafts. Data only. Never edit the keys or drafts to raise a score (CLAUDE.md).
+// The three test plays: script lines, answer keys and first drafts. Data only. Never edit the keys
+// or drafts to raise a score (CLAUDE.md).
 
 import { WALL } from './link.js';
 

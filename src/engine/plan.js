@@ -16,9 +16,11 @@ export const SCALES = [
   [0.1875, '3/16"'],
   [0.125, '1/8"'],
 ];
-const AREA = { x: 0.75, y: 0.95, w: 11.1, h: 8.9 }; // the drawing area, leaving the right side for the key and title block
+// the drawing area, leaving the right side for the key and title block
+const AREA = { x: 0.75, y: 0.95, w: 11.1, h: 8.9 };
 
-// The largest standard scale at which the stage, plus room for labels and the front of the house, fits the drawing area.
+// The largest standard scale at which the stage, plus room for labels and the front of the house,
+// fits the drawing area.
 export function pickScale([W, D]) {
   for (const [k, label] of SCALES)
     if (((W + 36) / 12) * k <= AREA.w && ((D + 66) / 12) * k <= AREA.h)

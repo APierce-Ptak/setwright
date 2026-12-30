@@ -69,9 +69,12 @@ ${rows.map((t, i) => `${i + 1}: ${t}`).join('\n')}`;
 }
 
 // ---------- the answer key ----------
-// Written December 29, 2026, before any AI run. Drafted by Claude from general design history and NOT yet
-// checked by a set designer or historian. Only clear-cut facts are scored; matters of taste are left to
-// the human review sheet. CLAUDE.md: never change this key to raise a score. Changes need Austin's approval,
+// Written December 29, 2026, before any AI run. Drafted by Claude from general design history and
+// NOT yet
+// checked by a set designer or historian. Only clear-cut facts are scored; matters of taste are
+// left to
+// the human review sheet. CLAUDE.md: never change this key to raise a score. Changes need Austin's
+// approval,
 // and the history records PERIOD_KEY_VERSION so old and new scores are never compared as equals.
 export const PERIOD_KEY_VERSION = 1;
 // What part of the brief a check reads.
@@ -93,7 +96,8 @@ const T = {
   paper: a => a.walls?.wallpaper,
   all: a => JSON.stringify(a),
 };
-// Each check: [group, what it checks, why, test]. test is {year:[from,to]}, {in:part, must:regex}, {in:part, not:regex},
+// Each check: [group, what it checks, why, test]. test is {year:[from,to]}, {in:part, must:regex},
+// {in:part, not:regex},
 // or {in:part, none:true}, which passes when that answer is empty or says none.
 export const PERIOD_KEY = {
   doll: {
@@ -255,7 +259,8 @@ export const PERIOD_KEY = {
 export const VAGUE =
   /period[- ]appropriate|typical of the (era|period|time)|of the (era|period)\b|era-appropriate|classic style|traditional style|in keeping with the period/gi;
 const hexOk = h => /^#[0-9a-f]{6}$/i.test(h);
-// For "must not mention" checks: a word right after "no", "not", "without", "avoid" and so on is a denial, not a use.
+// For "must not mention" checks: a word right after "no", "not", "without", "avoid" and so on is a
+// denial, not a use.
 const DENY =
   /\b(no|not|none|non|without|never|avoid|avoiding|before|pre|instead of|rather than|unlike)\b[^.;,]{0,25}$/i;
 export function mentions(text, re) {
@@ -331,7 +336,8 @@ export function scorePeriod(a, test) {
   return { score: out.length ? passed / out.length : 0, passed, total: out.length, checks: out };
 }
 
-// Several runs of one play: average score, how often each check passed, and how much the year wandered.
+// Several runs of one play: average score, how often each check passed, and how much the year
+// wandered.
 export function summarize(results) {
   const ok = results.filter(r => r.score),
     n = ok.length;

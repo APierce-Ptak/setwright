@@ -1,5 +1,6 @@
 // End-to-end harness: runs the real desktop app (main process, window, page) in Electron with a
-// throwaway profile, answers dialogs automatically, and fails loudly. Used by e2e/*.test.mjs via e2e/run.mjs.
+// throwaway profile, answers dialogs automatically, and fails loudly. Used by e2e/*.test.mjs via
+// e2e/run.mjs.
 import { app, dialog, Menu, shell } from 'electron';
 import { mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
@@ -12,7 +13,8 @@ export const profile = process.env.E2E_PROFILE || mkdtempSync(join(tmpdir(), 'se
 app.getAppPath = () => ROOT;
 app.setPath('userData', profile);
 
-// Dialog answers. Tests push answers; each dialog call takes the next one. An unexpected dialog fails the test.
+// Dialog answers. Tests push answers; each dialog call takes the next one. An unexpected dialog
+// fails the test.
 export const answers = { save: [], open: [], box: [] };
 export const asked = [];
 dialog.showSaveDialog = async (_, o) => {
@@ -65,7 +67,8 @@ export const menu = label => {
   fail('no menu item ' + label);
 };
 
-// Start the app, then run test({w, js}) once the page has loaded. Ends with exit code 0 when test returns.
+// Start the app, then run test({w, js}) once the page has loaded. Ends with exit code 0 when test
+// returns.
 // allow: page errors a test expects (a blocked request logs one), so they don't fail it.
 export async function run(test, { timeout = 60000, keepOpen = false, allow = null } = {}) {
   const timer = setTimeout(() => fail('timed out'), timeout);

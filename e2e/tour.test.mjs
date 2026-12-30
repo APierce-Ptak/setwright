@@ -11,7 +11,8 @@ const change = (selector, value) =>
   `e.value=${JSON.stringify(value)};e.dispatchEvent(new Event('input',{bubbles:true}));` +
   `e.dispatchEvent(new Event('change',{bubbles:true}));return true})()`;
 
-// A pointer drag across the 3D view: orbit when nothing is under the pointer, move a piece if one is.
+// A pointer drag across the 3D view: orbit when nothing is under the pointer, move a piece if one
+// is.
 const dragCanvas = (
   dx,
   dy,

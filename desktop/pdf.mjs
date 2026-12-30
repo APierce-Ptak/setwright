@@ -1,11 +1,14 @@
-// PDF scripts in. Main process only. pdf.js reads each page's text and positions; script.js rebuilds the lines.
-// Imported files are hostile: font code evaluation is off (a 2024 pdf.js flaw used it to run code), no fonts are
+// PDF scripts in. Main process only. pdf.js reads each page's text and positions; script.js
+// rebuilds the lines.
+// Imported files are hostile: font code evaluation is off (a 2024 pdf.js flaw used it to run code),
+// no fonts are
 // loaded, pages are capped, and nothing is rendered.
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import * as worker from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import { pdfLayout } from '../src/engine/script.js';
 
-globalThis.pdfjsWorker = worker; // run pdf.js in this process instead of loading a worker file (works inside the packaged app)
+// run pdf.js in this process instead of loading a worker file (works inside the packaged app)
+globalThis.pdfjsWorker = worker;
 export const MAX_PAGES = 400;
 
 export async function pdfToText(bytes) {

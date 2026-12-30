@@ -1,4 +1,5 @@
-// The only bridge between the page and the computer. Keep it small. main.mjs checks every call again.
+// The only bridge between the page and the computer. Keep it small. main.mjs checks every call
+// again.
 const { contextBridge, ipcRenderer } = require('electron');
 let menu = null;
 ipcRenderer.on('menu', (_, cmd, arg) => menu?.(cmd, arg));

@@ -41,7 +41,8 @@ export async function saveOrDownload(filename, data, type) {
     showMessage('The file was not saved.');
   }
 }
-// A script goes into the draft box. A project replaces the set, and in the desktop app becomes the file Save writes to.
+// A script goes into the draft box. A project replaces the set, and in the desktop app becomes the
+// file Save writes to.
 export async function openText(name, text, fromDesk) {
   if (!/\.json$/i.test(name)) {
     try {

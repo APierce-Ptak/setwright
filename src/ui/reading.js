@@ -1,4 +1,5 @@
-// Script reading with an AI service: the desktop app's own key, or claude.ai. Drafts a set, then asks the AI to repair what the set checker flags.
+// Script reading with an AI service: the desktop app's own key, or claude.ai. Drafts a set, then
+// asks the AI to repair what the set checker flags.
 
 import { TESTS } from '../engine/test-plays.js';
 import { checkScene } from '../engine/check.js';
@@ -10,7 +11,8 @@ import { app, platform, draw, commitChange, currentScene, resetNextId } from './
 export let readAbort = null;
 // Stop a script read or repair in progress. The current set is kept.
 export const stopReading = () => readAbort?.abort();
-// Desktop script reading: which AI service, whether its key is saved, and progress through a long script.
+// Desktop script reading: which AI service, whether its key is saved, and progress through a long
+// script.
 export const AI_NAME = { anthropic: 'Claude', openai: 'ChatGPT' };
 try {
   const v = localStorage.getItem('setstage.ai');
@@ -116,8 +118,10 @@ const READ_ERR = {
   bad_request: w => `${w} turned the request down. Check that your account has credit.`,
   not_granted: w => `${w} needs your permission to read the script.`,
 };
-// After a desktop draft: ask the AI to repair each scene the checker flags, keeping a repair only if it helps.
-// Stop cancels everything. Any other failure keeps the draft as drafted. Returns how many must-fix problems went away.
+// After a desktop draft: ask the AI to repair each scene the checker flags, keeping a repair only
+// if it helps.
+// Stop cancels everything. Any other failure keeps the draft as drafted. Returns how many must-fix
+// problems went away.
 async function repairAll(n) {
   let fixed = 0;
   const must = s => checkScene(s, app.project.stage).filter(c => c.fix).length;
@@ -142,7 +146,8 @@ async function repairAll(n) {
   }
   return fixed;
 }
-// The desktop app reads the script in its main process, which holds the key. Stop cancels the request there.
+// The desktop app reads the script in its main process, which holds the key. Stop cancels the
+// request there.
 async function deskDraft(rows) {
   readAbort.signal.addEventListener('abort', () => platform.desktop.cancelDraft());
   const r = await platform.desktop.draft(app.aiProvider, rows, app.project.stage);

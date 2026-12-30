@@ -25,7 +25,8 @@ const TYPES = {
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
 };
-// The page may load only its own files. It never reaches the internet; AI calls will go through this process.
+// The page may load only its own files. It never reaches the internet; AI calls will go through
+// this process.
 const CSP =
   "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'";
 
@@ -133,7 +134,8 @@ async function openFile() {
   if (r.canceled || !r.filePaths[0]) return null;
   const p = r.filePaths[0];
   if (/\.pdf$/i.test(p)) {
-    // A PDF script comes back as text. Errors come back as a code, because Electron drops error details.
+    // A PDF script comes back as text. Errors come back as a code, because Electron drops error
+    // details.
     if ((await stat(p)).size > LIMIT) return { name: basename(p), error: 'too_large' };
     try {
       pending = null;
@@ -148,7 +150,8 @@ async function openFile() {
 }
 
 // ---------- recovery copy, written a moment after each unsaved change ----------
-// Until the recovery copy from a crash has been offered, nothing may delete it: the page's first report
+// Until the recovery copy from a crash has been offered, nothing may delete it: the page's first
+// report
 // at startup is "no unsaved changes", which used to wipe the copy before the offer could be made.
 let recoveryChecked = false;
 function schedule() {
@@ -237,11 +240,14 @@ listen('project:changed', (json, fresh) => {
 });
 listen('app:ready', () => offerRecovery());
 
-// Script reading. The page sends script lines; this process builds the prompt, adds the key and calls the AI.
+// Script reading. The page sends script lines; this process builds the prompt, adds the key and
+// calls the AI.
 // The page never gets the key, and cannot use it to send anything but a set-drafting request.
-// Answers come back as {ok, json} or {ok:false, code}, because Electron drops error details on the way to the page.
+// Answers come back as {ok, json} or {ok:false, code}, because Electron drops error details on the
+// way to the page.
 let reading = null;
-// Developer builds only: SETSTAGE_AI_BASE_URL points AI requests at a local stand-in server for end-to-end tests.
+// Developer builds only: SETSTAGE_AI_BASE_URL points AI requests at a local stand-in server for
+// end-to-end tests.
 // The packaged app ignores it, so it can never redirect a user's key.
 const baseURL =
   DEV && /^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.SETSTAGE_AI_BASE_URL || '')
@@ -328,7 +334,8 @@ handle('ai:repair', async (provider, scene, stage) => {
   }
 });
 
-// Ground plans or build sheets as a PDF on 11 x 17. The page sends the project; this process cleans it,
+// Ground plans or build sheets as a PDF on 11 x 17. The page sends the project; this process cleans
+// it,
 // draws the sheets itself, and prints them in a hidden window with scripts and network off.
 const PRINT = { plans: [planHtml, 'ground plans'], sheets: [sheetsHtml, 'build sheets'] };
 handle('print:pdf', async (kind, project) => {
@@ -394,7 +401,8 @@ function createWindow() {
     },
   });
   win.once('ready-to-show', () => win.show());
-  win.on('page-title-updated', e => e.preventDefault()); // the title shows the file name, not the page's own title
+  // the title shows the file name, not the page's own title
+  win.on('page-title-updated', e => e.preventDefault());
   win.on('close', e => {
     if (closing) return;
     if (!dirty()) {
