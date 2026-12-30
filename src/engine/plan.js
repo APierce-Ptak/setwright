@@ -1,7 +1,7 @@
 // Scaled ground plans: one 11 x 17 sheet per scene, as SVG measured in inches.
 // Drawn from parts' footprints, so they always match the 3D view and the cut list.
 // Every text comes from the project, which may hold AI or imported text: all of it is escaped.
-import { esc, ft } from './units.js';
+import { esc, feetAndInches } from './units.js';
 import { foot } from './geom.js';
 import { WALL } from './link.js';
 
@@ -99,7 +99,15 @@ export function planSheet(s, ctx, page = 1, pages = 1) {
     L.push(`<polygon points="${f.map(pt).join(' ')}" class="${cls}"/>`);
     const [tx, ty] = P([p.x, p.z]);
     if (p.type === 'platform' || p.type === 'steps')
-      L.push(txt(tx, ty + 0.25, 0.09, `+${ft(p.y + p.h)}`, 'text-anchor="middle" fill="#333"'));
+      L.push(
+        txt(
+          tx,
+          ty + 0.25,
+          0.09,
+          `+${feetAndInches(p.y + p.h)}`,
+          'text-anchor="middle" fill="#333"',
+        ),
+      );
     L.push(
       `<circle cx="${n2(tx)}" cy="${n2(ty)}" r=".1" class="tag"/>`,
       txt(tx, ty + 0.035, 0.1, String(n), 'text-anchor="middle" font-weight="700"'),
@@ -122,7 +130,7 @@ export function planSheet(s, ctx, page = 1, pages = 1) {
     rows = s.pieces.map((p, i) => [
       i + 1,
       p.name,
-      `${ft(p.w)} × ${ft(WALL.test(p.type) ? p.h : p.d)}${WALL.test(p.type) ? ' high' : ` × ${ft(p.h)}`}`,
+      `${feetAndInches(p.w)} × ${feetAndInches(WALL.test(p.type) ? p.h : p.d)}${WALL.test(p.type) ? ' high' : ` × ${feetAndInches(p.h)}`}`,
       p.line ? String(p.line) : '',
     ]);
   const fs = rows.length > 34 ? 0.075 : 0.09,
@@ -170,7 +178,12 @@ export function planSheet(s, ctx, page = 1, pages = 1) {
   );
   L.push(
     txt(kx, ty + 1.15, 0.1, `Scale ${label} on 11 × 17`),
-    txt(kx, ty + 1.32, 0.1, `Stage ${ft(W)} wide × ${ft(D)} deep. Dimensions in feet and inches.`),
+    txt(
+      kx,
+      ty + 1.32,
+      0.1,
+      `Stage ${feetAndInches(W)} wide × ${feetAndInches(D)} deep. Dimensions in feet and inches.`,
+    ),
     txt(
       kx,
       ty + 1.55,

@@ -1,6 +1,6 @@
 // Startup: loads every part of the screen, connects the desktop app or claude.ai, restores the
 // last project, and draws the first screen. Each part's own file says what it does.
-import { clamp, num, ft, parseFt } from '../engine/units.js';
+import { clamp, numberOr, feetAndInches, parseFeetAndInches } from '../engine/units.js';
 import { parts, TYPES } from '../engine/parts.js';
 import { nouns } from '../engine/link.js';
 import { clean } from '../engine/project.js';
@@ -62,7 +62,7 @@ function start(hotData) {
       }
     } catch {}
   } else {
-    app.sceneIndex = clamp(num(hotData.si, 0), 0, app.project.scenes.length - 1);
+    app.sceneIndex = clamp(numberOr(hotData.si, 0), 0, app.project.scenes.length - 1);
     if (PANELS[hotData.tab]) app.tab = hotData.tab;
     if (hotData.view) app.camera = hotData.view;
   }
@@ -158,8 +158,8 @@ function exposeEngineForConsole() {
     view: app.camera,
     pack: s => pack(s, exportContext()),
     scriptText,
-    parseFt,
-    ft,
+    parseFt: parseFeetAndInches,
+    ft: feetAndInches,
     P: () => app.project,
   };
 }

@@ -1,6 +1,6 @@
 // Files other tools can open. Add a format by adding one entry to IO.
 // ctx = {stage:[widthIn,depthIn], prices:{}, name}
-import { D, lin } from './units.js';
+import { DEGREE, linearRgb } from './units.js';
 import { MAT, matName, parts } from './parts.js';
 import { WALL } from './link.js';
 import { takeoff } from './takeoff.js';
@@ -59,7 +59,7 @@ export const LAYER = t =>
         : 'FURNITURE';
 export const solids = s =>
   s.pieces.flatMap(p => {
-    const a = p.rot * D,
+    const a = p.rot * DEGREE,
       c = Math.cos(a),
       n = Math.sin(a);
     return parts(p)
@@ -332,7 +332,7 @@ export const IO = [
           materials: cols.map(c => ({
             name: c,
             pbrMetallicRoughness: {
-              baseColorFactor: [...lin(c), 1],
+              baseColorFactor: [...linearRgb(c), 1],
               metallicFactor: 0,
               roughnessFactor: 0.85,
             },

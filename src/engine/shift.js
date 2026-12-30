@@ -2,7 +2,7 @@
 // a shift plot (strike, set, move) between scenes, and a build list that counts reused pieces once.
 // Stage directions use the actor's view: stage left is the audience's right (x > 0), upstage is the
 // back (z < 0).
-import { ft } from './units.js';
+import { feetAndInches } from './units.js';
 
 const close = (a, b, t) => Math.abs(a - b) <= t;
 // Same physical piece: same type and size, and the same name or the same paint. Strict on purpose:
@@ -34,8 +34,9 @@ export function pair(A, B) {
 }
 
 export const where = p => {
-  const x = Math.abs(p.x) < 6 ? 'center' : `${ft(Math.abs(p.x))} ${p.x > 0 ? 'SL' : 'SR'}`,
-    z = Math.abs(p.z) < 6 ? 'center' : `${ft(Math.abs(p.z))} ${p.z < 0 ? 'US' : 'DS'}`;
+  const x =
+      Math.abs(p.x) < 6 ? 'center' : `${feetAndInches(Math.abs(p.x))} ${p.x > 0 ? 'SL' : 'SR'}`,
+    z = Math.abs(p.z) < 6 ? 'center' : `${feetAndInches(Math.abs(p.z))} ${p.z < 0 ? 'US' : 'DS'}`;
   return x === 'center' && z === 'center' ? 'center stage' : `${x}, ${z}`;
 };
 

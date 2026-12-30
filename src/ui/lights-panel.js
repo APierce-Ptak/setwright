@@ -1,7 +1,7 @@
 // The Lights tab: a starting look, the room glow, the scene's lights, and the selected light's
 // color, brightness, beam, position and aim.
 import { MOOD } from '../engine/sample.js';
-import { esc, ft } from '../engine/units.js';
+import { esc, feetAndInches } from '../engine/units.js';
 import { each, flag, options, percent } from './html.js';
 import { app, currentScene } from './state.js';
 
@@ -47,21 +47,21 @@ export function lightsPanel() {
   )}</div>
   ${slider('i', 'Brightness', 0, 2, 0.05, percent)}
   ${slider('b', 'Beam angle', 10, 90, 1, degrees => degrees + '°')}
-  <h3>Where it hangs</h3>${slider('x', 'Left to right', -300, 300, 6, ft)}${slider(
+  <h3>Where it hangs</h3>${slider('x', 'Left to right', -300, 300, 6, feetAndInches)}${slider(
     'y',
     'Height',
     24,
     320,
     6,
-    ft,
-  )}${slider('z', 'Back to audience', -300, 300, 6, ft)}
-  <h3>Where it points</h3>${slider('tx', 'Left to right', -200, 200, 6, ft)}${slider(
+    feetAndInches,
+  )}${slider('z', 'Back to audience', -300, 300, 6, feetAndInches)}
+  <h3>Where it points</h3>${slider('tx', 'Left to right', -200, 200, 6, feetAndInches)}${slider(
     'tz',
     'Back to audience',
     -160,
     160,
     6,
-    ft,
+    feetAndInches,
   )}`;
 }
 

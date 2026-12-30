@@ -4,7 +4,7 @@
 import { pathToFileURL } from 'node:url';
 import { run, ok, eq, wait, click, tab, asked, answers, ROOT } from './harness.mjs';
 
-const { parseFt } = await import(pathToFileURL(ROOT + '/src/engine/units.js').href);
+const { parseFeetAndInches } = await import(pathToFileURL(ROOT + '/src/engine/units.js').href);
 
 const TABS = ['script', 'set', 'props', 'light', 'build', 'score'];
 
@@ -84,7 +84,8 @@ await run(
     await wait(50);
     const endX = await js(pieceX);
     ok(
-      parseFt(startX) - parseFt(endX) === 3 || parseFt(startX) <= -150,
+      parseFeetAndInches(startX) - parseFeetAndInches(endX) === 3 ||
+        parseFeetAndInches(startX) <= -150,
       `arrow key moved the piece 3 in (from ${startX} to ${endX})`,
     );
     // Approval: a light change keeps the scene approved for build; a piece change clears it.

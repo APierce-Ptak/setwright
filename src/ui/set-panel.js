@@ -1,7 +1,7 @@
 // The Set tab: the pieces on stage, the set check, the selected piece's editor (script link, paint,
 // size, position), adding pieces, and the stage size.
 import { TYPES } from '../engine/parts.js';
-import { esc, ft } from '../engine/units.js';
+import { esc, feetAndInches } from '../engine/units.js';
 import { typeOptions } from './dom.js';
 import { when, each, flag, options } from './html.js';
 import {
@@ -61,7 +61,7 @@ function pieceRow(piece) {
 
 function pieceEditor(scene, piece) {
   const sizeField = (key, label) =>
-    `<label>${label}<input id="f-${key}" data-p="${key}" value="${esc(ft(piece[key]))}"></label>`;
+    `<label>${label}<input id="f-${key}" data-p="${key}" value="${esc(feetAndInches(piece[key]))}"></label>`;
   const shownTurn = piece.rot > 180 ? piece.rot - 360 : piece.rot;
   return `<div class="row"><h2>${esc(piece.name)}</h2>
     <button class="x" data-a="none">Done</button></div>
@@ -158,8 +158,8 @@ function detailCheckbox(piece) {
 function stageSize() {
   const [width, depth] = app.project.stage;
   return `<h3>Stage size</h3><div class="row">
-    <label>Width<input id="sw" data-st="0" value="${esc(ft(width))}"></label>
-    <label>Depth<input id="sd" data-st="1" value="${esc(ft(depth))}"></label></div>`;
+    <label>Width<input id="sw" data-st="0" value="${esc(feetAndInches(width))}"></label>
+    <label>Depth<input id="sd" data-st="1" value="${esc(feetAndInches(depth))}"></label></div>`;
 }
 
 // The set check for the scene: each problem selects the piece it is about.

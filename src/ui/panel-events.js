@@ -15,7 +15,7 @@ import { TYPES } from '../engine/parts.js';
 import { clean } from '../engine/project.js';
 import { mood, mk, ids, L, sample } from '../engine/sample.js';
 import { buildOnce, shiftCsv } from '../engine/shift.js';
-import { hex, parseFt, clamp, ft } from '../engine/units.js';
+import { validColor, parseFeetAndInches, clamp, feetAndInches } from '../engine/units.js';
 import { scrollPanelToTop, byId } from './dom.js';
 import { openAny, printPdf, saveDesk, saveOrDownload, fileName } from './files.js';
 import { percent } from './html.js';
@@ -87,12 +87,12 @@ addEventListener('keydown', e => {
 function setPieceField(key, value, live) {
   const piece = selectedPiece();
   if (!piece) return;
-  if (key === 'c1' || key === 'c2') piece[key] = hex(value, piece[key]);
+  if (key === 'c1' || key === 'c2') piece[key] = validColor(value, piece[key]);
   else if (key === 'detail') piece.detail = value ? 'wainscot' : 'plain';
   else if (key === 'owned') piece.owned = value;
   else if (key === 'rot') piece.rot = +value;
   else {
-    const inches = parseFt(value);
+    const inches = parseFeetAndInches(value);
     if (Number.isFinite(inches)) piece[key] = clampPieceField(piece, key, inches);
   }
   if (live) scene3d();
@@ -139,7 +139,11 @@ function showSliderValue(slider, key) {
   const label = slider.parentNode.querySelector('span');
   if (!label) return;
   label.textContent =
-    key === 'i' ? percent(slider.value) : key === 'b' ? slider.value + '°' : ft(+slider.value);
+    key === 'i'
+      ? percent(slider.value)
+      : key === 'b'
+        ? slider.value + '°'
+        : feetAndInches(+slider.value);
 }
 
 // ---------- finished edits (change) ----------
@@ -151,7 +155,7 @@ byId('panel').addEventListener('change', e => {
   if (data.p) setPieceField(data.p, input.type === 'checkbox' ? input.checked : input.value);
   else if (data.l) setLightField(scene, data.l, input);
   else if (data.r) setRating(scene, +data.r, +input.value || 0);
-  else if (data.st) setStageSize(+data.st, parseFt(input.value));
+  else if (data.st) setStageSize(+data.st, parseFeetAndInches(input.value));
   else if (data.k) setPrice(data.k, parseFloat(input.value));
   else if (Object.hasOwn(FIELD_CHANGES, input.id)) FIELD_CHANGES[input.id](input, scene);
 });

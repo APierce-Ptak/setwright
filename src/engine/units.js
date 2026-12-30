@@ -1,48 +1,73 @@
-// Units, number and text helpers. No DOM.
-// ---------- helpers ----------
-export const D = Math.PI / 180;
-export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-export const clamp = (v, a, b) => Math.min(b, Math.max(a, v)),
-  num = (v, d) => (Number.isFinite(+v) && v !== null && v !== '' ? +v : d);
-export const hex = (c, d) => (/^#[0-9a-f]{6}$/i.test(c) ? c.toLowerCase() : d);
-export const lin = h => [1, 3, 5].map(i => (parseInt(h.substr(i, 2), 16) / 255) ** 2.2);
-export const shade = (c, k) =>
+// Units, numbers, colors and text. Lengths are inches everywhere; these turn them into what a
+// carpenter reads (4' 6 1/2") and back. No DOM.
+
+// Radians in one degree: degrees * DEGREE gives radians.
+export const DEGREE = Math.PI / 180;
+
+// Text made safe to put inside HTML, including attribute values.
+export const esc = text =>
+  String(text ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+
+export const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+
+// The value as a number, or fallback if it is not one (empty text and null are not numbers).
+export const numberOr = (value, fallback) =>
+  Number.isFinite(+value) && value !== null && value !== '' ? +value : fallback;
+
+// A #rrggbb color in lowercase, or fallback if the text is not one.
+export const validColor = (color, fallback) =>
+  /^#[0-9a-f]{6}$/i.test(color) ? color.toLowerCase() : fallback;
+
+// A #rrggbb color as linear light values [r, g, b] from 0 to 1, for the 3D view's lighting.
+export const linearRgb = color =>
+  [1, 3, 5].map(i => (parseInt(color.substr(i, 2), 16) / 255) ** 2.2);
+
+// A #rrggbb color with each channel multiplied by factor (below 1 is darker).
+export const shadeColor = (color, factor) =>
   '#' +
   [1, 3, 5]
     .map(i =>
-      Math.round(parseInt(c.substr(i, 2), 16) * k)
+      Math.round(parseInt(color.substr(i, 2), 16) * factor)
         .toString(16)
         .padStart(2, '0'),
     )
     .join('');
-// inches -> 4'-6 1/2"
-export const frac = v => {
-  let n = Math.round(v * 16),
-    w = Math.floor(n / 16),
-    r = n % 16,
-    d = 16;
-  if (!r) return '' + w;
-  while (r % 2 === 0) {
-    r /= 2;
-    d /= 2;
+
+// Inches to the nearest 1/16, in lowest terms: 4.5 gives "4 1/2", 0.25 gives "1/4", 3 gives "3".
+export const formatFraction = inches => {
+  const sixteenths = Math.round(inches * 16);
+  const whole = Math.floor(sixteenths / 16);
+  let numerator = sixteenths % 16;
+  let denominator = 16;
+  if (!numerator) return '' + whole;
+  while (numerator % 2 === 0) {
+    numerator /= 2;
+    denominator /= 2;
   }
-  return (w ? w + ' ' : '') + r + '/' + d;
+  return (whole ? whole + ' ' : '') + numerator + '/' + denominator;
 };
-export const ft = v => {
-  const s = v < 0 ? '-' : '';
-  v = Math.abs(v);
-  let f = Math.floor(v / 12 + 1e-6),
-    i = v - f * 12;
-  if (16 * i < 0.5) i = 0;
-  return s + (f ? f + "'" + (i ? ' ' + frac(i) + '"' : '') : frac(i) + '"');
+
+// Inches as feet and inches: 54.5 gives 4' 6 1/2", 48 gives 4', 9 gives 9".
+export const feetAndInches = inches => {
+  const sign = inches < 0 ? '-' : '';
+  const size = Math.abs(inches);
+  const feet = Math.floor(size / 12 + 1e-6);
+  let rest = size - feet * 12;
+  if (16 * rest < 0.5) rest = 0; // less than 1/32 in rounds away
+  if (!feet) return sign + formatFraction(rest) + '"';
+  return sign + feet + "'" + (rest ? ' ' + formatFraction(rest) + '"' : '');
 };
-export const parseFt = t => {
-  t = String(t).trim().replace(/[′’]/g, "'").replace(/[″”]/g, '"');
-  const sg = t[0] === '-' ? -1 : 1;
-  t = t.replace(/^-/, '');
-  const m = t.match(
+
+// What a person typed, in inches: 4' 6", 4'-6 1/2", 4 ft 6 in, 54, 54.5", -3'. NaN if none of
+// those. Curly quotes and primes count as feet and inch marks.
+export const parseFeetAndInches = typed => {
+  let text = String(typed).trim().replace(/[′’]/g, "'").replace(/[″”]/g, '"');
+  const sign = text[0] === '-' ? -1 : 1;
+  text = text.replace(/^-/, '');
+  const match = text.match(
     /^(?:([\d.]+)\s*(?:'|ft))?\s*-?\s*(?:([\d.]+)(?:\s+(\d+)\/(\d+))?\s*(?:"|in)?)?$/,
   );
-  if (!m || (!m[1] && !m[2])) return NaN;
-  return sg * ((+m[1] || 0) * 12 + (+m[2] || 0) + (m[3] ? m[3] / m[4] : 0));
+  if (!match || (!match[1] && !match[2])) return NaN;
+  const [, feet, inches, numerator, denominator] = match;
+  return sign * ((+feet || 0) * 12 + (+inches || 0) + (numerator ? numerator / denominator : 0));
 };

@@ -4,7 +4,7 @@
 // A repair is kept only if it leaves fewer problems. Pieces are never added or removed, so script
 // links hold.
 import { TYPES } from './parts.js';
-import { clamp, num } from './units.js';
+import { clamp, numberOr } from './units.js';
 import { checkScene, support } from './check.js';
 
 export const ROUNDS = 2; // repair attempts per scene
@@ -47,11 +47,11 @@ export function applyMoves(s, moves, [W, Dp]) {
     const p = out.pieces.find(q => q.id === m?.id);
     if (!p) continue;
     const [, , a, b] = TYPES[p.type];
-    p.w = clamp(num(m.w, p.w), a[0], b[0]);
-    p.d = clamp(num(m.d, p.d), a[2], b[2]);
-    p.x = clamp(num(m.x, p.x), -W / 2, W / 2);
-    p.z = clamp(num(m.z, p.z), -Dp / 2, Dp / 2);
-    p.rot = ((num(m.rot, p.rot) % 360) + 360) % 360;
+    p.w = clamp(numberOr(m.w, p.w), a[0], b[0]);
+    p.d = clamp(numberOr(m.d, p.d), a[2], b[2]);
+    p.x = clamp(numberOr(m.x, p.x), -W / 2, W / 2);
+    p.z = clamp(numberOr(m.z, p.z), -Dp / 2, Dp / 2);
+    p.rot = ((numberOr(m.rot, p.rot) % 360) + 360) % 360;
     p.moved = true;
   }
   // Code settles moved pieces: on top of the platform under them, or on the floor. Platforms and
@@ -73,13 +73,13 @@ export const badness = (s, stage) => {
 // A bounded copy of a scene from the page, keeping piece ids so moves can be matched. Used by the
 // main process.
 export function safeScene(s) {
-  const n = (v, d, a, b) => clamp(num(v, d), a, b);
+  const n = (v, d, a, b) => clamp(numberOr(v, d), a, b);
   if (!s || typeof s !== 'object') return null;
   return {
     title: String(s.title || '').slice(0, 120),
     text: (Array.isArray(s.text) ? s.text : [])
       .slice(0, 1500)
-      .map(l => ({ id: num(l?.id, 0), t: String(l?.t ?? '').slice(0, 800) })),
+      .map(l => ({ id: numberOr(l?.id, 0), t: String(l?.t ?? '').slice(0, 800) })),
     pieces: (Array.isArray(s.pieces) ? s.pieces : [])
       .filter(p => p && Object.hasOwn(TYPES, p.type) && Number.isInteger(p.id))
       .slice(0, 60)
@@ -92,11 +92,11 @@ export function safeScene(s) {
           x: n(p.x, 0, -400, 400),
           z: n(p.z, 0, -300, 300),
           y: n(p.y, 0, 0, 120),
-          rot: num(p.rot, 0) % 360,
+          rot: numberOr(p.rot, 0) % 360,
           w: n(p.w, v[0], a[0], b[0]),
           h: n(p.h, v[1], a[1], b[1]),
           d: n(p.d, v[2], a[2], b[2]),
-          line: num(p.line, 0),
+          line: numberOr(p.line, 0),
           word: String(p.word || '').slice(0, 40),
         };
       }),

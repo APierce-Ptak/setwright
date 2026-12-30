@@ -1,7 +1,7 @@
 // Floor footprints of pieces and whether two footprints overlap (separating-axis test).
-import { D } from './units.js';
+import { DEGREE } from './units.js';
 export const foot = (p, m = 0) => {
-  const a = p.rot * D,
+  const a = p.rot * DEGREE,
     c = Math.cos(a),
     n = Math.sin(a),
     w = p.w / 2 + m,

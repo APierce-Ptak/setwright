@@ -3,7 +3,7 @@
 // the cut list and the 3D view. Third-angle projection, as US shops expect: top view above the
 // front view,
 // right side view to its right. All project text is escaped.
-import { esc, ft, frac } from './units.js';
+import { esc, feetAndInches, formatFraction } from './units.js';
 import { parts, matName, LOAD } from './parts.js';
 import { takeoff } from './takeoff.js';
 import { buildOnce } from './shift.js';
@@ -133,9 +133,9 @@ export function buildSheet(p, s, ctx, page = 1, pages = 1) {
     );
   };
   L.push(
-    dim(fx, fy + u(H) + 0.25, fx + u(W), fy + u(H) + 0.25, ft(W)),
-    dim(fx - 0.25, fy, fx - 0.25, fy + u(H), ft(H), true),
-    dim(sx, fy + u(H) + 0.25, sx + u(D), fy + u(H) + 0.25, ft(D)),
+    dim(fx, fy + u(H) + 0.25, fx + u(W), fy + u(H) + 0.25, feetAndInches(W)),
+    dim(fx - 0.25, fy, fx - 0.25, fy + u(H), feetAndInches(H), true),
+    dim(sx, fy + u(H) + 0.25, sx + u(D), fy + u(H) + 0.25, feetAndInches(D)),
   );
   L.push(
     txt(fx, fy + u(H) + 0.6, 0.1, 'FRONT', 'font-weight="700" fill="#555"'),
@@ -165,7 +165,7 @@ export function buildSheet(p, s, ctx, page = 1, pages = 1) {
       txt(px, yy, fs, String(c.q)),
       txt(px + 0.4, yy, fs, c.n.length > 22 ? c.n.slice(0, 21) + '…' : c.n),
       txt(px + 2.1, yy, fs * 0.95, m.length > 26 ? m.slice(0, 25) + '…' : m),
-      txt(16.4, yy, fs, c.size.map(v => frac(v) + '"').join(' × '), 'text-anchor="end"'),
+      txt(16.4, yy, fs, c.size.map(v => formatFraction(v) + '"').join(' × '), 'text-anchor="end"'),
     );
   });
   if (y + lh * (cuts.length + 1) > 6.6)
@@ -230,7 +230,7 @@ export function buildSheet(p, s, ctx, page = 1, pages = 1) {
       px,
       tb + 0.8,
       0.1,
-      `Scale ${label}. Overall ${ft(W)} wide × ${ft(H)} high × ${ft(D)} deep.`,
+      `Scale ${label}. Overall ${feetAndInches(W)} wide × ${feetAndInches(H)} high × ${feetAndInches(D)} deep.`,
     ),
   );
   const warn = LOAD[p.type] || p.y > 0 || (p.h > 120 && /flat|door|window|arch$/.test(p.type));

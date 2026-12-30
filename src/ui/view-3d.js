@@ -4,7 +4,7 @@
 import { V } from '../engine/exchange.js';
 import { parts } from '../engine/parts.js';
 import { L } from '../engine/sample.js';
-import { lin, D, ft } from '../engine/units.js';
+import { linearRgb, DEGREE, feetAndInches } from '../engine/units.js';
 import { byId } from './dom.js';
 import { cameraAxes, lookAt, multiplyMatrices, perspective } from './matrix.js';
 import {
@@ -21,7 +21,7 @@ export const canvas = byId('cv');
 export const gl = canvas.getContext('webgl2', { antialias: true });
 
 const SHADOW_MAP_SIZE = 1536; // pixels, per light
-const FIELD_OF_VIEW = 38 * D;
+const FIELD_OF_VIEW = 38 * DEGREE;
 const NARROW_ASPECT = 1.15; // below this width / height, widen the view to keep the stage in it
 const RAW_WOOD = '#cda878';
 const WORK_LIGHT = () => L('w', '#ffffff', 0.5, 80, -120, 260, 260, 0, -30);
@@ -155,8 +155,8 @@ export function scene3d() {
     if (pieceId) pickable.push({ x, y, z, width, height, depth, turn, id: pieceId });
   };
   const [stageWidth, stageDepth] = app.project.stage;
-  box(0, -4, 0, stageWidth, 8, stageDepth, 0, lin('#5a4a3c'), SURFACE.stageFloor);
-  box(0, -14, 0, 2400, 8, 2400, 0, lin('#2b2a2a'), SURFACE.painted); // the house floor
+  box(0, -4, 0, stageWidth, 8, stageDepth, 0, linearRgb('#5a4a3c'), SURFACE.stageFloor);
+  box(0, -14, 0, 2400, 8, 2400, 0, linearRgb('#2b2a2a'), SURFACE.painted); // the house floor
   for (const piece of currentScene().pieces) addPieceBoxes(piece, box);
   if (app.viewOptions.man) addActorFigure(stageWidth, stageDepth, box);
   // Light markers go last: the shadow pass leaves them out by drawing fewer boxes.
@@ -170,7 +170,7 @@ export function scene3d() {
         9,
         9,
         0.6,
-        light.on ? lin(light.c) : [0.1, 0.1, 0.1],
+        light.on ? linearRgb(light.c) : [0.1, 0.1, 0.1],
         SURFACE.glowing + (i === app.lightIndex ? SELECTED : 0),
       ),
     );
@@ -184,7 +184,7 @@ export function scene3d() {
 // Each visible part of a piece, turned with the piece. A part with a split height (a wall's
 // wainscot) is drawn as two boxes: trim paint below the split, main paint above.
 function addPieceBoxes(piece, box) {
-  const turn = piece.rot * D;
+  const turn = piece.rot * DEGREE;
   const cos = Math.cos(turn);
   const sin = Math.sin(turn);
   const selected = piece.id === app.selectedPieceId ? SELECTED : 0;
@@ -208,7 +208,7 @@ function addPieceBoxes(piece, box) {
         height,
         part.sz,
         turn,
-        lin(color),
+        linearRgb(color),
         surface + selected,
         piece.id,
       );
@@ -226,7 +226,7 @@ function addPieceBoxes(piece, box) {
 function addActorFigure(stageWidth, stageDepth, box) {
   const x = stageWidth / 2 - 34;
   const z = stageDepth / 2 - 34;
-  const gray = lin('#9a9a9a');
+  const gray = linearRgb('#9a9a9a');
   for (const side of [-1, 1]) {
     box(x + side * 4, 16, z, 6, 32, 6, 0, gray, SURFACE.painted); // leg
     box(x + side * 10.5, 42, z, 3.5, 24, 4, 0, gray, SURFACE.painted); // arm
@@ -241,7 +241,7 @@ export function showPieceTag() {
   const piece = selectedPiece();
   const line = piece?.word && scriptLineOf(piece);
   byId('tag').textContent = piece
-    ? `${piece.name}: ${ft(piece.w)} wide, ${ft(piece.h)} high` +
+    ? `${piece.name}: ${feetAndInches(piece.w)} wide, ${feetAndInches(piece.h)} high` +
       (line ? `. Script: “${line.t}”` : '')
     : 'Drag to orbit. Scroll or pinch to zoom. Shift-drag or two fingers to pan.';
 }
@@ -251,8 +251,8 @@ export function showPieceTag() {
 // Where the camera is: app.camera holds its angles around the point it looks at, and distance.
 function cameraEye() {
   const { az, el, dist, t: target } = app.camera;
-  const azimuth = az * D;
-  const elevation = el * D;
+  const azimuth = az * DEGREE;
+  const elevation = el * DEGREE;
   const level = Math.cos(elevation);
   return [
     target[0] + dist * Math.sin(azimuth) * level,
@@ -264,7 +264,7 @@ function cameraEye() {
 // The camera's position (e) and axes (b). Looking straight down, "up" on screen is upstage.
 export function cameraBasis() {
   const eye = cameraEye();
-  const azimuth = app.camera.az * D;
+  const azimuth = app.camera.az * DEGREE;
   const up = app.camera.el > 89 ? [-Math.sin(azimuth), 0, -Math.cos(azimuth)] : [0, 1, 0];
   return { e: eye, b: cameraAxes(eye, app.camera.t, up) };
 }
@@ -316,7 +316,7 @@ function render() {
 function lightView(light) {
   const position = [light.x, light.y, light.z];
   const axes = cameraAxes(position, [light.tx, light.ty, light.tz + 0.01]);
-  const lens = perspective(Math.min(light.b * 1.08 + 2, 120) * D, 1, 20, 900);
+  const lens = perspective(Math.min(light.b * 1.08 + 2, 120) * DEGREE, 1, 20, 900);
   return {
     position,
     direction: axes.z.map(v => -v),
@@ -368,11 +368,11 @@ function drawView(width, height, lights, views, workLights) {
     );
     gl.uniform3fv(
       uniform('uLightColor'),
-      lights.flatMap(light => lin(light.c).map(v => v * light.i * 1.5)),
+      lights.flatMap(light => linearRgb(light.c).map(v => v * light.i * 1.5)),
     );
     gl.uniform1fv(
       uniform('uLightCone'),
-      lights.map(light => Math.cos((light.b / 2) * D)),
+      lights.map(light => Math.cos((light.b / 2) * DEGREE)),
     );
     gl.uniformMatrix4fv(
       uniform('uLightMatrix'),

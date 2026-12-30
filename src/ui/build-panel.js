@@ -5,7 +5,7 @@ import { IO } from '../engine/exchange.js';
 import { MAT, matName } from '../engine/parts.js';
 import { buildOnce, shifts } from '../engine/shift.js';
 import { takeoff } from '../engine/takeoff.js';
-import { esc, frac } from '../engine/units.js';
+import { esc, formatFraction } from '../engine/units.js';
 import { when, each, flag, money } from './html.js';
 import { app, currentScene, platform } from './state.js';
 
@@ -121,7 +121,7 @@ function plywoodLayouts(layouts) {
       stroke-width=".5"/>${when(
         width > 16 && height > 6,
         `<text x="${x + width / 2}" y="${y + height / 2 + 1.6}" font-size="4.6" text-anchor="middle"
-        fill="#2a1c0c">${frac(width)}×${frac(height)}</text>`,
+        fill="#2a1c0c">${formatFraction(width)}×${formatFraction(height)}</text>`,
       )}`;
   const sheet = s => `<svg viewBox="-.5 -.5 97 49" role="img"
     aria-label="Sheet with ${s.c.length} parts"><rect width="96" height="48" fill="none"
@@ -142,7 +142,7 @@ function cutList(cuts, allScenes) {
   const groups = [...new Set(cuts.map(groupOf))].map(key => cuts.filter(c => groupOf(c) === key));
   const row = cut => `<tr><td style="width:36px">${cut.q}</td><td>${esc(cut.n)}<br>
     <small>${esc(matName(cut.m))}</small></td>
-    <td class="n">${cut.size.map(v => frac(v) + '"').join(' × ')}</td></tr>`;
+    <td class="n">${cut.size.map(v => formatFraction(v) + '"').join(' × ')}</td></tr>`;
   return `<h3>Cut list</h3>${each(
     groups,
     group =>

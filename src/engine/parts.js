@@ -1,5 +1,5 @@
 // What every piece is built from. The 3D view, cut list and exports all read these parts.
-import { clamp, shade } from './units.js';
+import { clamp, shadeColor } from './units.js';
 // ---------- what each piece is made of. The 3D view and the cut list both come from these parts
 // ----------
 export const MAT = {
@@ -16,7 +16,7 @@ export const matName = m => (typeof MAT[m] === 'string' ? MAT[m] : m + ' lumber'
 export function parts(p) {
   const o = [],
     { w, h, d } = p;
-  p = { ...p, leaf2: shade(p.c1 || '#446644', 0.7) };
+  p = { ...p, leaf2: shadeColor(p.c1 || '#446644', 0.7) };
   // c: 0 raw, 1 main colour, 2 trim colour, or a hex
   const add = (n, m, x, y, z, sx, sy, sz, c, ex) => o.push({ n, m, x, y, z, sx, sy, sz, c, ...ex });
   // shown but never cut
@@ -576,8 +576,8 @@ export function parts(p) {
         }
     },
     roses() {
-      for (const q of parts({ ...p, type: 'bush', detail: 'plain', c2: shade(p.c1, 0.72) }))
-        o.push(q.c === 2 ? { ...q, c: shade(p.c1, 0.72) } : q);
+      for (const q of parts({ ...p, type: 'bush', detail: 'plain', c2: shadeColor(p.c1, 0.72) }))
+        o.push(q.c === 2 ? { ...q, c: shadeColor(p.c1, 0.72) } : q);
       for (let i = 0; i < Math.round(w / 2.4); i++) {
         const t = ((i * 37) % 100) / 100 - 0.5,
           y = 0.18 + (((i * 53) % 67) / 100) * (1 - Math.abs(t) * 0.7);

@@ -8,7 +8,7 @@
 import { WALL } from './link.js';
 import { foot, hit } from './geom.js';
 import { solids } from './exchange.js';
-import { D } from './units.js';
+import { DEGREE } from './units.js';
 
 // Pieces that take up floor space. Rugs, platforms, steps and trees are meant to be stood on, sat
 // on or under.
@@ -29,7 +29,7 @@ export const clashes = s => {
 export const blocked = s => {
   const solid = s.pieces.filter(SOLID);
   return s.pieces.filter(ENTRANCE).flatMap(d => {
-    const a = d.rot * D,
+    const a = d.rot * DEGREE,
       z = { ...d, x: d.x + Math.sin(a) * 18, z: d.z + Math.cos(a) * 18, w: 32, d: 32 };
     return solid
       .filter(p => p.y + p.h > d.y + 2 && p.y < d.y + 80 && hit(foot(z), foot(p)))
@@ -85,7 +85,7 @@ export function seats([W, Dp]) {
 // the head of an actor sitting on a seat (or lying on a bed), or the top of any other piece.
 const SEAT = new Set(['chair', 'armchair', 'rocker', 'bench', 'stool', 'throne']);
 export function lookAt(p) {
-  const a = p.rot * D,
+  const a = p.rot * DEGREE,
     c = Math.cos(a),
     n = Math.sin(a),
     us = [-0.35, 0, 0.35].map(k => k * p.w);
