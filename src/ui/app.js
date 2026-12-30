@@ -1,14 +1,11 @@
 import { esc, clamp, num, hex, frac, ft, parseFt } from '../engine/units.js';
 import { MAT, matName, parts, TYPES } from '../engine/parts.js';
-import { VOC, rx, at, has, nouns, cap, swap, become } from '../engine/link.js';
+import { rx, at, has, nouns, cap, swap } from '../engine/link.js';
 import { ids, mk, L, MOOD, mood, sample } from '../engine/sample.js';
-import { clean, ingest } from '../engine/project.js';
+import { clean } from '../engine/project.js';
 import { TESTS, testScene, score, RATE } from '../engine/benchmark.js';
 import { takeoff } from '../engine/takeoff.js';
 import { csv, IO, pack, scriptText } from '../engine/exchange.js';
-import { draftPrompt } from '../engine/prompt.js';
-import { checkScene } from '../engine/check.js';
-import { repairScene } from '../engine/repair.js';
 import { buildOnce, shifts, shiftCsv } from '../engine/shift.js';
 import { findProps, propBroken, propsCsv, propWords, PROP_VOC } from '../engine/props.js';
 import { byId, scrollPanelToTop, showDialog, typeOptions } from './dom.js';
@@ -32,7 +29,6 @@ import {
 } from './state.js';
 import {
   scene3d,
-  showPieceTag,
   cameraBasis,
   fieldOfView,
   canvas,
@@ -43,204 +39,17 @@ import {
   gl,
   renderNow,
 } from './view-3d.js';
-// the script changed: carry it to the set
-function editLine(l, t) {
-  const s = currentScene(),
-    old = l.t;
-  t = t.trim().slice(0, 800);
-  app.editingLineId = 0;
-  if (t === old) return draw();
-  const link = s.pieces.filter(p => p.line === l.id && p.word),
-    words = [...new Set(link.map(p => p.word))],
-    said = [],
-    lost = [];
-  if (!t) {
-    s.text = s.text.filter(q => q !== l);
-    s.pieces.forEach(p => {
-      if (p.line === l.id && !p.word) p.line = 0;
-    });
-    const pm = propsAfter(s, l, old, '');
-    commitChange(false, pm);
-    if (link.length) askLost(link, true);
-    return;
-  }
-  l.t = t;
-  const used = new Set();
-  for (const w of words) {
-    const g = link.filter(p => p.word === w);
-    if (has(t, w)) {
-      g.forEach(p => (p.off = false));
-      continue;
-    }
-    const i = at(old, w),
-      c = nouns(t)
-        .filter(q => !has(old, q.w) && !used.has(q.w))
-        .sort((a, b) => Math.abs(a.i - i) - Math.abs(b.i - i))[0];
-    if (c) {
-      used.add(c.w);
-      g.forEach(p => become(p, c.w, c.t));
-      const left = s.text.filter(q => has(q.t, w)).length;
-      said.push(
-        `The script now says “${c.w}”, so the ${w} on stage changed to match.${left ? ` ${left} other line${left > 1 ? 's' : ''} still say${left > 1 ? '' : 's'} “${w}”.` : ''}`,
-      );
-      app.selectedPieceId = g[0].id;
-    } else lost.push(...g);
-  }
-  said.push(propsAfter(s, l, old, t));
-  commitChange(false, said.filter(Boolean).join(' '));
-  if (lost.length) askLost(lost);
-}
-// "a envelope" becomes "an envelope", and the other way round, keeping a capital A.
-const fixArticle = (t, w) =>
-  t.replace(
-    new RegExp('\\b(an?) (?=' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b)', 'gi'),
-    (m, a) => {
-      const n = /^[aeiou]/i.test(w) ? 'an' : 'a';
-      return (a[0] === 'A' ? cap(n) : n) + ' ';
-    },
-  );
-// The script changed: carry it to the props on that line. Returns a message for the user, or ''.
-function propsAfter(s, l, old, t) {
-  const out = [];
-  for (const p of sceneProps(s).filter(p => p.line === l.id)) {
-    if (!t) {
-      p.line = 0;
-      p.word = '';
-      out.push(`The line for the prop ${p.name} was deleted. It is now unlinked.`);
-      continue;
-    }
-    if (!p.word || has(t, p.word)) {
-      p.off = false;
-      continue;
-    }
-    const i = at(old, p.word),
-      c = propWords(t)
-        .filter(q => !has(old, q.w))
-        .sort((a, b) => Math.abs(a.i - i) - Math.abs(b.i - i))[0];
-    if (c) {
-      const w = t.substr(c.i, c.w.length);
-      out.push(`The script now says “${w}”, so the prop ${p.name} is now ${cap(w.toLowerCase())}.`);
-      p.word = w;
-      p.name = cap(w.toLowerCase());
-    } else
-      out.push(
-        `The script no longer says “${p.word}”, so the prop ${p.name} is flagged on the Props tab.`,
-      );
-  }
-  return out.join(' ');
-}
-async function askLost(g, gone) {
-  const p = g[0],
-    s = currentScene(),
-    w = p.word;
-  const v = await showDialog(
-    gone ? 'That line put a piece on stage' : `The script no longer says “${esc(w)}”`,
-    `<p>${g.map(q => esc(q.name)).join(', ')} ${g.length > 1 ? 'were' : 'was'} linked to it. What should happen on stage?</p>${gone ? '' : `<label>Change it to<select id="lostT">${typeOptions(p.type)}</select></label>`}`,
-    [
-      ...(gone ? [] : [['chg', 'Change the piece']]),
-      ['keep', 'Keep it as is'],
-      ['del', 'Remove from the set'],
-    ],
-  );
-  if (v === 'del') {
-    s.pieces = s.pieces.filter(q => !g.includes(q));
-    app.selectedPieceId = 0;
-    commitChange();
-  } else if (v === 'chg') {
-    const t = byId('lostT').value;
-    g.forEach(q => {
-      swap(q, t);
-      q.name = TYPES[t][0];
-      q.word = '';
-      q.off = false;
-    });
-    app.selectedPieceId = p.id;
-    commitChange();
-  } else if (v === 'keep') {
-    g.forEach(q => {
-      q.word = '';
-      q.src = 'idea';
-      q.why = q.why || 'Kept by the designer after the script changed.';
-      if (gone) q.line = 0;
-    });
-    commitChange();
-  } else draw();
-}
-// the set changed: offer to carry it to the script
-async function askScript(p, type) {
-  const s = currentScene(),
-    w = p.word,
-    del = !type,
-    nw = type ? Object.keys(VOC).find(k => VOC[k] === type) : '';
-  const ls = s.text.filter(l => has(l.t, w)),
-    also = s.pieces.filter(q => q !== p && q.word === w && ls.some(l => l.id === q.line)),
-    keepCase = m =>
-      m === m.toUpperCase() ? nw.toUpperCase() : m[0] === m[0].toUpperCase() ? cap(nw) : nw;
-  const next = t =>
-    del
-      ? t
-      : t
-          .replace(new RegExp(rx(w).source, 'giu'), (m, a, b) => a + keepCase(b))
-          .replace(
-            new RegExp('\\b(an?) (?=' + nw + '\\b)', 'gi'),
-            (m, a) =>
-              (/^[aeiou]/i.test(nw) ? 'an' : 'a')[a[0] === 'A' ? 'replace' : 'toString'](
-                /^a/,
-                'A',
-              ) + ' ',
-          );
-  const v = await showDialog(
-    del ? 'The script still mentions this' : 'Change the matching script too?',
-    `<p>${del ? `You're removing <b>${esc(p.name)}</b>, but the script says “${esc(w)}”. Edit the wording if it should go.` : `You're changing <b>${esc(p.name)}</b> to <b>${esc(TYPES[type][0].toLowerCase())}</b>. The script says “${esc(w)}”.`}</p>${ls.map((l, i) => `<label>${del ? 'Script line' : `Was: ${esc(l.t)}`}<textarea id="ln${i}" rows="2">${esc(next(l.t))}</textarea></label>`).join('')}${also.length && !del ? `<p class="s">Also linked to this wording: ${also.map(q => esc(q.name)).join(', ')}. ${also.length > 1 ? 'They' : 'It'} will change too if you update the script.</p>` : ''}`,
-    del
-      ? [
-          ['both', 'Remove and save script'],
-          ['set', 'Remove from set only'],
-          ['', 'Cancel'],
-        ].map(x => (x[0] ? x : ['cancel', 'Cancel']))
-      : [
-          ['both', 'Change set and script'],
-          ['set', 'Change set only'],
-          ['cancel', 'Cancel'],
-        ],
-  );
-  if (v !== 'both' && v !== 'set') return draw();
-  if (del) {
-    s.pieces = s.pieces.filter(q => q !== p);
-    app.selectedPieceId = 0;
-  } else if (v === 'set') {
-    swap(p, type);
-    p.name = TYPES[type][0];
-    p.off = true;
-    return commitChange(
-      false,
-      `Set changed. The script still says “${w}”, so this piece is flagged.`,
-    );
-  }
-  ls.forEach((l, i) => {
-    const t = byId('ln' + i)
-      .value.trim()
-      .slice(0, 800);
-    if (t) l.t = t;
-  });
-  if (!del)
-    for (const q of [p, ...also]) {
-      const t = scriptLineOf(q)?.t || '',
-        n = has(t, nw) ? nw : nouns(t).find(x => x.t === type)?.w;
-      if (n) become(q, n, type);
-      else if (q === p) {
-        swap(q, type);
-        q.name = TYPES[type][0];
-        if (has(t, w)) q.off = true;
-        else {
-          q.word = '';
-          q.off = false;
-        }
-      }
-    }
-  commitChange(false, del ? 'Piece removed and script saved.' : 'Set and script now match.');
-}
-
+import { AI_NAME, stopReading, checkKey, readScript } from './reading.js';
+import {
+  fileName,
+  openAny,
+  openText,
+  printPdf,
+  saveDesk,
+  saveOrDownload,
+  showMessage,
+} from './files.js';
+import { askScript, editLine, fixArticle } from './script-links.js';
 // ---------- panel ----------
 const PAL = {
   Victorian: ['#46624f', '#7c2531', '#2f3b5c', '#c9a24a', '#e2d8c0', '#6e4526'],
@@ -457,23 +266,6 @@ const PANELS = {
     .join('')}`;
   },
 };
-let readAbort = null;
-// Stop a script read or repair in progress. The current set is kept.
-const stopReading = () => readAbort?.abort();
-// Desktop script reading: which AI service, whether its key is saved, and progress through a long script.
-const AI_NAME = { anthropic: 'Claude', openai: 'ChatGPT' };
-try {
-  const v = localStorage.getItem('setstage.ai');
-  if (AI_NAME[v]) app.aiProvider = v;
-} catch {}
-const checkKey = () =>
-  platform.desktop?.keys
-    .has(app.aiProvider)
-    .then(v => {
-      app.aiKeySaved = v;
-      if (app.tab === 'script') draw();
-    })
-    .catch(() => {});
 // ---------- Props tab: hand props, each linked to the script line that calls for it ----------
 PANELS.props = function () {
   const s = currentScene(),
@@ -1040,15 +832,6 @@ function sceneChanges() {
     .join('')}
   ${platform.fileSaver ? '<button data-a="shiftcsv">Save shift plot for a spreadsheet</button>' : ''}`;
 }
-async function printPdf(kind, what) {
-  try {
-    const r = await platform.desktop.printPdf(kind, app.project);
-    if (r === 'saved') showMessage(what + ' saved.');
-    else if (r === 'error') showMessage(what + ' could not be made.');
-  } catch {
-    showMessage(what + ' were not saved.');
-  }
-}
 // The Set check list: each problem selects the piece it is about.
 function checkList(s) {
   const c = sceneChecks(s);
@@ -1057,97 +840,11 @@ function checkList(s) {
   return `<h3>Set check: ${c.length} to look at</h3><div class="list">${c.map(x => `<button data-find="${x.ids[0]}"><span class="${x.fix ? 'warn' : ''}">${x.fix ? 'Fix' : 'Check'}</span><span>${esc(x.text)}</span></button>`).join('')}</div>
   <p class="s">Sightlines are a guide: twenty seats across a raked house, eye height fixed, no balcony and no heads in front. The tool does not check structural strength.</p>`;
 }
-const fileName = x =>
-  (app.project.name.replace(/[^\p{L}\d _-]/gu, '').trim() || 'Set') +
-  (x === 'csv'
-    ? ' build list'
-    : x === 'zip'
-      ? ' production package'
-      : x === 'png'
-        ? ' stage view'
-        : ' project') +
-  '.' +
-  x;
-const showMessage = t => {
-  byId('tag').textContent = t;
-  setTimeout(() => showPieceTag(), 4000);
-};
-async function saveOrDownload(filename, data, type) {
-  if (!platform.fileSaver) return showMessage('Saving files is not available in this copy yet.');
-  try {
-    await platform.fileSaver.save({
-      filename,
-      data: data instanceof Blob ? data : new Blob([data], { type }),
-    });
-  } catch (e) {
-    showMessage('The file was not saved.');
-  }
-}
 byId('file').onchange = async e => {
   const f = e.target.files[0];
   e.target.value = '';
   if (f) openText(f.name, await f.text());
 };
-// A script goes into the draft box. A project replaces the set, and in the desktop app becomes the file Save writes to.
-async function openText(name, text, fromDesk) {
-  if (!/\.json$/i.test(name)) {
-    try {
-      app.project.draft = scriptText(name, text).slice(0, 250000);
-      app.scriptStatus = '';
-      app.tab = 'script';
-      saveState();
-      draw();
-      byId('draft').scrollIntoView({ block: 'center' });
-    } catch {
-      app.scriptStatus = 'That script file could not be read.';
-      draw();
-    }
-    return;
-  }
-  try {
-    app.project = clean(JSON.parse(text));
-    resetNextId();
-    app.sceneIndex = 0;
-    app.selectedPieceId = 0;
-    app.scriptStatus = '';
-    if (fromDesk) {
-      await platform.desktop.adopt();
-      app.nextChangeIsSaved = true;
-    }
-    commitChange(true);
-  } catch {
-    app.scriptStatus = 'That file is not a set builder project.';
-    draw();
-  }
-}
-async function openAny() {
-  if (!platform.desktop) return byId('file').click();
-  try {
-    const f = await platform.desktop.openFile();
-    if (!f) return;
-    if (f.error) {
-      app.scriptStatus =
-        f.error === 'no_text'
-          ? 'That PDF has no text to read. It may be a scanned image; try the script as a text or Final Draft file.'
-          : f.error === 'too_large'
-            ? 'That file is too large.'
-            : 'That PDF could not be read.';
-      app.tab = 'script';
-      return draw();
-    }
-    openText(f.name, f.text, true);
-  } catch {
-    app.scriptStatus = 'That file could not be opened.';
-    draw();
-  }
-}
-async function saveDesk(as) {
-  try {
-    if ((await platform.desktop.saveProject(as)) === 'saved') showMessage('Saved.');
-  } catch {
-    showMessage('The project was not saved.');
-  }
-}
 if (platform.desktop) {
   platform.fileSaver = {
     async save({ filename, data }) {
@@ -1192,132 +889,6 @@ if (platform.desktop) {
     }
   });
 }
-async function readScript(test) {
-  const text = test ? TESTS[test].rows.join('\n') : app.project.draft.trim(),
-    back = currentScene();
-  if ((!platform.claudeAi && !(platform.desktop && app.aiKeySaved)) || app.scriptStatus === 'read')
-    return;
-  if (text.length < 20) {
-    app.scriptStatus = 'Paste a scene first.';
-    return draw();
-  }
-  if (text.length > (platform.desktop ? 250000 : 40000)) {
-    app.scriptStatus = platform.desktop
-      ? 'That script is longer than a full-length play. Read it an act at a time.'
-      : 'That script is long. Paste up to about 25 pages at a time.';
-    return draw();
-  }
-  const rows = text
-    .split(/\r?\n/)
-    .map(t => t.trim())
-    .filter(Boolean);
-  app.scriptStatus = 'read';
-  app.readProgress = '';
-  draw();
-  readAbort = new AbortController();
-  try {
-    const j = platform.desktop
-      ? await deskDraft(rows)
-      : await platform.claudeAi.json(draftPrompt(rows, app.project.stage), {
-          signal: readAbort.signal,
-          modelTier: 'complex',
-        });
-    ingest(j, rows);
-    const n = clean({
-      ...j,
-      stage: app.project.stage,
-      draft: app.project.draft,
-      prices: app.project.prices,
-    });
-    if (!n.scenes.some(s => s.pieces.length)) throw Error('empty');
-    if (test) {
-      const i = app.project.scenes.indexOf(back);
-      if (i < 0) throw Error('gone');
-      const all = [...app.project.scenes];
-      all[i] = { ...n.scenes[0], title: back.title, test, live: true, rate: [] };
-      app.project = clean({ ...app.project, scenes: all });
-      app.selectedPieceId = 0;
-      app.lightIndex = 0;
-      app.scriptStatus = '';
-      resetNextId();
-      commitChange(true, 'New draft scored.');
-    } else {
-      const fixed = platform.desktop ? await repairAll(n) : 0;
-      app.project = n;
-      resetNextId();
-      app.sceneIndex = 0;
-      app.selectedPieceId = 0;
-      app.scriptStatus = '';
-      app.tab = 'script';
-      const k = app.project.scenes.reduce(
-        (t, s) => t + checkScene(s, app.project.stage).filter(c => c.fix).length,
-        0,
-      );
-      commitChange(
-        true,
-        (fixed
-          ? `Drafted, and ${fixed} problem${fixed > 1 ? 's' : ''} fixed automatically. `
-          : 'Drafted. ') +
-          (k ? `The Set tab lists ${k} still to fix.` : 'The set check found nothing left to fix.'),
-      );
-    }
-  } catch (e) {
-    const who = platform.desktop ? AI_NAME[app.aiProvider] : 'Claude';
-    app.scriptStatus =
-      readAbort.signal.aborted || e?.code === 'canceled'
-        ? 'Stopped. Your current set is unchanged.'
-        : (READ_ERR[e?.code]?.(who) ??
-          'That script could not be turned into a set. Try one scene at a time.');
-    draw();
-  }
-}
-// Plain messages for the error codes from desktop/ai.mjs and claude.ai.
-const READ_ERR = {
-  no_key: w => `Add your ${w} API key first.`,
-  bad_key: w => `${w} did not accept the key. Check it under AI service.`,
-  rate_limited: w => `${w} is busy or a usage limit was reached. Try again in a minute.`,
-  busy: w => `${w} is overloaded right now. Try again in a minute.`,
-  network: w => `Could not reach ${w}. Check the internet connection.`,
-  refused: w => `${w} declined to read this script.`,
-  too_long: () =>
-    'That part of the script was too long to answer in one go. Try fewer scenes at a time.',
-  bad_request: w => `${w} turned the request down. Check that your account has credit.`,
-  not_granted: w => `${w} needs your permission to read the script.`,
-};
-// After a desktop draft: ask the AI to repair each scene the checker flags, keeping a repair only if it helps.
-// Stop cancels everything. Any other failure keeps the draft as drafted. Returns how many must-fix problems went away.
-async function repairAll(n) {
-  let fixed = 0;
-  const must = s => checkScene(s, app.project.stage).filter(c => c.fix).length;
-  for (let i = 0; i < n.scenes.length; i++) {
-    const s = n.scenes[i],
-      b = must(s);
-    if (!b) continue;
-    app.readProgress = `Fixing ${b} problem${b > 1 ? 's' : ''} in scene ${i + 1} of ${n.scenes.length}.`;
-    if (app.tab === 'script') draw();
-    try {
-      const r = await repairScene(s, app.project.stage, async sc => {
-        const a = await platform.desktop.repair(app.aiProvider, sc, app.project.stage);
-        if (!a.ok) throw Object.assign(Error(a.code), { code: a.code });
-        return a.json;
-      });
-      n.scenes[i] = r.scene;
-      fixed += b - must(r.scene);
-    } catch (e) {
-      if (readAbort.signal.aborted || e.code === 'canceled') throw e;
-      break;
-    }
-  }
-  return fixed;
-}
-// The desktop app reads the script in its main process, which holds the key. Stop cancels the request there.
-async function deskDraft(rows) {
-  readAbort.signal.addEventListener('abort', () => platform.desktop.cancelDraft());
-  const r = await platform.desktop.draft(app.aiProvider, rows, app.project.stage);
-  if (!r.ok) throw Object.assign(Error(r.code), { code: r.code });
-  return r.json;
-}
-
 const activePointers = new Map();
 let drag = null,
   moved = 0,

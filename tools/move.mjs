@@ -2,7 +2,8 @@
 //
 // Uses TypeScript's "Move to file" refactoring, which also adds the exports and imports both files
 // need. Works on plain JavaScript; nothing is converted to TypeScript. Run Prettier and ESLint
-// afterwards: ESLint's no-undef rule catches anything the move left without an import.
+// afterwards: ESLint's no-undef rule catches anything the move left without an import. Known
+// case: a name used only as a shorthand property ({ parts }) can lose its import in <from-file>.
 //
 // Usage:
 //   node tools/move.mjs <from-file> <to-file> <name-or-lines:A-B> ... [--header "text"] [--dry]
