@@ -52,19 +52,40 @@ await run(async ({ js }) => {
   // Script to set: no word to follow, so it asks. Keep leaves the piece, unlinked from the word.
   await steps(editLine(5, 'EDITH stops in the garden.'));
   eq(await js(dialogTitle), 'The script no longer says “fence”', 'asks about the lost word');
-  await steps(answer('keep'), click('nav [data-t=set]'));
+  await steps(answer('keep'));
+  eq(
+    await waitFor(
+      js,
+      `[document.getElementById('dlg').open, document.getElementById('dlg').returnValue]`,
+      [false, 'keep'],
+    ),
+    [false, 'keep'],
+    'the dialog closed with Keep',
+  );
+  await steps(click('nav [data-t=set]'));
+  const fenceState = await js(`import('./ui/state.js').then(({ app }) => JSON.stringify({
+    scene: app.sceneIndex, history: app.historyIndex, entries: app.history.length, message: app.message,
+    fences: app.project.scenes[app.sceneIndex].pieces.filter(p => /fence/i.test(p.name)).map(p => [p.id, p.name, p.word, p.line, p.off]),
+    line5: app.project.scenes[app.sceneIndex].text.find(l => l.id === 5)?.t }))`);
   const fenceLink = `[...document.querySelectorAll('.list [data-find]')].find(b=>b.textContent.includes('Garden fence')).querySelector('small').textContent`;
   eq(
     await waitFor(js, fenceLink, 'Suggested'),
     'Suggested',
-    'keep leaves the fence on stage, no longer tied to the word',
+    'keep leaves the fence on stage, no longer tied to the word ' + fenceState,
   );
 
   // Script to set: deleting a line that put a piece on stage asks; Remove takes it off.
   await steps(click('nav [data-t=script]'), editLine(3, ''));
   eq(await js(dialogTitle), 'That line put a piece on stage', 'asks about the deleted line');
   await steps(answer('del'), click('nav [data-t=set]'));
-  ok(!(await js(pieceNames)).includes('Garden bench'), 'remove takes the bench off stage');
+  const benchState = await js(`import('./ui/state.js').then(({ app }) => JSON.stringify({
+    history: app.historyIndex, entries: app.history.length, message: app.message,
+    benches: app.project.scenes[app.sceneIndex].pieces.filter(p => /bench/i.test(p.name)).map(p => [p.id, p.word, p.line]),
+    line3: app.project.scenes[app.sceneIndex].text.find(l => l.id === 3)?.t ?? 'deleted' }))`);
+  ok(
+    !(await js(pieceNames)).includes('Garden bench'),
+    'remove takes the bench off stage ' + benchState,
+  );
 
   // Set to script: changing the lantern to an armchair asks first, and fixes "A" to "An".
   await steps(selectPiece('Garden lantern'), choose('#chg', 'armchair'));

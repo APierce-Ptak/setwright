@@ -12,6 +12,15 @@ export const wait = ms => new Promise(r => setTimeout(r, ms));
 export const profile = process.env.E2E_PROFILE || mkdtempSync(join(tmpdir(), 'setstage-e2e-'));
 app.getAppPath = () => ROOT;
 app.setPath('userData', profile);
+// Test windows sit off-screen, where Chromium counts them as covered and slows their timers and
+// queued tasks (a dialog's close event arrived seconds late, so some answers seemed lost: about
+// one run in seven). Tests only: the app itself is never run with these.
+for (const flag of [
+  'disable-renderer-backgrounding',
+  'disable-backgrounding-occluded-windows',
+  'disable-background-timer-throttling',
+])
+  app.commandLine.appendSwitch(flag);
 
 // Dialog answers. Tests push answers; each dialog call takes the next one. An unexpected dialog
 // fails the test.
