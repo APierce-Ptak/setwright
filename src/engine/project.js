@@ -17,6 +17,11 @@ const LIMITS = {
   stageWidth: [120, 720], // inches
   stageDepth: [96, 480],
   heightOffFloor: 120,
+  stockEntries: 50,
+  stockCount: 999,
+  // A stock unit's sizes in inches: hard flats are at most 4 ft wide, platform decks 8 x 4 ft.
+  stockFlat: { width: [6, 48], height: [6, 192] },
+  stockPlatform: { width: [12, 96], depth: [12, 48] },
 };
 const DEFAULT_MOOD = 'Harsh daylight';
 
@@ -43,11 +48,28 @@ export function clean(project) {
         Math.max(0, numberOr(value, 0)),
       ]),
     ),
+    stock: (Array.isArray(project.stock) ? project.stock : [])
+      .filter(entry => entry && (entry.kind === 'flat' || entry.kind === 'platform'))
+      .slice(0, LIMITS.stockEntries)
+      .map(cleanStockEntry),
     // The whole show's budget in dollars; 0 means none was set.
     budget: Math.max(0, numberOr(project.budget, 0)),
     scenes: project.scenes
       .slice(0, LIMITS.scenes)
       .map((scene, index) => cleanScene(scene, index, stage, newId)),
+  };
+}
+
+// A stock entry: its kind, its size within that kind's limits, and a whole count.
+function cleanStockEntry(entry) {
+  const [sizeName, limits] =
+    entry.kind === 'flat' ? ['height', LIMITS.stockFlat] : ['depth', LIMITS.stockPlatform];
+  const size = name => clamp(numberOr(entry[name], limits[name][1]), ...limits[name]);
+  return {
+    kind: entry.kind,
+    width: size('width'),
+    [sizeName]: size(sizeName),
+    count: clamp(Math.round(numberOr(entry.count, 0)), 0, LIMITS.stockCount),
   };
 }
 

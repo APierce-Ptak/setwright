@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { pullFromStock } from '../src/engine/stock.js';
+import { makePiece } from '../src/engine/sample.js';
+import { clean } from '../src/engine/project.js';
+
+const wall = name =>
+  makePiece('flat', name, 0, -100, 0, '#808080', '#404040', 'idea', '', { w: 120, h: 120 });
+const flats = (count, height = 120) => [{ kind: 'flat', width: 40, height, count }];
+
+test('a wall of three 40 x 120 flats comes from stock when the shop has enough', () => {
+  const back = wall('Back wall');
+  const result = pullFromStock([{ title: 'A', pieces: [back] }], flats(4));
+  assert.equal(result.pulled.size, 3);
+  assert.deepEqual(result.sizes, [{ stock: 'flat 40x120', have: 4, needed: 3, used: 3 }]);
+});
+
+test('with too few in stock, the rest are built', () => {
+  const back = wall('Back wall');
+  const result = pullFromStock([{ title: 'A', pieces: [back] }], flats(2));
+  assert.equal(result.pulled.size, 2);
+  assert.deepEqual(result.sizes, [{ stock: 'flat 40x120', have: 2, needed: 3, used: 2 }]);
+});
+
+test('a stock flat of another height is never used', () => {
+  const back = wall('Back wall');
+  const result = pullFromStock([{ title: 'A', pieces: [back] }], flats(10, 144));
+  assert.equal(result.pulled.size, 0);
+  assert.deepEqual(result.sizes, [{ stock: 'flat 40x144', have: 10, needed: 0, used: 0 }]);
+});
+
+test('each stock unit is used once across the show', () => {
+  const [first, second] = [wall('Left wall'), wall('Right wall')];
+  const scenes = [
+    { title: 'A', pieces: [first] },
+    { title: 'B', pieces: [second] },
+  ];
+  const result = pullFromStock(scenes, flats(4));
+  assert.equal(result.pulled.size, 4);
+  assert.ok([0, 1, 2].every(unit => result.pulled.has(`${first.id}:${unit}`)));
+  assert.equal([0, 1, 2].filter(unit => result.pulled.has(`${second.id}:${unit}`)).length, 1);
+});
+
+test('pieces already owned or reused take nothing from stock', () => {
+  const back = { ...wall('Back wall'), owned: true };
+  assert.equal(pullFromStock([{ title: 'A', pieces: [back] }], flats(4)).pulled.size, 0);
+});
+
+test('platform decks match by width and depth, whatever the leg height', () => {
+  const riser = makePiece('platform', 'Riser', 0, 0, 0, '#808080', '#404040', 'idea', '', {
+    w: 96,
+    d: 96,
+    h: 24,
+  });
+  const stock = [{ kind: 'platform', width: 96, depth: 48, count: 2 }];
+  const result = pullFromStock([{ title: 'A', pieces: [riser] }], stock);
+  assert.equal(result.pulled.size, 2);
+});
+
+test('clean keeps only sensible stock entries', () => {
+  const scenes = [{ title: 'A', pieces: [] }];
+  const stock = clean({
+    scenes,
+    stock: [
+      { kind: 'flat', width: 48, height: 144, count: 8 },
+      { kind: 'platform', width: 500, depth: 48, count: 2.6 },
+      { kind: 'flat', width: 48, height: 144, count: -3 },
+      { kind: 'rocket', width: 48, height: 144, count: 1 },
+      'lots of flats',
+    ],
+  }).stock;
+  assert.deepEqual(stock, [
+    { kind: 'flat', width: 48, height: 144, count: 8 },
+    { kind: 'platform', width: 96, depth: 48, count: 3 },
+    { kind: 'flat', width: 48, height: 144, count: 0 },
+  ]);
+  assert.deepEqual(clean({ scenes }).stock, []);
+});
