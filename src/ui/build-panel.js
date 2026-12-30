@@ -1,6 +1,7 @@
 // The Build tab: approval, the total, what to buy with editable prices, scene changes, files for
 // other tools, plywood layouts and the cut list. All numbers come from takeoff(); none are typed
 // here.
+import { budgetStatus, costByPiece } from '../engine/budget.js';
 import { PACKAGE_FILES } from '../engine/exchange.js';
 import { MATERIALS, materialName } from '../engine/parts.js';
 import { buildOnce, shifts } from '../engine/shift.js';
@@ -12,12 +13,19 @@ import { app, currentScene, platform } from './state.js';
 // A small color square before a paint in the To buy list.
 const SWATCH_STYLE = 'display:inline-block;width:14px;height:14px;vertical-align:-2px';
 
+// The scenes the Build tab counts: this scene, or all scenes with a piece used again in a later
+// scene counted once.
+function scenesToBuild() {
+  if (app.buildScope !== 'all') return { scenes: [currentScene()], once: null };
+  const once = buildOnce(app.project.scenes);
+  return { scenes: once.scenes, once };
+}
+
 export function buildPanel() {
   const scene = currentScene();
   const allScenes = app.buildScope === 'all';
-  // With all scenes together, a piece used again in a later scene is counted once.
-  const once = allScenes ? buildOnce(app.project.scenes) : null;
-  const list = takeoff(once ? once.scenes : [scene], app.project.prices);
+  const { scenes, once } = scenesToBuild();
+  const list = takeoff(scenes, app.project.prices);
   const approved = allScenes ? app.project.scenes.every(s => s.approved) : scene.approved;
   return `<div class="row"><h2>${approved ? 'Approved for build' : 'Draft build list'}</h2>${when(
     !allScenes,
@@ -29,6 +37,7 @@ export function buildPanel() {
     value="all"${flag('selected', allScenes)}>All scenes together</option></select></label>
   <p><span class="big" id="tot">${money(list.total)}</span><br><span class="s">Placeholder
     prices, before tax and labor. Type your supplier's price in any row.</span></p>
+  ${budgetBox(allScenes ? list.total : null)}
   ${when(once?.reused, countedOnceNote(once?.reused))}
   ${when(list.warn.length, technicalDirectorNote(list.warn))}
   ${toBuy(list)}
@@ -43,6 +52,46 @@ export function buildPanel() {
   ${handOff()}
   ${plywoodLayouts(list.lay)}
   ${cutList(list.cuts, allScenes)}`;
+}
+
+// The whole show's budget, how far over or under it the build is, and a button that finds what
+// drives the cost. showTotal is the whole show's total when already worked out, else null.
+function budgetBox(showTotal) {
+  const budget = app.project.budget;
+  const total =
+    showTotal ?? takeoff(buildOnce(app.project.scenes).scenes, app.project.prices).total;
+  const status = budgetStatus(total, budget);
+  const verdict = !status
+    ? ''
+    : status.over > 0
+      ? `<b>${money(status.over)} over</b> budget`
+      : `${money(-status.over)} under budget`;
+  return `<label>Budget for the whole show, $<input id="budget" inputmode="decimal"
+    value="${budget || ''}" placeholder="none"></label>${when(
+      status,
+      `<p class="${status?.over > 0 ? 'why' : 's'}">Whole show: ${money(total)}, ${verdict}.
+      With placeholder prices this is a rough guide.</p>`,
+    )}<button data-a="drivers">Show what drives the cost</button><div id="drivers"></div>`;
+}
+
+// The pieces that add the most to the build list shown, and what plain walls would save. Worked
+// out on request: it runs the take-off again once per piece, too slow for every redraw.
+export function costDrivers() {
+  const rows = costByPiece(scenesToBuild().scenes, app.project.prices).filter(row => row.cost > 0);
+  if (!rows.length) return '<p class="s">Nothing here is built, so nothing adds cost.</p>';
+  const paneled = rows.filter(row => row.plainSaves > 0);
+  const plainTotal = paneled.reduce((sum, row) => sum + row.plainSaves, 0);
+  return `<table><thead><tr><th>Piece</th><th>Scene</th><th class="n">Adds</th></tr></thead>
+    <tbody>${each(
+      rows.slice(0, 5),
+      row => `<tr><td>${esc(row.name)}</td><td><small>${esc(row.scene)}</small></td>
+        <td class="n">${money(row.cost)}</td></tr>`,
+    )}</tbody></table><p class="s">Each amount is how much the total drops without that piece.
+    They do not add up to the total, because pieces share plywood sheets and lumber.</p>${when(
+      paneled.length,
+      `<p class="why"><b>Savings idea:</b> plain walls instead of paneling would save about
+      ${money(plainTotal)} on ${paneled.map(row => esc(row.name)).join(', ')}.</p>`,
+    )}`;
 }
 
 function countedOnceNote(reused) {

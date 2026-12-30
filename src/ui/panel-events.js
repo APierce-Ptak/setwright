@@ -20,6 +20,7 @@ import { scrollPanelToTop, byId, showDialog } from './dom.js';
 import { reviseScene } from '../engine/revise.js';
 import { tapeOutCsv } from '../engine/tape-out.js';
 import { scriptLines } from '../engine/script.js';
+import { costDrivers } from './build-panel.js';
 import { openAny, printPdf, saveDesk, saveOrDownload, fileName } from './files.js';
 import { percent } from './html.js';
 import { readScript, stopReading } from './reading.js';
@@ -187,6 +188,12 @@ function setPrice(itemKey, dollars) {
 }
 
 const FIELD_CHANGES = {
+  // The whole show's budget: '$1,500' reads as 1500; empty or nonsense means none.
+  budget(input) {
+    app.project.budget = Math.max(0, parseFloat(input.value.replace(/[$,\s]/g, '')) || 0);
+    commitKeepingApproval();
+  },
+
   // Room glow: the slider already moved it; commit when let go.
   amb(input, scene) {
     commitKeepingApproval();
@@ -496,6 +503,10 @@ const PANEL_ACTIONS = {
 
   csv() {
     saveOrDownload(fileName('csv'), buildListCsv(), 'text/csv');
+  },
+
+  drivers() {
+    byId('drivers').innerHTML = costDrivers();
   },
 
   // Tab-separated, without quotes, so it pastes into a spreadsheet's cells.
