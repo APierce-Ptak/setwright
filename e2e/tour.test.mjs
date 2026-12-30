@@ -1,7 +1,10 @@
 // Tour: open every scene and every tab, select pieces, edit a light, use every view button and
 // drag in 3D. It checks little by itself; its job is to reach every panel and control so that any
 // page error (a missed rename, a broken handler) fails the run. Add a step when a panel is added.
-import { run, ok, eq, wait, click, tab, asked, answers } from './harness.mjs';
+import { pathToFileURL } from 'node:url';
+import { run, ok, eq, wait, click, tab, asked, answers, ROOT } from './harness.mjs';
+
+const { parseFt } = await import(pathToFileURL(ROOT + '/src/engine/units.js').href);
 
 const TABS = ['script', 'set', 'props', 'light', 'build', 'score'];
 
@@ -68,6 +71,22 @@ await run(
     await js(dragCanvas(120, 40));
     await js(dragCanvas(-60, -20));
     await wait(200);
+    // An arrow key moves the selected piece one 3 in step stage left (toward x < 0).
+    await js(change('#scene', '0'));
+    await js(tab('set'));
+    await js(click('[data-find]'));
+    await wait(50);
+    const pieceX = `document.getElementById('f-x').value`;
+    const startX = await js(pieceX);
+    await js(
+      `document.getElementById('cv').dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,key:'ArrowLeft'}))`,
+    );
+    await wait(50);
+    const endX = await js(pieceX);
+    ok(
+      parseFt(startX) - parseFt(endX) === 3 || parseFt(startX) <= -150,
+      `arrow key moved the piece 3 in (from ${startX} to ${endX})`,
+    );
     // Screenshot: renders a frame without the selection, then asks where to save (cancelled here).
     answers.save.push(null);
     await js(click('#shot'));
