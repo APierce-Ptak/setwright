@@ -18,6 +18,11 @@ export const MATERIALS = {
 export const materialName = material =>
   typeof MATERIALS[material] === 'string' ? MATERIALS[material] : material + ' lumber';
 
+// A stock unit's kind and size in inches, to the nearest 1/4 in: 'flat 40x120' (width x height)
+// or 'platform 96x48' (width x depth).
+export const stockSize = (kind, width, other) =>
+  `${kind} ${Math.round(width * 4) / 4}x${Math.round(other * 4) / 4}`;
+
 const SHEET_LONG = 96; // plywood sheet, inches
 const SHEET_SHORT = 48;
 
@@ -27,9 +32,19 @@ const SHEET_SHORT = 48;
 //     x, y, z: center, sx, sy, sz: size,
 //     c: paint (0 raw wood, 1 the piece's main paint, 2 its trim paint, or a #rrggbb color),
 //     and sometimes hide (cut but not drawn), leaf (foliage), glow (lit from inside),
-//     split (height where trim paint below changes to main paint above) }.
+//     split (height where trim paint below changes to main paint above),
+//     and for a hard flat or platform deck, which could come from a shop's stock: unit (its
+//     number within the piece) and stock (its kind and size, such as 'flat 40x120') }.
 export function parts(piece) {
   const partsList = [];
+  // The stock unit being added, if any; addPart tags every part with it.
+  let currentUnit = null;
+  let unitCount = 0;
+  const asStockUnit = (stock, addUnit) => {
+    currentUnit = { unit: unitCount++, stock };
+    addUnit();
+    currentUnit = null;
+  };
   const { w, h, d } = piece;
   // A darker shade of the main paint, for the back layer of foliage.
   piece = { ...piece, leaf2: shadeColor(piece.c1 || '#446644', 0.7) };
@@ -45,6 +60,7 @@ export function parts(piece) {
       sy: sizeY,
       sz: sizeZ,
       c: color,
+      ...currentUnit,
       ...extra,
     });
 
@@ -74,7 +90,11 @@ export function parts(piece) {
 
   // A hard flat: a 1x3 frame (rails top and bottom, stiles at the sides, toggles every 4 ft) with a
   // 1/4" plywood face toward the audience.
-  const addHardFlat = (left, bottom, width, height, extra) => {
+  const addHardFlat = (left, bottom, width, height, extra) =>
+    asStockUnit(stockSize('flat', width, height), () =>
+      addHardFlatParts(left, bottom, width, height, extra),
+    );
+  const addHardFlatParts = (left, bottom, width, height, extra) => {
     const centerX = left + width / 2;
     const frameZ = -0.375;
     addPart('Rail', '1x3', centerX, bottom + 1.25, frameZ, width, 2.5, 0.75, 0);
@@ -199,26 +219,29 @@ export function parts(piece) {
           const x = -w / 2 + panelWidth * (i + 0.5),
             z = -d / 2 + panelDepth * (j + 0.5),
             y = h - 2.5;
-          addPart('Platform top', 'ply34', x, h - 0.375, z, panelWidth, 0.75, panelDepth, 1);
-          for (const s of [-1, 1])
-            addPart('Rim', '2x4', x, y, z + s * (panelDepth / 2 - 0.75), panelWidth, 3.5, 1.5, 0);
-          const joists = Math.max(1, Math.ceil(panelWidth / 24));
-          for (let k = 0; k <= joists; k++)
-            addPart(
-              'Joist',
-              '2x4',
-              clamp(
-                x - panelWidth / 2 + (panelWidth * k) / joists,
-                x - panelWidth / 2 + 0.75,
-                x + panelWidth / 2 - 0.75,
-              ),
-              y,
-              z,
-              1.5,
-              3.5,
-              panelDepth - 3,
-              0,
-            );
+          // The deck is a stock unit; legs are cut to each show's height.
+          asStockUnit(stockSize('platform', panelWidth, panelDepth), () => {
+            addPart('Platform top', 'ply34', x, h - 0.375, z, panelWidth, 0.75, panelDepth, 1);
+            for (const s of [-1, 1])
+              addPart('Rim', '2x4', x, y, z + s * (panelDepth / 2 - 0.75), panelWidth, 3.5, 1.5, 0);
+            const joists = Math.max(1, Math.ceil(panelWidth / 24));
+            for (let k = 0; k <= joists; k++)
+              addPart(
+                'Joist',
+                '2x4',
+                clamp(
+                  x - panelWidth / 2 + (panelWidth * k) / joists,
+                  x - panelWidth / 2 + 0.75,
+                  x + panelWidth / 2 - 0.75,
+                ),
+                y,
+                z,
+                1.5,
+                3.5,
+                panelDepth - 3,
+                0,
+              );
+          });
           if (leg > 1)
             for (const sx of [-1, 0, 1])
               for (const s of [-1, 1])
