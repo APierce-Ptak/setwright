@@ -268,3 +268,7 @@ Decided: the product will be named **Setwright** (rename after these fixes; keep
 ## Scene breakdown (December 30)
 
 `src/engine/breakdown.js`: one row per scene with its script lines, characters (from the speech reader in props.js: cues, "NAME.", "NAME:", "Enter ...", action lines), set pieces, props with who handles them, and pieces not linked to the script. Saved from the Props tab for every scene, and as `scene-breakdown.csv` in each production package. Not done: a breakdown view on screen, costume quick-change warnings, entrances by side.
+
+## Props tracking (December 30)
+
+`src/engine/props-tracking.js`: each prop followed from scene to scene by name: who uses it, new or carried from the scene before, where it starts (its preset, or where it was carried from), and whether to strike or reset it after the scene. Saved from the Props tab for the whole show. Not done: props tables by side (SL/SR), and a prop that skips a scene and comes back is treated as new.

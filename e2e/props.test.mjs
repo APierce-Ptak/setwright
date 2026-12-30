@@ -97,5 +97,15 @@ await run(async ({ js }) => {
   const csv = readFileSync(file, 'utf8');
   ok(csv.includes('"Scene","Lines","Characters"'), 'the breakdown has its header');
   ok(csv.includes('"Thomas; Edith"'), 'and the characters of the first scene');
+  // Props tracking saves as a spreadsheet file with a row per prop per scene.
+  const trackingFile = join(profile, 'tracking.csv');
+  answers.save.push(trackingFile);
+  await js(click('[data-pa=tracking]'));
+  await wait(500);
+  asked.length = 0;
+  ok(
+    readFileSync(trackingFile, 'utf8').includes('"Scene","Prop","Used by","Status"'),
+    'the tracking sheet has its header',
+  );
   ok(!asked.length, 'no native dialogs');
 });

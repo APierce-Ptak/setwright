@@ -1,0 +1,46 @@
+// Props that travel: the same prop followed from scene to scene, matched by name. For each scene
+// and prop, who uses it, whether it is new or carried over from the scene before, where it starts
+// (its preset, or where it was carried from), and whether it leaves after the scene, so the crew
+// strikes or resets it. A preset sheet for the whole show. No DOM.
+import { csvCell } from './units.js';
+
+const sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+export function propsTracking(scenes) {
+  const rows = [];
+  const startedAt = new Map(); // lowercase name: where the prop starts, carried scene to scene
+  scenes.forEach((scene, i) => {
+    const before = scenes[i - 1]?.props || [];
+    const after = scenes[i + 1]?.props || [];
+    for (const prop of scene.props || []) {
+      const key = prop.name.trim().toLowerCase();
+      const carried = before.some(other => sameName(other.name, prop.name));
+      if (!carried || prop.preset) startedAt.set(key, prop.preset || '');
+      rows.push({
+        scene: scene.title,
+        prop: prop.name,
+        who: prop.who || '',
+        status: carried ? `Carried from ${scenes[i - 1].title}` : 'New',
+        startsAt: startedAt.get(key) || '',
+        leavesAfter: !after.some(other => sameName(other.name, prop.name)),
+      });
+    }
+  });
+  return rows;
+}
+
+// The tracking sheet as CSV, one row per prop per scene, formula-safe.
+export function propsTrackingCsv(scenes) {
+  const rows = [
+    ['Scene', 'Prop', 'Used by', 'Status', 'Starts at', 'After this scene'],
+    ...propsTracking(scenes).map(row => [
+      row.scene,
+      row.prop,
+      row.who,
+      row.status,
+      row.startsAt,
+      row.leavesAfter ? 'Strike or reset' : 'Stays for the next scene',
+    ]),
+  ];
+  return rows.map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
+}
