@@ -1,0 +1,77 @@
+// Tour: open every scene and every tab, select pieces, edit a light, use every view button and
+// drag in 3D. It checks little by itself; its job is to reach every panel and control so that any
+// page error (a missed rename, a broken handler) fails the run. Add a step when a panel is added.
+import { run, ok, wait, click, tab, asked } from './harness.mjs';
+
+const TABS = ['script', 'set', 'props', 'light', 'build', 'score'];
+
+// Fire an input's change event after setting its value, as a person editing it would.
+const change = (selector, value) =>
+  `(()=>{const e=document.querySelector(${JSON.stringify(selector)});if(!e)return false;` +
+  `e.value=${JSON.stringify(value)};e.dispatchEvent(new Event('input',{bubbles:true}));` +
+  `e.dispatchEvent(new Event('change',{bubbles:true}));return true})()`;
+
+// A pointer drag across the 3D view: orbit when nothing is under the pointer, move a piece if one is.
+const dragCanvas = (
+  dx,
+  dy,
+) => `(()=>{const c=document.getElementById('cv'),r=c.getBoundingClientRect();
+  const at=(type,x,y)=>c.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerId:1,isPrimary:true,
+    button:0,buttons:type==='pointerup'?0:1,clientX:r.left+x,clientY:r.top+y}));
+  const x=r.width/2,y=r.height/2;at('pointerdown',x,y);at('pointermove',x+${dx}/2,y+${dy}/2);
+  at('pointermove',x+${dx},y+${dy});at('pointerup',x+${dx},y+${dy});
+  c.dispatchEvent(new WheelEvent('wheel',{bubbles:true,deltaY:-120,clientX:r.left+x,clientY:r.top+y}));
+  c.dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,key:'ArrowLeft'}))})()`;
+
+await run(
+  async ({ js }) => {
+    const scenes = await js(`document.getElementById('scene').options.length`);
+    ok(scenes > 0, 'there are scenes');
+    for (let scene = 0; scene < scenes; scene++) {
+      await js(change('#scene', String(scene)));
+      for (const name of TABS) {
+        await js(tab(name));
+        await wait(50);
+        ok(
+          (await js(`document.getElementById('panel').textContent.trim().length`)) > 20,
+          `scene ${scene} ${name} tab shows something`,
+        );
+      }
+      // Set tab: select the first piece, then edit it through its panel.
+      await js(tab('set'));
+      if (await js(`!!document.querySelector('[data-find]')`)) {
+        await js(click('[data-find]'));
+        await wait(50);
+        await js(change('[data-p=rot]', '90'));
+        await js(`document.querySelector('[data-c]')?.click()`);
+      }
+      // Lights tab: pick the first light, change its color and brightness.
+      await js(tab('light'));
+      if (await js(`!!document.querySelector('[data-li]')`)) {
+        await js(click('[data-li]'));
+        await js(`document.querySelector('[data-g]')?.click()`);
+        await js(change('[data-l=i]', '0.5'));
+      }
+      // Build tab: both scopes.
+      await js(tab('build'));
+      await js(change('#scope', 'all'));
+      await js(change('#scope', 'scene'));
+    }
+    // 3D view: every preset, zoom, the toggles, then drags and keys.
+    for (const button of await js(
+      `[...document.querySelectorAll('#views button')].map((b,i)=>i)`,
+    )) {
+      await js(`document.querySelectorAll('#views button')[${button}].click()`);
+      await wait(30);
+    }
+    await js(dragCanvas(120, 40));
+    await js(dragCanvas(-60, -20));
+    await wait(200);
+    // Undo and redo everything the tour changed.
+    for (let i = 0; i < 5; i++) await js(`document.getElementById('undo').click()`);
+    for (let i = 0; i < 5; i++) await js(`document.getElementById('redo').click()`);
+    await wait(100);
+    ok(!asked.length, 'no native dialogs');
+  },
+  { timeout: 90000 },
+);
