@@ -1,0 +1,5 @@
+#!/bin/sh
+# Refuse a commit unless lint and the unit tests pass. Takes a few seconds.
+# Turned on per clone with: git config core.hooksPath .githooks
+npm run --silent lint || { echo "pre-commit: lint failed. Run npm run format, then fix what remains."; exit 1; }
+npm test --silent >/dev/null 2>&1 || { echo "pre-commit: unit tests failed. Run npm test to see them."; exit 1; }

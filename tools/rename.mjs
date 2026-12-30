@@ -36,8 +36,7 @@ const service = ts.createLanguageService(
     getCompilationSettings: () => ({ allowJs: true, target: 99, module: 99, noLib: true }),
     getScriptFileNames: () => [file],
     getScriptVersion: () => String(version),
-    getScriptSnapshot: name =>
-      name === file ? ts.ScriptSnapshot.fromString(text) : undefined,
+    getScriptSnapshot: name => (name === file ? ts.ScriptSnapshot.fromString(text) : undefined),
     getCurrentDirectory: () => path.dirname(file),
     getDefaultLibFileName: () => 'lib.d.ts',
     fileExists: name => name === file,

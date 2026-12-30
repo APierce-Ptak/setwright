@@ -10,7 +10,7 @@ export default [
     languageOptions: { ecmaVersion: 2024, sourceType: 'module', globals: { ...globals.browser } },
   },
   {
-    files: ['desktop/**/*.mjs', 'test/**/*.js', 'e2e/**/*.mjs', '*.mjs'],
+    files: ['desktop/**/*.mjs', 'test/**/*.js', 'e2e/**/*.mjs', 'tools/**/*.mjs', '*.mjs'],
     languageOptions: { ecmaVersion: 2024, sourceType: 'module', globals: { ...globals.node } },
   },
   {
