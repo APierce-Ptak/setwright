@@ -24,7 +24,7 @@ export function planSheet(s,ctx,page=1,pages=1){
   const cx=AREA.x+AREA.w/2,cy=AREA.y+(AREA.h-u(30))/2; // stage centered, a little high to leave room for the house
   const P=([x,z])=>[cx+u(x),cy+u(z)],L=[];
   // 2 ft grid inside the stage, labelled along the front in feet from center
-  for(let x=-Math.floor(W/48)*24;x<=W/2;x+=24){const[a,b]=P([x,-D/2]),[,c]=P([x,D/2]);L.push(`<line x1="${n2(a)}" y1="${n2(b)}" x2="${n2(a)}" y2="${n2(c)}" class="g"/>`,txt(a,c+.22,.09,x?`${Math.abs(x/12)}' ${x<0?'L':'R'}`:'0',`text-anchor="middle" fill="#777"`))}
+  for(let x=-Math.floor(W/48)*24;x<=W/2;x+=24){const[a,b]=P([x,-D/2]),[,c]=P([x,D/2]);L.push(`<line x1="${n2(a)}" y1="${n2(b)}" x2="${n2(a)}" y2="${n2(c)}" class="g"/>`,txt(a,c+.22,.09,x?`${Math.abs(x/12)}' ${x<0?'SR':'SL'}`:'0',`text-anchor="middle" fill="#777"`))}
   for(let z=-Math.floor(D/48)*24;z<=D/2;z+=24){const[a,b]=P([-W/2,z]),[c]=P([W/2,z]);L.push(`<line x1="${n2(a)}" y1="${n2(b)}" x2="${n2(c)}" y2="${n2(b)}" class="g"/>`)}
   // stage outline, centerline, labels
   const[x0,y0]=P([-W/2,-D/2]),[x1,y1]=P([W/2,D/2]);

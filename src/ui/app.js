@@ -9,6 +9,7 @@ import{V,csv,IO,pack,scriptText}from'../engine/exchange.js';
 import{draftPrompt}from'../engine/prompt.js';
 import{checkScene}from'../engine/check.js';
 import{repairScene}from'../engine/repair.js';
+import{buildOnce,shifts,shiftCsv}from'../engine/shift.js';
 import{findProps,propBroken,propsCsv,propWords,PROP_VOC}from'../engine/props.js';
 const $=i=>document.getElementById(i),ctx=()=>({stage:P.stage,prices:P.prices,name:P.name});
 const lineOf=p=>S().text.find(l=>l.id===p.line);
@@ -121,14 +122,16 @@ const R={
   <h3>Compare with the video</h3><p><a href="${T.video.url}" target="_blank" rel="noopener">${esc(T.video.what)}</a></p>${T.video.notes.map(([t,u,n])=>`<p class="why">${esc(t)} <a href="${u}" target="_blank" rel="noopener">${esc(n)}</a></p>`).join('')}
   <p class="s">Watch it, then rate how close this set comes. 5 means just as effective, even if the design is different.</p><div class="rate">${RATE.map((n,i)=>`<label>${n}<select id="rt${i}" data-r="${i}"><option value="0">Not rated</option>${[1,2,3,4,5].map(v=>`<option ${s.rate[i]===v?'selected':''}>${v}</option>`).join('')}</select></label>`).join('')}</div>${s.rate.some(Boolean)?`<p><b>Your video rating: ${(s.rate.filter(Boolean).reduce((a,b)=>a+b,0)/s.rate.filter(Boolean).length).toFixed(1)} of 5</b></p>`:''}`:'<p>Select a test play above.</p>'}
   ${prev?'<button data-a="back">Return to my project</button>':''}`},
- build(){const s=S(),t=takeoff(scope==='all'?P.scenes:[s],P.prices),ok=scope==='all'?P.scenes.every(x=>x.approved):s.approved;
+ build(){const s=S(),once=scope==='all'?buildOnce(P.scenes):null,t=takeoff(once?once.scenes:[s],P.prices),ok=scope==='all'?P.scenes.every(x=>x.approved):s.approved;
   return`<div class="row"><h2>${ok?'Approved for build':'Draft build list'}</h2>${scope==='scene'?`<button class="x ${ok?'':'go'}" data-a="ok">${ok?'Reopen':'Approve set'}</button>`:''}</div>
   <label>Show<select id="scope"><option value="scene">This scene</option><option value="all" ${scope==='all'?'selected':''}>All scenes together</option></select></label>
   <p><span class="big" id="tot">${money(t.total)}</span><br><span class="s">Placeholder prices, before tax and labor. Type your supplier's price in any row.</span></p>
+  ${once?.reused?`<p class="why"><b>Counted once:</b> ${once.reused} piece${once.reused>1?'s appear':' appears'} again in a later scene and ${once.reused>1?'are':'is'} not built twice. A piece counts as the same when its type and size match and its name or paint matches.</p>`:''}
   ${t.warn.length?`<p class="why"><b>Have a technical director check:</b> ${t.warn.map(esc).join(', ')}. These carry people or stand tall. This tool does not verify strength.</p>`:''}
   <h3>To buy</h3><table><thead><tr><th>Item</th><th class="n">Qty</th><th class="n">Each, $</th><th class="n">Total</th></tr></thead><tbody>${t.items.map((i,n)=>`<tr><td>${i.c?`<span class="sw" style="background:${i.c};display:inline-block;width:14px;height:14px;vertical-align:-2px"></span> `:''}${esc(i.n)}</td><td class="n">${i.q}</td><td class="n"><input id="pr${n}" inputmode="decimal" aria-label="Price of ${esc(i.n)}" data-k="${esc(i.k)}" value="${+i.p.toFixed(2)}"></td><td class="n">${money(i.q*i.p)}</td></tr>`).join('')}</tbody></table>
   <p class="s">Paint covers ${Math.round(t.area)} sq ft, two coats. Screws, glue and braces are estimates.</p>
   <div class="row">${dl?'<button class="go" data-a="csv">Download as CSV</button>':''}<button data-a="copycsv">Copy build list</button></div><p class="s" id="msg" role="status"></p>
+  ${once&&P.scenes.length>1?sceneChanges():''}
   <h3>Hand off to other tools</h3><p class="s">One .zip for this scene, with a file for each department.</p><table><tbody>${IO.filter(x=>x.who).map(x=>`<tr><td><b>${x.file}</b><br><small>${x.what}</small></td><td>${x.who}</td></tr>`).join('')}</tbody></table>${dl?'<button class="go" data-a="pack">Download production package</button>':''}${desk?'<button data-a="planpdf">Save ground plans for every scene (PDF, 11 × 17)</button>':''}
   <h3>Plywood layouts</h3><p class="s">Each block is a 4 × 8 ft sheet, with ⅛ in saw cuts allowed.</p>${t.lay.map(([m,b])=>`<div><b>${MAT[m]}</b>, ${b.length} sheet${b.length>1?'s':''}</div><div class="sheets">${b.map(x=>`<svg viewBox="-.5 -.5 97 49" role="img" aria-label="Sheet with ${x.c.length} parts"><rect width="96" height="48" fill="none" stroke="currentColor" stroke-width=".5"/>${x.c.map(([X,Y,a,c])=>`<rect x="${X}" y="${Y}" width="${a}" height="${c}" fill="#d9b382" stroke="#4a3319" stroke-width=".5"/>${a>16&&c>6?`<text x="${X+a/2}" y="${Y+c/2+1.6}" font-size="4.6" text-anchor="middle" fill="#2a1c0c">${frac(a)}×${frac(c)}</text>`:''}`).join('')}</svg>`).join('')}</div>`).join('')}
   <h3>Cut list</h3>${[...new Set(t.cuts.map(c=>c.s+'|'+c.p))].map(k=>{const c=t.cuts.filter(c=>c.s+'|'+c.p===k);return`<table><thead><tr><th colspan="3">${esc(c[0].p)}${scope==='all'?` <small>${esc(c[0].s)}</small>`:''}</th></tr></thead><tbody>${c.map(c=>`<tr><td style="width:36px">${c.q}</td><td>${esc(c.n)}<br><small>${esc(matName(c.m))}</small></td><td class="n">${c.size.map(v=>frac(v)+'"').join(' × ')}</td></tr>`).join('')}</tbody></table>`}).join('')}`}};
@@ -212,9 +215,15 @@ $('panel').addEventListener('click',async e=>{const t=e.target.closest('button')
    async planpdf(){try{const r=await desk.planPdf(P);if(r==='saved')say('Ground plans saved.');else if(r==='error')say('The ground plans could not be made.')}catch{say('The ground plans were not saved.')}},
    async savekey(){const k=$('aikey').value.trim();if(!k)return;try{await desk.keys.set(aiProv,k);aiHas=true;busy=''}catch{busy='The key could not be stored securely on this computer.'}draw()},
    async dropkey(){try{await desk.keys.clear(aiProv)}catch{}aiHas=false;draw()},
-   save(){if(desk)return saveDesk(false);give(fileName('json'),JSON.stringify(P,null,1),'application/json')},pack(){give(fileName('zip'),pack(S(),ctx()))},csv(){give(fileName('csv'),csv(scope==='all'?P.scenes:[S()],P.prices),'text/csv')},
-   async copycsv(){try{await navigator.clipboard.writeText(csv(scope==='all'?P.scenes:[S()],P.prices).replace(/","/g,'"\t"').replace(/"/g,''));$('msg').textContent='Copied. Paste it into a spreadsheet.'}catch{$('msg').textContent='The browser blocked copying.'}}};
+   save(){if(desk)return saveDesk(false);give(fileName('json'),JSON.stringify(P,null,1),'application/json')},pack(){give(fileName('zip'),pack(S(),ctx()))},csv(){give(fileName('csv'),csv(scope==='all'?buildOnce(P.scenes).scenes:[S()],P.prices),'text/csv')},
+   shiftcsv(){give((P.name.replace(/[^\p{L}\d _-]/gu,'').trim()||'Set')+' shift plot.csv','\ufeff'+shiftCsv(P.scenes),'text/csv')},
+   async copycsv(){try{await navigator.clipboard.writeText(csv(scope==='all'?buildOnce(P.scenes).scenes:[S()],P.prices).replace(/","/g,'"\t"').replace(/"/g,''));$('msg').textContent='Copied. Paste it into a spreadsheet.'}catch{$('msg').textContent='The browser blocked copying.'}}};
   if(d.a)A[d.a]()});
+// Scene changes for the Build tab: one block per change, strikes first, positions in stage directions.
+function sceneChanges(){return`<h3>Scene changes</h3><p class="s">What the crew strikes, sets and moves between scenes. Stage left and right are the actor's, facing the audience; distances are from center.</p>
+  ${shifts(P.scenes).map(c=>`<details><summary>${esc(c.from)} → ${esc(c.to)}: ${c.moves.length?`${c.moves.length} change${c.moves.length>1?'s':''}`:'no changes'}${c.stays?`, ${c.stays} stay${c.stays>1?'':'s'} put`:''}</summary>
+   <table><tbody>${c.moves.map(m=>`<tr><td><b>${m.do}</b></td><td>${esc(m.piece)}</td><td><small>${esc(m.do==='Strike'?m.from:m.do==='Set'?m.to:`${m.from} → ${m.to}`)}</small></td></tr>`).join('')}</tbody></table></details>`).join('')}
+  ${dl?'<button data-a="shiftcsv">Save shift plot for a spreadsheet</button>':''}`}
 // The Set check list: each problem selects the piece it is about.
 function checkList(s){const c=checks(s);
   if(!c.length)return`<p class="why"><b>Set check:</b> nothing overlaps, every entrance is clear, everything fits on the stage, the audience can see the entrances and the pieces the script names, and every piece links to the script.</p>`;

@@ -57,7 +57,6 @@ Not tested:
 - First drafts have real flaws, left in on purpose: an armchair overlaps the round table (A Doll's House); the table is not under the tree, the hedge overlaps the roses and runs off the stage (Earnest); the thrones block the archway (Macbeth).
 - Scores are 95, 87 and 95. The same AI wrote the drafts and the answer keys, so these are not blind results. A deliberately bad Macbeth draft scored 36.
 - `engine/project.js` and `engine/benchmark.js` import each other. It works, but untangle it.
-- When several acts share a room, the "all scenes" list counts the set twice unless pieces are marked as in stock.
 - A script is limited to 40,000 characters at a time, about 25 pages.
 - Everything is boxes, so foliage and curves look stepped.
 - In a browser, work saves only in browser storage. The desktop app saves real files.
@@ -107,7 +106,7 @@ Eight workers were briefed on these and stopped before producing anything.
 4. **Shop drawings. Ground plans done December 29; build sheets per piece still to do.** 11x17 PDF: scaled ground plan, one build sheet per piece, cut lists, plywood layouts, and a note that structure is not engineered.
 5. **MVR export and import** for lights and scenery. Check whether fixtures need a GDTF file.
 6. **DXF import** to show a venue's plan under the set.
-7. **Shared sets.** Count a room once when several acts use it.
+7. **Shared sets. Done December 29** (see "Scene changes" below). Original brief: Count a room once when several acts use it.
 8. **Blind test.** Give a fresh AI only the output of `draftPrompt()` for each play, then score it.
 9. **Suppliers.** Real prices first, ordering later. Nothing is ever bought without a person approving it.
 
@@ -174,6 +173,14 @@ On the first drafts it finds exactly the known flaws, plus one fair catch: the s
 Tested with unit tests, and end to end in the real app against a local stand-in Claude (`SETSTAGE_AI_BASE_URL`, which developer builds honor only for http://127.0.0.1 and the packaged app ignores). A flawed Macbeth draft came back repaired: "Drafted, and 2 problems fixed automatically." Not tested with a real AI: whether real repairs make good design choices, not just legal ones.
 
 Shape helpers `foot` and `hit` moved to `src/engine/geom.js`, so `exchange.js` no longer imports the benchmark.
+
+## Scene changes (December 29)
+
+`src/engine/shift.js`. Two pieces in different scenes are the same physical piece when type and size match (to 1/2 in) and the name or both paints match. Pairing picks the closest matches first, each piece once.
+- **Build once:** with "All scenes together", `buildOnce()` marks pieces built for an earlier scene as owned, so `takeoff()` counts them once. `takeoff()` itself is unchanged. Two acts in the same parlor went from $4,899 (counted twice) to $2,574 (once). The Build tab says how many were counted once, and why.
+- **Shift plot:** for each change of scene, strikes, then moves and turns, then sets, with positions in the actor's stage directions (SL is x > 0, US is z < 0) measured from center. Shown in the Build tab with "All scenes together", and saved as CSV.
+- The ground plan's grid labels now use SL and SR too (they said L and R from the audience's view, which was wrong for theater).
+- Not done: suggested crew numbers, shift timing, fly cues, wagons, the same piece repainted between scenes.
 
 ## Script import (December 29)
 
