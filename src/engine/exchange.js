@@ -1,15 +1,18 @@
-// Files other tools can open. Add a format by adding one entry to IO.
-// ctx = {stage:[widthIn,depthIn], prices:{}, name}
-import { DEGREE, linearRgb } from './units.js';
-import { MATERIALS, materialName, parts } from './parts.js';
+// Files other tools can open, bundled as the production package. Add a format by writing one
+// function and adding one entry to PACKAGE_FILES. context = { stage: [width, depth] in inches,
+// prices, name }. No DOM.
+import { linearRgb } from './units.js';
+import { MATERIALS, materialName } from './parts.js';
 import { WALL_TYPES } from './link.js';
 import { takeoff } from './takeoff.js';
-import { footprint, vec3 } from './geom.js';
+import { corner, FACES, footprint, solids, vec3 } from './geom.js';
 import { planSheet } from './plan.js';
 import { sheetsHtml } from './sheets.js';
 import { propsCsv } from './props.js';
-export function buildCsv(scs, prices) {
-  const t = takeoff(scs, prices),
+import { ascii, dxf, dxfNumber, dxfPolyline, dxfText } from './dxf.js';
+import { zip } from './zip.js';
+export function buildCsv(scenes, prices) {
+  const t = takeoff(scenes, prices),
     q = v =>
       '"' +
       String(v)
@@ -34,499 +37,349 @@ export function buildCsv(scs, prices) {
     ];
   return rows.map(r => r.map(q).join(',')).join('\n');
 }
-// ---------- exchange with other tools: each format is one entry, so adding one touches nothing
-// else ----------
-export const LAYER = t =>
-  WALL_TYPES.test(t) || t === 'column'
+// The DXF layer a piece type is drawn on.
+export const LAYER = type =>
+  WALL_TYPES.test(type) || type === 'column'
     ? 'WALLS'
-    : /^(platform|steps)$/.test(t)
+    : /^(platform|steps)$/.test(type)
       ? 'PLATFORMS'
-      : /^(bush|tree|roses|fence)$/.test(t)
+      : /^(bush|tree|roses|fence)$/.test(type)
         ? 'GREENERY'
         : 'FURNITURE';
-export const solids = s =>
-  s.pieces.flatMap(p => {
-    const a = p.rot * DEGREE,
-      c = Math.cos(a),
-      n = Math.sin(a);
-    return parts(p)
-      .filter(q => !q.hide)
-      .map(q => ({
-        p,
-        col: q.c === 0 ? '#cda878' : q.c === 1 ? p.c1 : q.c === 2 ? p.c2 : q.c,
-        c: [p.x + c * q.x + n * q.z, p.y + q.y, p.z - n * q.x + c * q.z],
-        s: [q.sx, q.sy, q.sz],
-        cos: c,
-        sin: n,
-      }));
+// ground-plan.dxf: Ground plan in inches, on layers.
+function groundPlanDxf(scene, context) {
+  const [width, depth] = context.stage;
+  return dxf(
+    [
+      ['STAGE', 8],
+      ['WALLS', 7],
+      ['PLATFORMS', 5],
+      ['FURNITURE', 30],
+      ['GREENERY', 3],
+      ['LIGHTS', 2],
+      ['LABELS', 1],
+    ],
+    [
+      dxfPolyline('STAGE', [
+        [-width / 2, -depth / 2],
+        [width / 2, -depth / 2],
+        [width / 2, depth / 2],
+        [-width / 2, depth / 2],
+      ]),
+      ...scene.pieces.flatMap(p => [
+        dxfPolyline(
+          LAYER(p.type),
+          footprint(p).map(([x, z]) => [x, -z]),
+        ),
+        dxfText('LABELS', p.x - p.w / 3, -p.z, 4, p.name),
+      ]),
+      ...scene.l.flatMap(l => [
+        dxfPolyline(
+          'LIGHTS',
+          [
+            [-4, -4],
+            [4, -4],
+            [4, 4],
+            [-4, 4],
+          ].map(([x, y]) => [l.x + x, -l.z + y]),
+        ),
+        dxfText('LABELS', l.x + 7, -l.z, 4, l.n),
+      ]),
+    ],
+  );
+}
+
+// plywood-cuts.dxf: Nested 4 x 8 sheets, true size, for a CNC router. Sheets are drawn one
+// above the other, 60 in apart, each labelled with its material.
+function plywoodCutsDxf(scene, context) {
+  const entities = [];
+  let sheetTop = 0;
+  for (const [material, sheets] of takeoff([scene], context.prices).lay)
+    sheets.forEach((sheet, i) => {
+      entities.push(
+        dxfPolyline('SHEET', [
+          [0, sheetTop],
+          [96, sheetTop],
+          [96, sheetTop + 48],
+          [0, sheetTop + 48],
+        ]),
+        dxfText('NOTES', 0, sheetTop + 50, 2.5, MATERIALS[material] + ', sheet ' + (i + 1)),
+      );
+      for (const [x, y, width, height] of sheet.c)
+        entities.push(
+          dxfPolyline('CUT', [
+            [x, sheetTop + y],
+            [x + width, sheetTop + y],
+            [x + width, sheetTop + y + height],
+            [x, sheetTop + y + height],
+          ]),
+        );
+      sheetTop += 60;
+    });
+  return dxf(
+    [
+      ['SHEET', 8],
+      ['CUT', 1],
+      ['NOTES', 3],
+    ],
+    entities,
+  );
+}
+
+const METERS_PER_INCH = 0.0254;
+const GL_ARRAY_BUFFER = 34962;
+const GL_FLOAT = 5126;
+
+// set-model.glb: Colored 3D model in meters. One mesh per piece, one material per paint, and each
+// piece's script line kept in its node's extras, so other tools can see why it is there.
+function setModelGlb(stageScene) {
+  const groups = facesByPieceAndPaint(stageScene);
+  const paints = [...new Set([...groups.values()].map(group => group.col))];
+  const json = {
+    asset: { version: '2.0', generator: 'Set builder' },
+    scene: 0,
+    scenes: [{ nodes: [] }],
+    nodes: [],
+    meshes: [],
+    accessors: [],
+    bufferViews: [],
+    buffers: [],
+    materials: paints.map(paint => ({
+      name: paint,
+      pbrMetallicRoughness: {
+        baseColorFactor: [...linearRgb(paint), 1],
+        metallicFactor: 0,
+        roughnessFactor: 0.85,
+      },
+    })),
+  };
+  const binary = [];
+  let byteLength = 0;
+  // Add a list of 3D points as a buffer view and accessor; with bounds for positions.
+  const addVectors = (values, withBounds) => {
+    const floats = new Float32Array(values);
+    json.bufferViews.push({
+      buffer: 0,
+      byteOffset: byteLength,
+      byteLength: floats.byteLength,
+      target: GL_ARRAY_BUFFER,
+    });
+    const accessor = {
+      bufferView: json.bufferViews.length - 1,
+      componentType: GL_FLOAT,
+      count: values.length / 3,
+      type: 'VEC3',
+    };
+    if (withBounds) {
+      accessor.min = [0, 1, 2].map(axis => boundOf(floats, axis, Math.min, 1 / 0));
+      accessor.max = [0, 1, 2].map(axis => boundOf(floats, axis, Math.max, -1 / 0));
+    }
+    json.accessors.push(accessor);
+    binary.push(new Uint8Array(floats.buffer));
+    byteLength += floats.byteLength;
+    return json.accessors.length - 1;
+  };
+  for (const piece of stageScene.pieces) {
+    const pieceGroups = [...groups.values()].filter(group => group.p === piece);
+    json.meshes.push({
+      name: piece.name,
+      primitives: pieceGroups.map(group => ({
+        attributes: { POSITION: addVectors(group.v, 1), NORMAL: addVectors(group.n) },
+        material: paints.indexOf(group.col),
+      })),
+    });
+    json.nodes.push({
+      name: piece.name,
+      mesh: json.meshes.length - 1,
+      extras: {
+        type: piece.type,
+        scriptLine: scriptLineFor(stageScene, piece)?.t || '',
+        scriptWord: piece.word,
+      },
+    });
+    json.scenes[0].nodes.push(json.nodes.length - 1);
+  }
+  json.buffers.push({ byteLength });
+  return packGlb(json, binary, byteLength);
+}
+
+// Every box face of the scene in meters, two triangles each, grouped by piece and paint:
+// Map(key, { p: piece, col: paint, v: positions, n: normals }).
+function facesByPieceAndPaint(stageScene) {
+  const groups = new Map();
+  for (const box of solids(stageScene)) {
+    const key = box.p.id + box.col;
+    groups.has(key) || groups.set(key, { p: box.p, col: box.col, v: [], n: [] });
+    const group = groups.get(key);
+    for (const face of FACES) {
+      const corners = face.map(signs => corner(box, signs).map(v => v * METERS_PER_INCH));
+      const edgeA = vec3.sub(corners[1], corners[0]);
+      const edgeB = vec3.sub(corners[2], corners[0]);
+      const normal = vec3.norm(vec3.cross(edgeA, edgeB));
+      for (const i of [0, 1, 2, 0, 2, 3]) {
+        group.v.push(...corners[i]);
+        group.n.push(...normal);
+      }
+    }
+  }
+  return groups;
+}
+
+// The lowest (or highest, with Math.max) value of one axis in a list of [x, y, z] floats.
+function boundOf(floats, axis, pick, start) {
+  let bound = start;
+  for (let i = axis; i < floats.length; i += 3) bound = pick(bound, floats[i]);
+  return bound;
+}
+
+// A binary glTF file: a 12-byte header, the JSON chunk padded with spaces to 4 bytes, then the
+// binary chunk.
+function packGlb(json, binary, byteLength) {
+  const jsonBytes = new TextEncoder().encode(JSON.stringify(json));
+  const padded = new Uint8Array(Math.ceil(jsonBytes.length / 4) * 4).fill(32);
+  padded.set(jsonBytes);
+  const out = new Uint8Array(28 + padded.length + byteLength);
+  const view = new DataView(out.buffer);
+  view.setUint32(0, 0x46546c67, true); // "glTF"
+  view.setUint32(4, 2, true); // version 2
+  view.setUint32(8, out.length, true);
+  view.setUint32(12, padded.length, true);
+  view.setUint32(16, 0x4e4f534a, true); // "JSON"
+  out.set(padded, 20);
+  let at = 20 + padded.length;
+  view.setUint32(at, byteLength, true);
+  view.setUint32(at + 4, 0x004e4942, true); // "BIN"
+  at += 8;
+  for (const bytes of binary) {
+    out.set(bytes, at);
+    at += bytes.length;
+  }
+  return out;
+}
+
+// set-model.obj: 3D model in inches, one object per piece.
+function setModelObj(scene) {
+  let obj = '# Set builder, inches, Y up\nmtllib set-model.mtl\n';
+  let vertices = 0;
+  let lastPieceId = 0;
+  for (const box of solids(scene)) {
+    if (box.p.id !== lastPieceId) {
+      lastPieceId = box.p.id;
+      obj += 'o ' + ascii(box.p.name).replace(/\s+/g, '_') + '_' + box.p.id + '\n';
+    }
+    obj += 'usemtl c' + box.col.slice(1) + '\n';
+    for (const face of FACES) {
+      for (const signs of face) obj += 'v ' + corner(box, signs).map(dxfNumber).join(' ') + '\n';
+      obj += `f ${vertices + 1} ${vertices + 2} ${vertices + 3} ${vertices + 4}\n`;
+      vertices += 4;
+    }
+  }
+  return obj;
+}
+
+// set-model.mtl: the OBJ model's paints, one material per color, named c + its hex code.
+function setModelMtl(scene) {
+  const channels = color =>
+    [1, 3, 5].map(i => (parseInt(color.substr(i, 2), 16) / 255).toFixed(4)).join(' ');
+  return [...new Set(solids(scene).map(box => box.col))]
+    .map(color => `newmtl c${color.slice(1)}\nKd ${channels(color)}\n`)
+    .join('\n');
+}
+
+// ground-plan.svg: Scaled ground plan on 11 x 17, with a key.
+function groundPlanSvg(scene, context) {
+  return planSheet(scene, context);
+}
+
+// build-sheets.html: A build sheet for each piece: three views, dimensions, cut list.
+function buildSheetsHtml(scene, context) {
+  return sheetsHtml({
+    name: context.name,
+    stage: context.stage,
+    prices: context.prices,
+    scenes: [scene],
   });
-export const FACES = [
-  [
-    [1, 1, 1],
-    [1, -1, 1],
-    [1, -1, -1],
-    [1, 1, -1],
-  ],
-  [
-    [-1, 1, -1],
-    [-1, -1, -1],
-    [-1, -1, 1],
-    [-1, 1, 1],
-  ],
-  [
-    [-1, 1, -1],
-    [-1, 1, 1],
-    [1, 1, 1],
-    [1, 1, -1],
-  ],
-  [
-    [-1, -1, 1],
-    [-1, -1, -1],
-    [1, -1, -1],
-    [1, -1, 1],
-  ],
-  [
-    [-1, 1, 1],
-    [-1, -1, 1],
-    [1, -1, 1],
-    [1, 1, 1],
-  ],
-  [
-    [1, 1, -1],
-    [1, -1, -1],
-    [-1, -1, -1],
-    [-1, 1, -1],
-  ],
-];
-export const corner = (b, k) => {
-  const x = (k[0] * b.s[0]) / 2,
-    y = (k[1] * b.s[1]) / 2,
-    z = (k[2] * b.s[2]) / 2;
-  return [b.c[0] + b.cos * x + b.sin * z, b.c[1] + y, b.c[2] - b.sin * x + b.cos * z];
-};
-export const dxf = (layers, ents) =>
-  [
-    '0',
-    'SECTION',
-    '2',
-    'HEADER',
-    '9',
-    '$ACADVER',
-    '1',
-    'AC1009',
-    '9',
-    '$INSUNITS',
-    '70',
-    '1',
-    '0',
-    'ENDSEC',
-    '0',
-    'SECTION',
-    '2',
-    'TABLES',
-    '0',
-    'TABLE',
-    '2',
-    'LAYER',
-    '70',
-    String(layers.length),
-    ...layers.flatMap(([n, c]) => [
-      '0',
-      'LAYER',
-      '2',
-      n,
-      '70',
-      '0',
-      '62',
-      String(c),
-      '6',
-      'CONTINUOUS',
-    ]),
-    '0',
-    'ENDTAB',
-    '0',
-    'ENDSEC',
-    '0',
-    'SECTION',
-    '2',
-    'ENTITIES',
-    ...ents.flat(),
-    '0',
-    'ENDSEC',
-    '0',
-    'EOF',
-    '',
-  ].join('\r\n');
-export const dxfNumber = v => (+v).toFixed(4),
-  ascii = t =>
-    String(t)
-      .replace(/[\u2018\u2019]/g, "'")
-      .replace(/[^\x20-\x7e]/g, '-');
-export const dxfPolyline = (l, pts) => [
-  '0',
-  'POLYLINE',
-  '8',
-  l,
-  '66',
-  '1',
-  '70',
-  '1',
-  '10',
-  '0.0',
-  '20',
-  '0.0',
-  '30',
-  '0.0',
-  ...pts.flatMap(([x, y]) => [
-    '0',
-    'VERTEX',
-    '8',
-    l,
-    '10',
-    dxfNumber(x),
-    '20',
-    dxfNumber(y),
-    '30',
-    '0.0',
-  ]),
-  '0',
-  'SEQEND',
-  '8',
-  l,
-];
-export const dxfText = (l, x, y, h, t) => [
-  '0',
-  'TEXT',
-  '8',
-  l,
-  '10',
-  dxfNumber(x),
-  '20',
-  dxfNumber(y),
-  '30',
-  '0.0',
-  '40',
-  dxfNumber(h),
-  '1',
-  ascii(t),
-];
+}
+
+// build-list.csv: Materials, prices and cut list.
+function buildListCsv(scene, context) {
+  return '\ufeff' + buildCsv([scene], context.prices);
+}
+
+// props-list.csv: Hand props with script lines and who uses them.
+function propsListCsv(scene) {
+  return '\ufeff' + propsCsv([scene]);
+}
+
+// script.txt: The scene text with every change made here.
+function scriptTxt(scene) {
+  return scene.text.map(line => line.t).join('\r\n\r\n');
+}
+
 export const PACKAGE_FILES = [
   {
     file: 'ground-plan.dxf',
     who: 'Vectorworks, AutoCAD, SketchUp Pro',
     what: 'Ground plan in inches, on layers',
-    make(s, ctx) {
-      const [W, H] = ctx.stage;
-      return dxf(
-        [
-          ['STAGE', 8],
-          ['WALLS', 7],
-          ['PLATFORMS', 5],
-          ['FURNITURE', 30],
-          ['GREENERY', 3],
-          ['LIGHTS', 2],
-          ['LABELS', 1],
-        ],
-        [
-          dxfPolyline('STAGE', [
-            [-W / 2, -H / 2],
-            [W / 2, -H / 2],
-            [W / 2, H / 2],
-            [-W / 2, H / 2],
-          ]),
-          ...s.pieces.flatMap(p => [
-            dxfPolyline(
-              LAYER(p.type),
-              footprint(p).map(([x, z]) => [x, -z]),
-            ),
-            dxfText('LABELS', p.x - p.w / 3, -p.z, 4, p.name),
-          ]),
-          ...s.l.flatMap(l => [
-            dxfPolyline(
-              'LIGHTS',
-              [
-                [-4, -4],
-                [4, -4],
-                [4, 4],
-                [-4, 4],
-              ].map(([x, y]) => [l.x + x, -l.z + y]),
-            ),
-            dxfText('LABELS', l.x + 7, -l.z, 4, l.n),
-          ]),
-        ],
-      );
-    },
+    make: groundPlanDxf,
   },
   {
     file: 'plywood-cuts.dxf',
     who: 'CNC router software',
     what: 'Nested 4 x 8 sheets, true size',
-    make(s, ctx) {
-      const e = [];
-      let oy = 0;
-      for (const [m, b] of takeoff([s], ctx.prices).lay)
-        b.forEach((B, i) => {
-          e.push(
-            dxfPolyline('SHEET', [
-              [0, oy],
-              [96, oy],
-              [96, oy + 48],
-              [0, oy + 48],
-            ]),
-            dxfText('NOTES', 0, oy + 50, 2.5, MATERIALS[m] + ', sheet ' + (i + 1)),
-          );
-          for (const [x, y, a, c] of B.c)
-            e.push(
-              dxfPolyline('CUT', [
-                [x, oy + y],
-                [x + a, oy + y],
-                [x + a, oy + y + c],
-                [x, oy + y + c],
-              ]),
-            );
-          oy += 60;
-        });
-      return dxf(
-        [
-          ['SHEET', 8],
-          ['CUT', 1],
-          ['NOTES', 3],
-        ],
-        e,
-      );
-    },
+    make: plywoodCutsDxf,
   },
   {
     file: 'set-model.glb',
     who: 'Blender, Unreal, Unity',
     what: 'Colored 3D model in meters',
-    make(s, ctx) {
-      const by = new Map();
-      for (const b of solids(s)) {
-        const k = b.p.id + b.col;
-        by.has(k) || by.set(k, { p: b.p, col: b.col, v: [], n: [] });
-        const g = by.get(k);
-        for (const F of FACES) {
-          const q = F.map(f => corner(b, f).map(v => v * 0.0254)),
-            u = vec3.sub(q[1], q[0]),
-            w = vec3.sub(q[2], q[0]),
-            N = vec3.norm(vec3.cross(u, w));
-          for (const i of [0, 1, 2, 0, 2, 3]) {
-            g.v.push(...q[i]);
-            g.n.push(...N);
-          }
-        }
-      }
-      const cols = [...new Set([...by.values()].map(g => g.col))],
-        j = {
-          asset: { version: '2.0', generator: 'Set builder' },
-          scene: 0,
-          scenes: [{ nodes: [] }],
-          nodes: [],
-          meshes: [],
-          accessors: [],
-          bufferViews: [],
-          buffers: [],
-          materials: cols.map(c => ({
-            name: c,
-            pbrMetallicRoughness: {
-              baseColorFactor: [...linearRgb(c), 1],
-              metallicFactor: 0,
-              roughnessFactor: 0.85,
-            },
-          })),
-        },
-        bufs = [];
-      let off = 0;
-      const put = (a, mm) => {
-        const f = new Float32Array(a);
-        j.bufferViews.push({ buffer: 0, byteOffset: off, byteLength: f.byteLength, target: 34962 });
-        const ac = {
-          bufferView: j.bufferViews.length - 1,
-          componentType: 5126,
-          count: a.length / 3,
-          type: 'VEC3',
-        };
-        if (mm) {
-          ac.min = [0, 1, 2].map(i => {
-            let m = 1 / 0;
-            for (let k = i; k < f.length; k += 3) m = Math.min(m, f[k]);
-            return m;
-          });
-          ac.max = [0, 1, 2].map(i => {
-            let m = -1 / 0;
-            for (let k = i; k < f.length; k += 3) m = Math.max(m, f[k]);
-            return m;
-          });
-        }
-        j.accessors.push(ac);
-        bufs.push(new Uint8Array(f.buffer));
-        off += f.byteLength;
-        return j.accessors.length - 1;
-      };
-      for (const p of s.pieces) {
-        const gs = [...by.values()].filter(g => g.p === p);
-        j.meshes.push({
-          name: p.name,
-          primitives: gs.map(g => ({
-            attributes: { POSITION: put(g.v, 1), NORMAL: put(g.n) },
-            material: cols.indexOf(g.col),
-          })),
-        });
-        j.nodes.push({
-          name: p.name,
-          mesh: j.meshes.length - 1,
-          extras: { type: p.type, scriptLine: scriptLineFor(s, p)?.t || '', scriptWord: p.word },
-        });
-        j.scenes[0].nodes.push(j.nodes.length - 1);
-      }
-      j.buffers.push({ byteLength: off });
-      let js = new TextEncoder().encode(JSON.stringify(j));
-      const pad = new Uint8Array(Math.ceil(js.length / 4) * 4).fill(32);
-      pad.set(js);
-      const out = new Uint8Array(28 + pad.length + off),
-        d = new DataView(out.buffer);
-      d.setUint32(0, 0x46546c67, true);
-      d.setUint32(4, 2, true);
-      d.setUint32(8, out.length, true);
-      d.setUint32(12, pad.length, true);
-      d.setUint32(16, 0x4e4f534a, true);
-      out.set(pad, 20);
-      let o = 20 + pad.length;
-      d.setUint32(o, off, true);
-      d.setUint32(o + 4, 0x004e4942, true);
-      o += 8;
-      for (const b of bufs) {
-        out.set(b, o);
-        o += b.length;
-      }
-      return out;
-    },
+    make: setModelGlb,
   },
   {
     file: 'set-model.obj',
     who: 'Rhino, 3ds Max, Vectorworks',
     what: '3D model in inches, one object per piece',
-    make(s, ctx) {
-      let o = '# Set builder, inches, Y up\nmtllib set-model.mtl\n',
-        n = 0,
-        last = 0;
-      for (const b of solids(s)) {
-        if (b.p.id !== last) {
-          last = b.p.id;
-          o += 'o ' + ascii(b.p.name).replace(/\s+/g, '_') + '_' + b.p.id + '\n';
-        }
-        o += 'usemtl c' + b.col.slice(1) + '\n';
-        for (const F of FACES) {
-          for (const k of F) o += 'v ' + corner(b, k).map(dxfNumber).join(' ') + '\n';
-          o += `f ${n + 1} ${n + 2} ${n + 3} ${n + 4}\n`;
-          n += 4;
-        }
-      }
-      return o;
-    },
+    make: setModelObj,
   },
   {
     file: 'set-model.mtl',
     who: '',
     what: '',
-    make: (s, ctx) =>
-      [...new Set(solids(s).map(b => b.col))]
-        .map(
-          c =>
-            `newmtl c${c.slice(1)}\nKd ${[1, 3, 5].map(i => (parseInt(c.substr(i, 2), 16) / 255).toFixed(4)).join(' ')}\n`,
-        )
-        .join('\n'),
+    make: setModelMtl,
   },
   {
     file: 'ground-plan.svg',
     who: 'Print it, or open in Illustrator or Inkscape',
     what: 'Scaled ground plan on 11 x 17, with a key',
-    make: (s, ctx) => planSheet(s, ctx),
+    make: groundPlanSvg,
   },
   {
     file: 'build-sheets.html',
     who: 'Print from any browser on 11 x 17',
     what: 'A build sheet for each piece: three views, dimensions, cut list',
-    make: (s, ctx) =>
-      sheetsHtml({ name: ctx.name, stage: ctx.stage, prices: ctx.prices, scenes: [s] }),
+    make: buildSheetsHtml,
   },
   {
     file: 'build-list.csv',
     who: 'Excel, Google Sheets',
     what: 'Materials, prices and cut list',
-    make: (s, ctx) => '\ufeff' + buildCsv([s], ctx.prices),
+    make: buildListCsv,
   },
   {
     file: 'props-list.csv',
     who: 'Props team, stage management',
     what: 'Hand props with script lines and who uses them',
-    make: (s, ctx) => '\ufeff' + propsCsv([s]),
+    make: propsListCsv,
   },
   {
     file: 'script.txt',
     who: 'Anyone',
     what: 'The scene text with every change made here',
-    make: (s, ctx) => s.text.map(l => l.t).join('\r\n\r\n'),
+    make: scriptTxt,
   },
 ];
-export const scriptLineFor = (s, p) => s.text.find(l => l.id === p.line);
-export const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
-    for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1;
-    return n >>> 0;
-  }),
-  crc = b => {
-    let c = ~0;
-    for (const x of b) c = CRC_TABLE[(c ^ x) & 255] ^ (c >>> 8);
-    return ~c >>> 0;
-  };
-export function zip(fs) {
-  const E = new TextEncoder(),
-    parts = [],
-    dir = [];
-  let off = 0;
-  for (const [name, data] of fs) {
-    const n = E.encode(name),
-      b = typeof data === 'string' ? E.encode(data) : data,
-      h = new Uint8Array(30 + n.length),
-      d = new DataView(h.buffer),
-      c = crc(b);
-    d.setUint32(0, 0x04034b50, true);
-    d.setUint16(4, 20, true);
-    d.setUint16(6, 0x800, true);
-    d.setUint16(12, 0x5b9d, true);
-    d.setUint32(14, c, true);
-    d.setUint32(18, b.length, true);
-    d.setUint32(22, b.length, true);
-    d.setUint16(26, n.length, true);
-    h.set(n, 30);
-    const q = new Uint8Array(46 + n.length),
-      e = new DataView(q.buffer);
-    e.setUint32(0, 0x02014b50, true);
-    e.setUint16(4, 20, true);
-    e.setUint16(6, 20, true);
-    e.setUint16(8, 0x800, true);
-    e.setUint16(14, 0x5b9d, true);
-    e.setUint32(16, c, true);
-    e.setUint32(20, b.length, true);
-    e.setUint32(24, b.length, true);
-    e.setUint16(28, n.length, true);
-    e.setUint32(42, off, true);
-    q.set(n, 46);
-    parts.push(h, b);
-    dir.push(q);
-    off += h.length + b.length;
-  }
-  const z = dir.reduce((t, q) => t + q.length, 0),
-    end = new Uint8Array(22),
-    d = new DataView(end.buffer);
-  d.setUint32(0, 0x06054b50, true);
-  d.setUint16(8, fs.length, true);
-  d.setUint16(10, fs.length, true);
-  d.setUint32(12, z, true);
-  d.setUint32(16, off, true);
-  return new Blob([...parts, ...dir, end], { type: 'application/zip' });
-}
-export const productionPackage = (s, ctx) => zip(PACKAGE_FILES.map(x => [x.file, x.make(s, ctx)]));
-// Script files in: see script.js (no DOM). Re-exported here for older imports.
-export { scriptText } from './script.js';
+export const scriptLineFor = (scene, piece) => scene.text.find(line => line.id === piece.line);
+
+// The production package: every file above for one scene, in one zip.
+export const productionPackage = (scene, context) =>
+  zip(PACKAGE_FILES.map(entry => [entry.file, entry.make(scene, context)]));

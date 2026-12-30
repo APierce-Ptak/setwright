@@ -5,7 +5,7 @@
 // height, a simple raked house, no balcony, no heads in front. No DOM.
 import { WALL_TYPES } from './link.js';
 import { footprint, footprintsOverlap } from './geom.js';
-import { solids } from './exchange.js';
+import { solids } from './geom.js';
 import { DEGREE } from './units.js';
 
 // Pieces that take up floor space. Rugs, platforms, steps and trees are stood on, sat on or under;

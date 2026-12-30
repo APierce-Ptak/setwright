@@ -7,7 +7,8 @@ import { clean } from '../engine/project.js';
 import { score } from '../engine/benchmark.js';
 import { TESTS } from '../engine/test-plays.js';
 import { takeoff } from '../engine/takeoff.js';
-import { productionPackage, scriptText } from '../engine/exchange.js';
+import { productionPackage } from '../engine/exchange.js';
+import { scriptText } from '../engine/script.js';
 import { byId } from './dom.js';
 import {
   app,
