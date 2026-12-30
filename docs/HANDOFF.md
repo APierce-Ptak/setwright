@@ -280,3 +280,7 @@ Script tab, "Revise this scene": paste a revised scene and Compare. `reviseScene
 ## Rehearsal tape-out (December 30)
 
 `src/engine/tape-out.js`: each piece's footprint corners measured from the center line (SL/SR) and upstage of the front edge, for taping the set on a rehearsal room floor. Saved from the Build tab for every scene, and as `tape-out.csv` in each production package. Not done: a printed tape-out plan drawing, and a plaster line other than the front edge.
+
+## Budget (December 30)
+
+`src/engine/budget.js`: `costByPiece` gives what each piece adds to the build list. It runs the real take-off again without that piece, so shared plywood sheets and lumber count. For a paneled piece it also gives what plain walls would save. `budgetStatus` compares a total with the budget. The project keeps a whole-show `budget` in dollars, where 0 means none, and `clean()` keeps it at zero or more. On the Build tab, the budget field shows the whole show's total and how far it is over or under the budget. "Show what drives the cost" lists the top five pieces and a plain-wall savings idea. It works on request because it re-runs the take-off once per piece: 230 ms for 50 pieces, and slower on bigger shows. All of it uses the prices on the Build tab, which are placeholders until someone types real ones. Not done: a budget per scene, labor costs, and savings ideas other than plain walls.
