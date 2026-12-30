@@ -38,6 +38,8 @@ async function record(out) {
   const { planHtml } = await engine('plan');
   const { sheetsHtml } = await engine('sheets');
   const { shifts, shiftCsv, buildOnce } = await engine('shift');
+  const { readXml, fdxText, scriptText } = await engine('script');
+  const { pdfToText } = await import(new URL('../desktop/pdf.mjs', import.meta.url).href);
 
   const shots = {};
   const blobs = [];
@@ -101,6 +103,41 @@ async function record(out) {
       }
   for (const [name, play] of Object.entries(TESTS))
     keep(`period prompt ${name}`, periodPrompt(play.title, play.rows));
+  // Script import: every test play as text and as Final Draft, the test suite's tricky Final Draft
+  // file, hostile files that must be refused (their messages are recorded), and the PDF fixture
+  // through the real PDF reader.
+  const xmlText = text => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  for (const [name, play] of Object.entries(TESTS)) {
+    keep(`script text ${name}`, scriptText('play.txt', play.rows.join('\n')));
+    const paragraphs = play.rows.map(
+      row => `<Paragraph Type="Action"><Text>${xmlText(row)}</Text></Paragraph>`,
+    );
+    const fdx = `<FinalDraft><Content>${paragraphs.join('')}</Content></FinalDraft>`;
+    keep(`script fdx ${name}`, scriptText('play.fdx', fdx));
+  }
+  const testSuiteFdx = fs
+    .readFileSync(new URL('../test/script.test.js', import.meta.url), 'utf8')
+    .match(/const FDX = `([\s\S]*?)`;/)[1];
+  keep('script fdx test suite', fdxText(testSuiteFdx));
+  const refused = [
+    '<FinalDraft><Content></FinalDraft>',
+    '<a></b>',
+    '<!DOCTYPE x [<!ENTITY e SYSTEM "file:///etc/passwd">]><FinalDraft>&e;</FinalDraft>',
+    '<FinalDraft>&unknown;</FinalDraft>',
+    '<a x=1></a>',
+    '<a></a><b></b>',
+    'text<a></a>',
+    '<a>'.repeat(100) + '</a>'.repeat(100),
+  ];
+  refused.forEach((xml, i) => {
+    try {
+      keep(`script refused ${i}`, readXml(xml) && 'ACCEPTED');
+    } catch (e) {
+      keep(`script refused ${i}`, 'refused: ' + e.message);
+    }
+  });
+  const pdf = fs.readFileSync(new URL('../test/fixtures/script.pdf', import.meta.url));
+  keep('script pdf fixture', await pdfToText(new Uint8Array(pdf)));
   keep('draft schema', draftSchema());
   keep('repair schema', repairSchema());
   keep('period schema', periodSchema());
