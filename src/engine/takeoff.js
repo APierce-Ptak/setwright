@@ -1,4 +1,4 @@
-import { MAT, LOAD, parts } from './parts.js';
+import { MATERIALS, CARRIES_PEOPLE, parts } from './parts.js';
 // ---------- take-off: cuts, sheet layouts, buying list ----------
 export const PRICE = {
   '1x2': 0.5,
@@ -32,7 +32,7 @@ export function takeoff(scs, prices = {}) {
         buy[p.name] = (buy[p.name] || 0) + 1;
         continue;
       }
-      if (LOAD[p.type] || p.y > 0 || (p.h > 120 && /flat|door|window|arch$/.test(p.type)))
+      if (CARRIES_PEOPLE[p.type] || p.y > 0 || (p.h > 120 && /flat|door|window|arch$/.test(p.type)))
         warn.push(p.name);
       if (/flat|door|window|arch$/.test(p.type)) braces += Math.ceil(p.w / 48);
       if (p.type === 'door') doors++;
@@ -123,7 +123,7 @@ export function takeoff(scs, prices = {}) {
         if (rw > 1) B.free.push([x + a + K, y, rw, b]);
       }
     }
-    items.push({ k: m, n: MAT[m] + ', 4 × 8 ft', q: bins.length, p: PRICE[m] });
+    items.push({ k: m, n: MATERIALS[m] + ', 4 × 8 ft', q: bins.length, p: PRICE[m] });
     lay.push([m, bins]);
   }
   if (area) items.push({ k: 'primer', n: 'Primer, gallon', q: Math.ceil(area / 300), p: 28 });

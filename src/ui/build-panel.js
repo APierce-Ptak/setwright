@@ -2,7 +2,7 @@
 // other tools, plywood layouts and the cut list. All numbers come from takeoff(); none are typed
 // here.
 import { IO } from '../engine/exchange.js';
-import { MAT, matName } from '../engine/parts.js';
+import { MATERIALS, materialName } from '../engine/parts.js';
 import { buildOnce, shifts } from '../engine/shift.js';
 import { takeoff } from '../engine/takeoff.js';
 import { esc, formatFraction } from '../engine/units.js';
@@ -130,7 +130,7 @@ function plywoodLayouts(layouts) {
     allowed.</p>${each(
       layouts,
       ([material, sheets]) =>
-        `<div><b>${MAT[material]}</b>, ${sheets.length} sheet${
+        `<div><b>${MATERIALS[material]}</b>, ${sheets.length} sheet${
           sheets.length > 1 ? 's' : ''
         }</div><div class="sheets">${each(sheets, sheet)}</div>`,
     )}`;
@@ -141,7 +141,7 @@ function cutList(cuts, allScenes) {
   const groupOf = cut => cut.s + '|' + cut.p;
   const groups = [...new Set(cuts.map(groupOf))].map(key => cuts.filter(c => groupOf(c) === key));
   const row = cut => `<tr><td style="width:36px">${cut.q}</td><td>${esc(cut.n)}<br>
-    <small>${esc(matName(cut.m))}</small></td>
+    <small>${esc(materialName(cut.m))}</small></td>
     <td class="n">${cut.size.map(v => formatFraction(v) + '"').join(' × ')}</td></tr>`;
   return `<h3>Cut list</h3>${each(
     groups,

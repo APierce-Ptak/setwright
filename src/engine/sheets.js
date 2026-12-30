@@ -4,7 +4,7 @@
 // front view,
 // right side view to its right. All project text is escaped.
 import { esc, feetAndInches, formatFraction } from './units.js';
-import { parts, matName, LOAD } from './parts.js';
+import { parts, materialName, CARRIES_PEOPLE } from './parts.js';
 import { takeoff } from './takeoff.js';
 import { buildOnce } from './shift.js';
 
@@ -160,7 +160,7 @@ export function buildSheet(p, s, ctx, page = 1, pages = 1) {
   cuts.forEach((c, i) => {
     const yy = y + lh * (i + 1);
     if (yy > 6.6) return;
-    const m = matName(c.m);
+    const m = materialName(c.m);
     L.push(
       txt(px, yy, fs, String(c.q)),
       txt(px + 0.4, yy, fs, c.n.length > 22 ? c.n.slice(0, 21) + '…' : c.n),
@@ -233,7 +233,8 @@ export function buildSheet(p, s, ctx, page = 1, pages = 1) {
       `Scale ${label}. Overall ${feetAndInches(W)} wide × ${feetAndInches(H)} high × ${feetAndInches(D)} deep.`,
     ),
   );
-  const warn = LOAD[p.type] || p.y > 0 || (p.h > 120 && /flat|door|window|arch$/.test(p.type));
+  const warn =
+    CARRIES_PEOPLE[p.type] || p.y > 0 || (p.h > 120 && /flat|door|window|arch$/.test(p.type));
   L.push(
     txt(
       px,

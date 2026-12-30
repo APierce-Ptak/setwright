@@ -1,7 +1,7 @@
 // Files other tools can open. Add a format by adding one entry to IO.
 // ctx = {stage:[widthIn,depthIn], prices:{}, name}
 import { DEGREE, linearRgb } from './units.js';
-import { MAT, matName, parts } from './parts.js';
+import { MATERIALS, materialName, parts } from './parts.js';
 import { WALL_TYPES } from './link.js';
 import { takeoff } from './takeoff.js';
 import { foot } from './geom.js';
@@ -39,7 +39,7 @@ export function csv(scs, prices) {
         c.s,
         c.p,
         c.n,
-        matName(c.m).replace(/"/g, ' in'),
+        materialName(c.m).replace(/"/g, ' in'),
         c.q,
         c.size[0].toFixed(3),
         c.size[1]?.toFixed(3) ?? '',
@@ -275,7 +275,7 @@ export const IO = [
               [96, oy + 48],
               [0, oy + 48],
             ]),
-            text('NOTES', 0, oy + 50, 2.5, MAT[m] + ', sheet ' + (i + 1)),
+            text('NOTES', 0, oy + 50, 2.5, MATERIALS[m] + ', sheet ' + (i + 1)),
           );
           for (const [x, y, a, c] of B.c)
             e.push(
