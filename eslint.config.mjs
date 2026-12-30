@@ -27,6 +27,16 @@ export default [
     rules: { 'import-x/no-cycle': 'error' },
   },
   {
+    // The engine never touches the screen (CLAUDE.md): it may not import from src/ui.
+    files: ['src/engine/**/*.js'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [{ group: ['../ui/*'], message: 'The engine may not import screen code.' }] },
+      ],
+    },
+  },
+  {
     rules: {
       'no-unused-vars': ['error', { args: 'none', caughtErrors: 'none' }],
       'no-empty': ['error', { allowEmptyCatch: true }],
