@@ -29,3 +29,10 @@ export function costByPiece(scenes, prices = {}) {
     }
   return rows.sort((a, b) => b.cost - a.cost);
 }
+
+// The total against the person's budget: over is positive when over, negative when under. No
+// budget (0) means nothing to compare, so null.
+export function budgetStatus(total, budget) {
+  if (!(budget > 0)) return null;
+  return { budget, total, over: total - budget };
+}

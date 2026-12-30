@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { costByPiece } from '../src/engine/budget.js';
+import { budgetStatus, costByPiece } from '../src/engine/budget.js';
+import { clean } from '../src/engine/project.js';
 import { takeoff } from '../src/engine/takeoff.js';
 import { makePiece } from '../src/engine/sample.js';
 
@@ -28,4 +29,18 @@ test('a paneled wall shows what plain would save', () => {
   const plain = takeoff([{ ...scene, pieces: [{ ...flat, detail: 'plain' }, chair] }], {});
   assert.equal(wall.plainSaves, takeoff([scene], {}).total - plain.total);
   assert.ok(wall.plainSaves > 0);
+});
+
+test('budget status says how far over or under, and nothing without a budget', () => {
+  assert.deepEqual(budgetStatus(1800, 1500), { budget: 1500, total: 1800, over: 300 });
+  assert.deepEqual(budgetStatus(1200, 1500), { budget: 1500, total: 1200, over: -300 });
+  assert.equal(budgetStatus(1200, 0), null);
+});
+
+test('clean keeps a budget only as a dollar amount of zero or more', () => {
+  const scenes = [{ title: 'A', pieces: [] }];
+  assert.equal(clean({ scenes, budget: 1500 }).budget, 1500);
+  assert.equal(clean({ scenes, budget: -5 }).budget, 0);
+  assert.equal(clean({ scenes, budget: 'lots' }).budget, 0);
+  assert.equal(clean({ scenes }).budget, 0);
 });
