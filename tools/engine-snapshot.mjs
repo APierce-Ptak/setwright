@@ -33,7 +33,7 @@ async function record(out) {
   const { productionPackage, buildCsv } = await engine('exchange');
   const { draftPrompt, draftSchema, splitScript } = await engine('prompt');
   const { repairPrompt, repairSchema } = await engine('repair');
-  const { periodPrompt, periodSchema } = await engine('period');
+  const { periodPrompt, periodSchema, scorePeriod, summarize } = await engine('period');
   const { findProps, propsCsv } = await engine('props');
   const { planHtml } = await engine('plan');
   const { sheetsHtml } = await engine('sheets');
@@ -138,6 +138,74 @@ async function record(out) {
   });
   const pdf = fs.readFileSync(new URL('../test/fixtures/script.pdf', import.meta.url));
   keep('script pdf fixture', await pdfToText(new Uint8Array(pdf)));
+  // The period scorer, on three fixed briefs per play: empty, generic, and one that names an
+  // anachronism, denies another ("no electric light") and gives specific colors.
+  const generic = {
+    setting: {
+      year: 1879,
+      year_note: '',
+      place: 'Oslo',
+      country: 'Norway',
+      social_class: 'middle class',
+      season: 'winter',
+      time_of_day: 'evening',
+      lines: [1, 2],
+    },
+    walls: {
+      treatment: 'painted plaster',
+      wallpaper: 'damask',
+      moldings: 'cornice',
+      lines: [3],
+      confidence: 'medium',
+    },
+    wood: { species_and_finish: 'mahogany, shellac', lines: [], confidence: 'medium' },
+    lighting: {
+      sources: ['oil lamp', 'candles'],
+      fixtures: ['table lamp'],
+      lines: [4],
+      confidence: 'high',
+    },
+    paint: [
+      { name: 'Green', hex: '#46624f', use: 'walls', basis: 'Scandinavian interiors of the 1870s' },
+      { name: 'Cream', hex: '#e2d8c0', use: 'trim', basis: 'historic lime wash' },
+      { name: 'Red', hex: '#7c2531', use: 'upholstery', basis: 'madder pigment' },
+    ],
+    furniture: {
+      style: 'Biedermeier',
+      pieces: ['stove', 'piano', 'rocking chair'],
+      lines: [5],
+      confidence: 'medium',
+    },
+    build: {
+      doors: 'panelled',
+      windows: 'sash',
+      floor: 'boards',
+      heating: 'tile stove',
+      other: '',
+      lines: [],
+      confidence: 'low',
+    },
+    cautions: [],
+  };
+  const anachronistic = {
+    ...generic,
+    lighting: {
+      sources: ['electric light bulbs'],
+      fixtures: ['no gas lamps'],
+      lines: [],
+      confidence: 'low',
+    },
+    paint: [{ name: 'Period-appropriate color', hex: 'green', use: '', basis: '' }],
+  };
+  // As desktop/period-test.mjs records runs: per play, a list of { answer, score }.
+  for (const name of Object.keys(TESTS)) {
+    const runs = [{}, generic, anachronistic].map((answer, i) => {
+      const score = scorePeriod(answer, name);
+      keep(`period score ${name} brief ${i}`, score);
+      return { answer, score };
+    });
+    keep(`period summary ${name}`, summarize(runs));
+  }
   keep('draft schema', draftSchema());
   keep('repair schema', repairSchema());
   keep('period schema', periodSchema());
