@@ -2,8 +2,8 @@
 // Change the project, then call commitChange() or commitKeepingApproval() (undoable, saved).
 // Change only what is shown, then call draw().
 import { checkScene } from '../engine/check.js';
-import { has } from '../engine/link.js';
-import { ids, sample } from '../engine/sample.js';
+import { hasWord } from '../engine/link.js';
+import { pieceIds, sample } from '../engine/sample.js';
 
 // Redraw the screen after a change. Startup plugs in the real drawing function, so code that
 // changes state can ask for a redraw without depending on the panels that do the drawing.
@@ -69,7 +69,7 @@ export function sceneChecks(scene = currentScene()) {
 }
 // After a project is opened or replaced: new pieces and props get ids above every id in it.
 export const resetNextId = () => {
-  ids.next =
+  pieceIds.next =
     1 +
     Math.max(
       0,
@@ -130,7 +130,7 @@ export function goToHistory(n) {
 export const scriptLineOf = item => currentScene().text.find(line => line.id === item.line);
 // The piece has a script word, but its line no longer says it (or it was flagged).
 export const isLinkBroken = piece =>
-  !!piece.word && (piece.off || !has(scriptLineOf(piece)?.t || '', piece.word));
+  !!piece.word && (piece.off || !hasWord(scriptLineOf(piece)?.t || '', piece.word));
 // What every export needs to know about the project besides its pieces.
 export const exportContext = () => ({
   stage: app.project.stage,

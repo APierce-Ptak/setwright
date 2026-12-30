@@ -2,7 +2,7 @@
 // ctx = {stage:[widthIn,depthIn], prices:{}, name}
 import { DEGREE, linearRgb } from './units.js';
 import { MAT, matName, parts } from './parts.js';
-import { WALL } from './link.js';
+import { WALL_TYPES } from './link.js';
 import { takeoff } from './takeoff.js';
 import { foot } from './geom.js';
 import { planSheet } from './plan.js';
@@ -50,7 +50,7 @@ export function csv(scs, prices) {
 // ---------- exchange with other tools: each format is one entry, so adding one touches nothing
 // else ----------
 export const LAYER = t =>
-  WALL.test(t) || t === 'column'
+  WALL_TYPES.test(t) || t === 'column'
     ? 'WALLS'
     : /^(platform|steps)$/.test(t)
       ? 'PLATFORMS'

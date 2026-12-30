@@ -1,11 +1,23 @@
 import { TYPES } from './parts.js';
-import { nouns, NAT } from './link.js';
-// ---------- sample project ----------
-export const ids = { next: 1 };
-export const mk = (type, name, x, z, rot, c1, c2, src, why, o = {}) => {
+import { pieceWords, NATURAL_COLORS } from './link.js';
+// The sample project, the lighting looks, and the helpers that make pieces and lights. No DOM.
+//
+// Fields saved in project files, kept short because changing them would break saved projects:
+//   piece: type, name, x and z (inches from center; x toward stage left, z toward the audience),
+//          y (off the floor), rot (degrees), w h d (width, height, depth), c1 c2 (main and trim
+//          paint), detail ('plain' or 'wainscot'), src ('script' or 'idea'), why, line (script
+//          line id), word (the script word), off (flagged), owned (in stock, not built)
+//   light: n (name), c (color), i (brightness), b (beam angle, degrees), x y z (position),
+//          tx ty tz (where it points), on
+
+// The next id for a new piece or prop. Kept above every id in the open project.
+export const pieceIds = { next: 1 };
+// A piece of a type at its default size: position x, z; turn rot; paints c1, c2; where it came from
+// (src) and why. extra overrides any field.
+export const makePiece = (type, name, x, z, rot, c1, c2, src, why, extra = {}) => {
   const [, v] = TYPES[type];
   return {
-    id: ids.next++,
+    id: pieceIds.next++,
     type,
     name,
     x,
@@ -24,10 +36,12 @@ export const mk = (type, name, x, z, rot, c1, c2, src, why, o = {}) => {
     word: '',
     off: false,
     owned: false,
-    ...o,
+    ...extra,
   };
 };
-export const L = (n, c, i, b, x, y, z, tx, tz, on = true) => ({
+// A spotlight: name, color, brightness, beam angle, position x y z, and where it points (tx, tz,
+// at 30 in up).
+export const makeLight = (n, c, i, b, x, y, z, tx, tz, on = true) => ({
   n,
   c,
   i,
@@ -40,112 +54,114 @@ export const L = (n, c, i, b, x, y, z, tx, tz, on = true) => ({
   tz,
   on,
 });
-export const MOOD = {
+export const LIGHTING_MOODS = {
   'Lamplit evening': {
     amb: 0.16,
     l: [
-      L('Front warm', '#ffd9a3', 0.75, 50, -130, 200, 220, -10, -30),
-      L('Front cool fill', '#a9bfe8', 0.3, 55, 150, 200, 210, 10, -30),
-      L('Table special', '#ffb765', 0.9, 26, 70, 210, 60, 62, 5),
-      L('Moon through window', '#8fb2ff', 1.2, 30, -140, 170, -230, -55, 20),
+      makeLight('Front warm', '#ffd9a3', 0.75, 50, -130, 200, 220, -10, -30),
+      makeLight('Front cool fill', '#a9bfe8', 0.3, 55, 150, 200, 210, 10, -30),
+      makeLight('Table special', '#ffb765', 0.9, 26, 70, 210, 60, 62, 5),
+      makeLight('Moon through window', '#8fb2ff', 1.2, 30, -140, 170, -230, -55, 20),
     ],
   },
   'Bright morning': {
     amb: 0.36,
     l: [
-      L('Front warm', '#fff1d6', 0.75, 55, -130, 200, 220, 0, -30),
-      L('Front fill', '#dfe9ff', 0.5, 55, 150, 200, 210, 0, -30),
-      L('Table special', '#fff0cf', 0.2, 30, 70, 210, 60, 60, 5),
-      L('Sun through window', '#ffdf9e', 1.8, 34, -190, 190, -220, -40, 30),
+      makeLight('Front warm', '#fff1d6', 0.75, 55, -130, 200, 220, 0, -30),
+      makeLight('Front fill', '#dfe9ff', 0.5, 55, 150, 200, 210, 0, -30),
+      makeLight('Table special', '#fff0cf', 0.2, 30, 70, 210, 60, 60, 5),
+      makeLight('Sun through window', '#ffdf9e', 1.8, 34, -190, 190, -220, -40, 30),
     ],
   },
   'Moonlit night': {
     amb: 0.1,
     l: [
-      L('Front steel blue', '#7f9ff0', 0.42, 55, -130, 200, 220, 0, -30),
-      L('Front fill', '#5568a8', 0.25, 55, 150, 200, 210, 0, -30),
-      L('Center special', '#cfdcff', 0.5, 24, 30, 215, 90, 20, 10),
-      L('Back moon', '#8fb2ff', 1.6, 42, -140, 200, -230, -20, 20),
+      makeLight('Front steel blue', '#7f9ff0', 0.42, 55, -130, 200, 220, 0, -30),
+      makeLight('Front fill', '#5568a8', 0.25, 55, 150, 200, 210, 0, -30),
+      makeLight('Center special', '#cfdcff', 0.5, 24, 30, 215, 90, 20, 10),
+      makeLight('Back moon', '#8fb2ff', 1.6, 42, -140, 200, -230, -20, 20),
     ],
   },
   'Harsh daylight': {
     amb: 0.42,
     l: [
-      L('Front white', '#ffffff', 0.9, 60, -130, 200, 220, 0, -30),
-      L('Front fill', '#ffffff', 0.6, 60, 150, 200, 210, 0, -30),
-      L('Center special', '#ffffff', 0.2, 30, 0, 215, 90, 0, 10),
-      L('Overhead back', '#ffffff', 0.8, 55, 0, 215, -190, 0, 0),
+      makeLight('Front white', '#ffffff', 0.9, 60, -130, 200, 220, 0, -30),
+      makeLight('Front fill', '#ffffff', 0.6, 60, 150, 200, 210, 0, -30),
+      makeLight('Center special', '#ffffff', 0.2, 30, 0, 215, 90, 0, 10),
+      makeLight('Overhead back', '#ffffff', 0.8, 55, 0, 215, -190, 0, 0),
     ],
   },
 };
-export const mood = n => JSON.parse(JSON.stringify(MOOD[n]));
-export const wallC = '#46624f',
-  trimC = '#e2d8c0',
-  oak = '#6e4526';
+// A copy of a named look, to change without changing the original.
+export const lightingMood = name => JSON.parse(JSON.stringify(LIGHTING_MOODS[name]));
+// The sample parlor's paints.
+const WALL_GREEN = '#46624f';
+const TRIM_CREAM = '#e2d8c0';
+const OAK_BROWN = '#6e4526';
 export function sample() {
-  ids.next = 1;
+  pieceIds.next = 1;
   const a = [
-    mk(
+    makePiece(
       'window',
       'Back wall, window',
       -90,
       -90,
       0,
-      wallC,
-      trimC,
+      WALL_GREEN,
+      TRIM_CREAM,
       'script',
       'A tall window looks onto the street.',
       { detail: 'wainscot' },
     ),
-    mk(
+    makePiece(
       'flat',
       'Back wall, center',
       0,
       -90,
       0,
-      wallC,
-      trimC,
+      WALL_GREEN,
+      TRIM_CREAM,
       'script',
       'A parlor. The room is paneled to the waist.',
       { detail: 'wainscot' },
     ),
-    mk(
+    makePiece(
       'door',
       'Back wall, door',
       90,
       -90,
       0,
-      wallC,
-      trimC,
+      WALL_GREEN,
+      TRIM_CREAM,
       'script',
       'The door slams. EDITH enters.',
       { detail: 'wainscot' },
     ),
-    mk(
+    makePiece(
       'flat',
       'Left wall',
       -152.5,
       -33.6,
       70,
-      wallC,
-      trimC,
+      WALL_GREEN,
+      TRIM_CREAM,
       'idea',
       'Closes the room and hides the wing from most seats.',
       { w: 120, detail: 'wainscot' },
     ),
-    mk(
+    makePiece(
       'flat',
       'Right wall',
       152.5,
       -33.6,
       -70,
-      wallC,
-      trimC,
+      WALL_GREEN,
+      TRIM_CREAM,
       'idea',
       'Mirrors the left wall, raked 20 degrees for sightlines.',
       { w: 120, detail: 'wainscot' },
     ),
-    mk(
+    makePiece(
       'fireplace',
       'Fireplace',
       0,
@@ -156,55 +172,66 @@ export function sample() {
       'script',
       'EDITH burns the letter in the grate.',
     ),
-    mk(
+    makePiece(
       'bookcase',
       'Bookcase',
       -137,
       -34,
       70,
-      oak,
-      oak,
+      OAK_BROWN,
+      OAK_BROWN,
       'script',
       'He pulls a ledger from the shelf.',
     ),
-    mk('table', 'Tea table', 66, 8, 0, oak, oak, 'script', 'A letter lies on the table.', {
-      w: 42,
-    }),
-    mk(
+    makePiece(
+      'table',
+      'Tea table',
+      66,
+      8,
+      0,
+      OAK_BROWN,
+      OAK_BROWN,
+      'script',
+      'A letter lies on the table.',
+      {
+        w: 42,
+      },
+    ),
+    makePiece(
       'chair',
       'Chair, left of table',
       34,
       10,
       75,
-      oak,
+      OAK_BROWN,
       '#8c2f39',
       'script',
       'THOMAS sits in the chair.',
     ),
-    mk(
+    makePiece(
       'chair',
       'Chair, right of table',
       98,
       10,
       -75,
-      oak,
+      OAK_BROWN,
       '#8c2f39',
       'idea',
       'Gives Edith a seat facing Thomas.',
     ),
-    mk(
+    makePiece(
       'bench',
       'Settee',
       -66,
       16,
       28,
-      oak,
+      OAK_BROWN,
       '#8c2f39',
       'idea',
       'Upholstered settees were common in 1890s parlors.',
       { detail: 'wainscot' },
     ),
-    mk(
+    makePiece(
       'rug',
       'Rug',
       4,
@@ -216,7 +243,7 @@ export function sample() {
       'Ties the two seating areas together and quiets footsteps.',
       { w: 168, d: 96 },
     ),
-    mk(
+    makePiece(
       'lamp',
       'Standing lamp',
       -104,
@@ -231,7 +258,7 @@ export function sample() {
   const g = '#7d8a86',
     k = '#3d4a4d';
   const b = [
-    mk(
+    makePiece(
       'flat',
       'Back wall, left',
       -96,
@@ -243,13 +270,24 @@ export function sample() {
       'No set is described, so this is a plain painted station wall.',
       { w: 96 },
     ),
-    mk('door', 'Platform door', 0, -96, 0, g, k, 'script', 'EDITH runs in from the platform.', {
+    makePiece(
+      'door',
+      'Platform door',
+      0,
+      -96,
+      0,
+      g,
+      k,
+      'script',
+      'EDITH runs in from the platform.',
+      {
+        w: 96,
+      },
+    ),
+    makePiece('flat', 'Back wall, right', 96, -96, 0, g, k, 'idea', 'Backs the ticket counter.', {
       w: 96,
     }),
-    mk('flat', 'Back wall, right', 96, -96, 0, g, k, 'idea', 'Backs the ticket counter.', {
-      w: 96,
-    }),
-    mk(
+    makePiece(
       'platform',
       'Raised doorway',
       0,
@@ -261,10 +299,21 @@ export function sample() {
       'Lifts Edith above the room for her entrance.',
       { w: 96, h: 14, d: 48 },
     ),
-    mk('steps', 'Steps down', 0, -34, 0, '#6a5038', k, 'idea', 'Two steps down from the doorway.', {
-      w: 60,
-    }),
-    mk(
+    makePiece(
+      'steps',
+      'Steps down',
+      0,
+      -34,
+      0,
+      '#6a5038',
+      k,
+      'idea',
+      'Two steps down from the doorway.',
+      {
+        w: 60,
+      },
+    ),
+    makePiece(
       'counter',
       'Ticket counter',
       112,
@@ -275,7 +324,7 @@ export function sample() {
       'idea',
       'Marks the place as a station at first glance.',
     ),
-    mk(
+    makePiece(
       'bench',
       'Waiting bench',
       -70,
@@ -287,7 +336,7 @@ export function sample() {
       'THOMAS waits alone on a bench.',
       { w: 72 },
     ),
-    mk(
+    makePiece(
       'column',
       'Iron column, left',
       -140,
@@ -299,7 +348,7 @@ export function sample() {
       'Slim columns suggest an 1890s train shed.',
       { w: 10, d: 10 },
     ),
-    mk(
+    makePiece(
       'column',
       'Iron column, right',
       150,
@@ -311,7 +360,7 @@ export function sample() {
       'Slim columns suggest an 1890s train shed.',
       { w: 10, d: 10 },
     ),
-    mk(
+    makePiece(
       'crate',
       'Travel trunk',
       -22,
@@ -325,46 +374,46 @@ export function sample() {
   ];
   b[1].y = 14;
   b[1].h = 106;
-  const G1 = NAT.bush,
+  const G1 = NATURAL_COLORS.bush,
     c = [
-      mk('bush', 'Bushes', -84, 18, 8, ...G1, 'script', 'BOB is hiding in the bushes.', {
+      makePiece('bush', 'Bushes', -84, 18, 8, ...G1, 'script', 'BOB is hiding in the bushes.', {
         w: 84,
         h: 44,
       }),
-      mk(
+      makePiece(
         'tree',
         'Tree',
         104,
         -58,
         -8,
-        ...NAT.tree,
+        ...NATURAL_COLORS.tree,
         'idea',
         'Frames the right side and gives the evening light something to break up.',
         { h: 156 },
       ),
-      mk(
+      makePiece(
         'fence',
         'Garden fence, left',
         -92,
         -88,
         0,
-        ...NAT.fence,
+        ...NATURAL_COLORS.fence,
         'script',
         'EDITH stops at the garden fence.',
         { w: 120 },
       ),
-      mk(
+      makePiece(
         'fence',
         'Garden fence, right',
         46,
         -88,
         0,
-        ...NAT.fence,
+        ...NATURAL_COLORS.fence,
         'idea',
         'Continues the fence line, leaving a gap to enter through.',
         { w: 96 },
       ),
-      mk(
+      makePiece(
         'bench',
         'Garden bench',
         40,
@@ -376,7 +425,7 @@ export function sample() {
         'THOMAS sits on the bench, reading the letter.',
         { w: 54 },
       ),
-      mk(
+      makePiece(
         'lamp',
         'Garden lantern',
         -16,
@@ -392,7 +441,7 @@ export function sample() {
   const D3 = {
     title: 'Act 1, scene 3: The garden, dusk',
     approved: false,
-    ...mood('Lamplit evening'),
+    ...lightingMood('Lamplit evening'),
     pieces: c,
     text: [
       'THE HALLORAN GARDEN, 1892. DUSK.',
@@ -405,8 +454,8 @@ export function sample() {
     ],
   };
   D3.amb = 0.24;
-  D3.l[2] = L('Bench special', '#ffd9a3', 0.7, 28, 70, 210, 80, 40, 4);
-  D3.l[3] = L('Dusk from behind', '#e79a86', 1.1, 50, -150, 190, -230, 0, 0);
+  D3.l[2] = makeLight('Bench special', '#ffd9a3', 0.7, 28, 70, 210, 80, 40, 4);
+  D3.l[3] = makeLight('Dusk from behind', '#e79a86', 1.1, 50, -150, 190, -230, 0, 0);
   const out = {
     name: 'The Last Letter',
     stage: [360, 240],
@@ -416,7 +465,7 @@ export function sample() {
       {
         title: 'Act 1, scene 1: The parlor, 1892',
         approved: false,
-        ...mood('Lamplit evening'),
+        ...lightingMood('Lamplit evening'),
         pieces: a,
         text: [
           'INT. HALLORAN PARLOR, 1892. EVENING.',
@@ -434,7 +483,7 @@ export function sample() {
       {
         title: 'Act 1, scene 2: Railway station, night',
         approved: false,
-        ...mood('Moonlit night'),
+        ...lightingMood('Moonlit night'),
         pieces: b,
         text: [
           'A RAILWAY STATION. NIGHT.',
@@ -454,7 +503,7 @@ export function sample() {
       const l = p.src === 'script' && s.text.find(l => l.t === p.why);
       p.line = l ? l.id : 1;
       if (l) {
-        p.word = nouns(l.t).find(n => n.t === p.type)?.w || '';
+        p.word = pieceWords(l.t).find(n => n.t === p.type)?.w || '';
         p.why = '';
       }
     }

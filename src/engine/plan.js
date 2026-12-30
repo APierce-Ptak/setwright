@@ -3,7 +3,7 @@
 // Every text comes from the project, which may hold AI or imported text: all of it is escaped.
 import { esc, feetAndInches } from './units.js';
 import { foot } from './geom.js';
-import { WALL } from './link.js';
+import { WALL_TYPES } from './link.js';
 
 export const SHEET = [17, 11]; // tabloid, landscape
 // Standard US architectural scales, in inches of paper per foot of stage, largest first.
@@ -83,13 +83,13 @@ export function planSheet(s, ctx, page = 1, pages = 1) {
       ? 0
       : p.type === 'rug'
         ? 1
-        : WALL.test(p.type)
+        : WALL_TYPES.test(p.type)
           ? 3
           : 2;
   const list = s.pieces.map((p, i) => ({ p, n: i + 1 })).sort((a, b) => order(a.p) - order(b.p));
   for (const { p, n } of list) {
     const f = foot(p).map(P),
-      cls = WALL.test(p.type)
+      cls = WALL_TYPES.test(p.type)
         ? 'w'
         : p.type === 'platform' || p.type === 'steps'
           ? 'pl'
@@ -130,7 +130,7 @@ export function planSheet(s, ctx, page = 1, pages = 1) {
     rows = s.pieces.map((p, i) => [
       i + 1,
       p.name,
-      `${feetAndInches(p.w)} × ${feetAndInches(WALL.test(p.type) ? p.h : p.d)}${WALL.test(p.type) ? ' high' : ` × ${feetAndInches(p.h)}`}`,
+      `${feetAndInches(p.w)} × ${feetAndInches(WALL_TYPES.test(p.type) ? p.h : p.d)}${WALL_TYPES.test(p.type) ? ' high' : ` × ${feetAndInches(p.h)}`}`,
       p.line ? String(p.line) : '',
     ]);
   const fs = rows.length > 34 ? 0.075 : 0.09,

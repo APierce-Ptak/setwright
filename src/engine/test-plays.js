@@ -1,7 +1,7 @@
 // The three test plays: script lines, answer keys and first drafts. Data only. Never edit the keys
 // or drafts to raise a score (CLAUDE.md).
 
-import { WALL } from './link.js';
+import { WALL_TYPES } from './link.js';
 
 // ---------- test plays: script lines, first draft, and the answer key ----------
 export const near = (a, b, d) => Math.hypot(a.x - b.x, a.z - b.z) <= d,
@@ -285,7 +285,7 @@ export const TESTS = {
         'Garden, not a room: no side walls',
         1,
         '*',
-        (p, f, s) => !s.pieces.some(q => WALL.test(q.type) && Math.abs(q.rot) > 45),
+        (p, f, s) => !s.pieces.some(q => WALL_TYPES.test(q.type) && Math.abs(q.rot) > 45),
         0,
         1,
       ],

@@ -1,9 +1,9 @@
 // The Props tab: hand props, each linked to the script line that calls for it. Props are never
 // built, so they stay off the cut list. The tab's buttons use data-pa (prop action), its fields
 // data-pp (prop property), and a prop in any list data-prop (its id).
-import { has, rx, cap, at } from '../engine/link.js';
+import { hasWord, wordPattern, capitalize, findWord } from '../engine/link.js';
 import { propBroken, findProps, propsCsv, propWords, PROP_VOC } from '../engine/props.js';
-import { ids } from '../engine/sample.js';
+import { pieceIds } from '../engine/sample.js';
 import { esc } from '../engine/units.js';
 import { byId, scrollPanelToTop, showDialog } from './dom.js';
 import { fileName, saveOrDownload } from './files.js';
@@ -134,7 +134,7 @@ const PROP_ACTIONS = {
   find(scene) {
     const found = findProps(scene.text, sceneProps(scene));
     for (const prop of found) {
-      prop.id = ids.next++;
+      prop.id = pieceIds.next++;
       sceneProps(scene).push(prop);
     }
     commitKeepingApproval(
@@ -146,7 +146,7 @@ const PROP_ACTIONS = {
 
   add(scene) {
     const prop = {
-      id: ids.next++,
+      id: pieceIds.next++,
       name: 'New prop',
       line: 0,
       word: '',
@@ -167,7 +167,7 @@ const PROP_ACTIONS = {
 
   // Removing a prop the script still names asks first. The script itself never changes here.
   async del(scene, prop) {
-    const stillNamed = prop.word && scene.text.some(line => has(line.t, prop.word));
+    const stillNamed = prop.word && scene.text.some(line => hasWord(line.t, prop.word));
     if (stillNamed) {
       const answer = await showDialog(
         'The script still mentions this',
@@ -206,9 +206,9 @@ byId('panel').addEventListener('change', async e => {
     key === 'name' &&
     value &&
     prop.word &&
-    !has(value, prop.word) &&
+    !hasWord(value, prop.word) &&
     line &&
-    has(line.t, prop.word)
+    hasWord(line.t, prop.word)
   )
     if ((await offerScriptRename(prop, line, value)) === 'cancel') return draw();
   const limit = MAX_LENGTH[key] ?? MAX_LENGTH_OTHER;
@@ -229,7 +229,7 @@ function linkToLine(scene, prop, lineId) {
 
 // Set the script word by hand. It must be in the linked line.
 function setScriptWord(prop, line, word) {
-  if (word && !has(line?.t || '', word)) {
+  if (word && !hasWord(line?.t || '', word)) {
     app.message = `“${word}” is not in that line.`;
     return draw();
   }
@@ -244,9 +244,9 @@ function setScriptWord(prop, line, word) {
 async function offerScriptRename(prop, line, newName) {
   const word = newName.toLowerCase();
   const keepCase = (match, before, old) =>
-    before + (old[0] === old[0].toUpperCase() ? cap(word) : word);
+    before + (old[0] === old[0].toUpperCase() ? capitalize(word) : word);
   const proposed = fixArticle(
-    line.t.replace(new RegExp(rx(prop.word).source, 'iu'), keepCase),
+    line.t.replace(new RegExp(wordPattern(prop.word).source, 'iu'), keepCase),
     word,
   );
   const choice = await showDialog(
@@ -264,7 +264,7 @@ async function offerScriptRename(prop, line, newName) {
     const edited = byId('pln').value.trim().slice(0, MAX_LINE_LENGTH);
     if (edited) {
       line.t = edited;
-      prop.word = has(edited, word) ? edited.substr(at(edited, word), word.length) : '';
+      prop.word = hasWord(edited, word) ? edited.substr(findWord(edited, word), word.length) : '';
       prop.src = prop.word ? 'script' : 'idea';
     }
   }

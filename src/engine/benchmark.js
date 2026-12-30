@@ -1,5 +1,5 @@
 // The benchmark: the scorer, plus the test plays (test-plays.js) passed through for callers.
-import { has, WALL } from './link.js';
+import { hasWord, WALL_TYPES } from './link.js';
 import { ingest } from './project.js';
 import { foot, hit } from './geom.js';
 import { clashes, blocked, offStage } from './check.js';
@@ -35,7 +35,7 @@ export function score(s, stage = [360, 240]) {
   // (check.js).
   const solid = s.pieces.filter(
     p =>
-      !WALL.test(p.type) &&
+      !WALL_TYPES.test(p.type) &&
       !['rug', 'platform', 'picture', 'lamp', 'tree', 'steps'].includes(p.type),
   );
   const clash = clashes(s).map(([a, b]) => a.name + ' and ' + b.name),
@@ -66,5 +66,6 @@ export function score(s, stage = [360, 240]) {
     all: Math.round((Object.values(g).reduce((t, [a, b]) => t + a / b, 0) / 4) * 100),
   };
 }
-export const broken2 = (p, s) => p.off || !has(s.text.find(l => l.id === p.line)?.t || '', p.word);
+export const broken2 = (p, s) =>
+  p.off || !hasWord(s.text.find(l => l.id === p.line)?.t || '', p.word);
 export const RATE = ['Layout', 'Entrances', 'Light and mood', 'Period look', 'Main focus'];

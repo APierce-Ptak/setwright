@@ -10,10 +10,10 @@
 import { RATE, testScene } from '../engine/benchmark.js';
 import { TESTS } from '../engine/test-plays.js';
 import { pack, csv } from '../engine/exchange.js';
-import { has, swap, nouns } from '../engine/link.js';
+import { hasWord, changeType, pieceWords } from '../engine/link.js';
 import { TYPES } from '../engine/parts.js';
 import { clean } from '../engine/project.js';
-import { mood, mk, ids, L, sample } from '../engine/sample.js';
+import { lightingMood, makePiece, pieceIds, makeLight, sample } from '../engine/sample.js';
 import { buildOnce, shiftCsv } from '../engine/shift.js';
 import { validColor, parseFeetAndInches, clamp, feetAndInches } from '../engine/units.js';
 import { scrollPanelToTop, byId } from './dom.js';
@@ -192,7 +192,7 @@ const FIELD_CHANGES = {
   // Start the scene's lights from a named look.
   mood(input, scene) {
     if (!input.value) return;
-    Object.assign(scene, mood(input.value));
+    Object.assign(scene, lightingMood(input.value));
     app.lightIndex = 0;
     commitKeepingApproval();
   },
@@ -211,9 +211,9 @@ const FIELD_CHANGES = {
   chg(input, scene) {
     const piece = selectedPiece();
     const type = input.value;
-    if (piece.word && scene.text.some(line => has(line.t, piece.word)))
+    if (piece.word && scene.text.some(line => hasWord(line.t, piece.word)))
       return askScript(piece, type);
-    swap(piece, type);
+    changeType(piece, type);
     piece.name = TYPES[type][0];
     commitChange();
   },
@@ -223,7 +223,7 @@ const FIELD_CHANGES = {
     const piece = selectedPiece();
     piece.line = +input.value;
     piece.off = false;
-    piece.word = nouns(scriptLineOf(piece)?.t || '').find(n => n.t === piece.type)?.w || '';
+    piece.word = pieceWords(scriptLineOf(piece)?.t || '').find(n => n.t === piece.type)?.w || '';
     piece.src = piece.word ? 'script' : 'idea';
     commitChange();
   },
@@ -232,7 +232,7 @@ const FIELD_CHANGES = {
   lw(input) {
     const piece = selectedPiece();
     const word = input.value.trim();
-    if (word && !has(scriptLineOf(piece)?.t || '', word)) {
+    if (word && !hasWord(scriptLineOf(piece)?.t || '', word)) {
       app.message = `“${word}” is not in that line.`;
       return draw();
     }
@@ -246,7 +246,7 @@ const FIELD_CHANGES = {
   addp(input, scene) {
     const type = input.value;
     if (!type) return;
-    const piece = mk(type, TYPES[type][0], 0, 30, 0, ...NEW_PIECE_PAINT, 'idea', '');
+    const piece = makePiece(type, TYPES[type][0], 0, 30, 0, ...NEW_PIECE_PAINT, 'idea', '');
     scene.pieces.push(piece);
     app.selectedPieceId = piece.id;
     commitChange();
@@ -413,7 +413,7 @@ const PANEL_ACTIONS = {
   copy(scene, piece) {
     const copy = {
       ...piece,
-      id: ids.next++,
+      id: pieceIds.next++,
       name: (piece.name + ' copy').slice(0, 60),
       x: piece.x + COPY_OFFSET,
       z: piece.z + COPY_OFFSET,
@@ -425,7 +425,8 @@ const PANEL_ACTIONS = {
 
   // Removing a piece the script names asks about the script first.
   del(scene, piece) {
-    if (piece.word && scene.text.some(line => has(line.t, piece.word))) return askScript(piece, '');
+    if (piece.word && scene.text.some(line => hasWord(line.t, piece.word)))
+      return askScript(piece, '');
     scene.pieces = scene.pieces.filter(p => p !== piece);
     app.selectedPieceId = 0;
     commitChange();
@@ -435,7 +436,7 @@ const PANEL_ACTIONS = {
   // ----- lights (Lights tab). Lighting keeps the scene's build approval. -----
 
   addl(scene) {
-    scene.l.push(L('Light ' + (scene.l.length + 1), '#ffffff', 0.7, 35, 0, 210, 180, 0, 0));
+    scene.l.push(makeLight('Light ' + (scene.l.length + 1), '#ffffff', 0.7, 35, 0, 210, 180, 0, 0));
     app.lightIndex = scene.l.length - 1;
     commitKeepingApproval();
   },

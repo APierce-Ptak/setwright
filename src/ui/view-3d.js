@@ -3,7 +3,7 @@
 // pointer. Sizes come from parts(piece), the single source of truth; nothing here is a copy.
 import { V } from '../engine/exchange.js';
 import { parts } from '../engine/parts.js';
-import { L } from '../engine/sample.js';
+import { makeLight } from '../engine/sample.js';
 import { linearRgb, DEGREE, feetAndInches } from '../engine/units.js';
 import { byId } from './dom.js';
 import { cameraAxes, lookAt, multiplyMatrices, perspective } from './matrix.js';
@@ -24,7 +24,7 @@ const SHADOW_MAP_SIZE = 1536; // pixels, per light
 const FIELD_OF_VIEW = 38 * DEGREE;
 const NARROW_ASPECT = 1.15; // below this width / height, widen the view to keep the stage in it
 const RAW_WOOD = '#cda878';
-const WORK_LIGHT = () => L('w', '#ffffff', 0.5, 80, -120, 260, 260, 0, -30);
+const WORK_LIGHT = () => makeLight('w', '#ffffff', 0.5, 80, -120, 260, 260, 0, -30);
 
 let boxCount = 0;
 let boxData = new Float32Array(0);

@@ -1,6 +1,6 @@
 // The Script tab: the scene's script with its linked words, editing a line, reading a new script
 // with an AI service, and the desktop app's key settings.
-import { has, at } from '../engine/link.js';
+import { hasWord, findWord } from '../engine/link.js';
 import { esc } from '../engine/units.js';
 import { when, each, flag, options } from './html.js';
 import { AI_NAME } from './reading.js';
@@ -43,7 +43,7 @@ function lineEditor(line) {
 // to it but not named in it) listed under it.
 function scriptLine(scene, line) {
   const suggested = scene.pieces.filter(
-    piece => piece.line === line.id && (!piece.word || !has(line.t, piece.word)),
+    piece => piece.line === line.id && (!piece.word || !hasWord(line.t, piece.word)),
   );
   const suggestions = suggested
     .map(piece => `<button class="lk" data-find="${piece.id}">${esc(piece.name)}</button>`)
@@ -61,14 +61,14 @@ function scriptLine(scene, line) {
 // solid underline, props a dotted one (class pr). Links that overlap an earlier one are skipped.
 function linkedWords(scene, line) {
   const text = line.t;
-  const linkedHere = item => item.line === line.id && item.word && has(text, item.word);
+  const linkedHere = item => item.line === line.id && item.word && hasWord(text, item.word);
   const links = [
     ...scene.pieces.filter(linkedHere).map(piece => ({ piece, word: piece.word })),
     ...sceneProps(scene)
       .filter(linkedHere)
       .map(prop => ({ prop, word: prop.word })),
   ]
-    .map(link => ({ ...link, start: at(text, link.word) }))
+    .map(link => ({ ...link, start: findWord(text, link.word) }))
     .sort((a, b) => a.start - b.start);
   let html = '';
   let done = 0;

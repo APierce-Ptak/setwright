@@ -5,7 +5,7 @@
 // view.
 // It is a guide, like Setplot's: flat stage, fixed eye height, a simple raked house, no balcony, no
 // heads in front.
-import { WALL } from './link.js';
+import { WALL_TYPES } from './link.js';
 import { foot, hit } from './geom.js';
 import { solids } from './exchange.js';
 import { DEGREE } from './units.js';
@@ -13,7 +13,8 @@ import { DEGREE } from './units.js';
 // Pieces that take up floor space. Rugs, platforms, steps and trees are meant to be stood on, sat
 // on or under.
 const SOLID = p =>
-  !WALL.test(p.type) && !['rug', 'platform', 'picture', 'lamp', 'tree', 'steps'].includes(p.type);
+  !WALL_TYPES.test(p.type) &&
+  !['rug', 'platform', 'picture', 'lamp', 'tree', 'steps'].includes(p.type);
 export const ENTRANCE = p => p.type === 'door' || p.type === 'arch';
 
 export const clashes = s => {
@@ -134,7 +135,7 @@ export function sightlines(s, stage) {
   const targets = s.pieces.filter(
     p =>
       ENTRANCE(p) ||
-      (p.word && !WALL.test(p.type) && !['rug', 'picture', 'platform'].includes(p.type)),
+      (p.word && !WALL_TYPES.test(p.type) && !['rug', 'picture', 'platform'].includes(p.type)),
   );
   return targets.map(p => {
     const by = new Map(),

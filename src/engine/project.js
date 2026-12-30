@@ -1,8 +1,8 @@
 // The project model. Every project, saved, opened or written by AI, passes through clean().
 import { clamp, numberOr, validColor } from './units.js';
 import { TYPES } from './parts.js';
-import { has } from './link.js';
-import { MOOD, mood } from './sample.js';
+import { hasWord } from './link.js';
+import { LIGHTING_MOODS, lightingMood } from './sample.js';
 import { TESTS } from './test-plays.js';
 import { cleanProps } from './props.js';
 export function clean(j) {
@@ -19,7 +19,7 @@ export function clean(j) {
       Object.entries(j.prices || {}).map(([k, v]) => [k, Math.max(0, numberOr(v, 0))]),
     ),
     scenes: j.scenes.slice(0, 40).map((s, n) => {
-      const m = mood(MOOD[s.mood] ? s.mood : 'Harsh daylight');
+      const m = lightingMood(LIGHTING_MOODS[s.mood] ? s.mood : 'Harsh daylight');
       return {
         title: String(s.title || 'Scene ' + (n + 1)).slice(0, 120),
         approved: !!s.approved,
@@ -84,7 +84,7 @@ export const ingest = (j, rows) => {
       if (!p || typeof p !== 'object') continue;
       const l = s.text.find(l => l.id === +p.line);
       p.line = l ? l.id : a;
-      p.word = l && has(l.t, String(p.word || '')) ? String(p.word) : '';
+      p.word = l && hasWord(l.t, String(p.word || '')) ? String(p.word) : '';
       p.src = p.word ? 'script' : 'idea';
     }
   }

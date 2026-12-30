@@ -2,7 +2,7 @@
 // Props are not built, so they have no parts and no place in the cut list. Set pieces come from VOC
 // (link.js);
 // a word that names a set piece is never also found as a prop.
-import { VOC, at, has, cap, nouns } from './link.js';
+import { SCRIPT_WORDS, findWord, hasWord, capitalize, pieceWords } from './link.js';
 
 // Words the tool recognizes as props. Each group is one prop name, then the words that mean it.
 const GROUPS = {
@@ -61,16 +61,16 @@ export const PROP_VOC = {};
 for (const [name, ws] of Object.entries(GROUPS))
   for (const w of ws.split(' ')) {
     const k = w.replace('_', ' ');
-    if (!VOC[k]) PROP_VOC[k] = name;
+    if (!SCRIPT_WORDS[k]) PROP_VOC[k] = name;
   }
 
 // Props named in one line of text: longest word wins, so "christmas tree" is not also a "tree",
 // and a word inside a longer set piece's name ("basket chairs", "book-case") is left to the set.
 export function propWords(t) {
   const over = (a, b) => a.i < b.i + b.w.length && b.i < a.i + a.w.length,
-    pieces = nouns(t);
+    pieces = pieceWords(t);
   const hits = Object.keys(PROP_VOC)
-    .map(w => ({ w, i: at(t, w), name: PROP_VOC[w] }))
+    .map(w => ({ w, i: findWord(t, w), name: PROP_VOC[w] }))
     .filter(q => q.i >= 0 && !pieces.some(p => over(p, q) && p.w.length >= q.w.length));
   const best = hits
     .filter(
@@ -97,7 +97,7 @@ export function findProps(text, have = []) {
   for (const l of text)
     for (const q of propWords(l.t)) {
       const word = l.t.substr(q.i, q.w.length),
-        name = cap(q.name),
+        name = capitalize(q.name),
         known = have.concat(out).find(p => key(p.name) === key(name));
       if (known) {
         if (known.line !== l.id && out.includes(known) && !known.also.includes(l.id))
@@ -133,7 +133,7 @@ export const speaker = t => {
 
 // A prop whose word no longer appears in its line.
 export const propBroken = (p, text) =>
-  !!p.word && (p.off || !has(text.find(l => l.id === p.line)?.t || '', p.word));
+  !!p.word && (p.off || !hasWord(text.find(l => l.id === p.line)?.t || '', p.word));
 
 // Bound and tidy props from any source (saved file, AI answer). Ids come from next().
 export const cleanProps = (list, next) =>

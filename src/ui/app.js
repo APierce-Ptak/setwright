@@ -2,7 +2,7 @@
 // last project, and draws the first screen. Each part's own file says what it does.
 import { clamp, numberOr, feetAndInches, parseFeetAndInches } from '../engine/units.js';
 import { parts, TYPES } from '../engine/parts.js';
-import { nouns } from '../engine/link.js';
+import { pieceWords } from '../engine/link.js';
 import { clean } from '../engine/project.js';
 import { score } from '../engine/benchmark.js';
 import { TESTS } from '../engine/test-plays.js';
@@ -154,7 +154,7 @@ function exposeEngineForConsole() {
     parts,
     TYPES,
     TESTS,
-    nouns,
+    nouns: pieceWords,
     view: app.camera,
     pack: s => pack(s, exportContext()),
     scriptText,

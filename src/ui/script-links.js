@@ -1,7 +1,16 @@
 // The two-way link between script words and the set. Script edits are carried to the pieces and
 // props they name. Set edits are carried to the script only after asking, and the person sees and
 // can edit every changed line first (CLAUDE.md: changing the script from the set always asks).
-import { has, at, nouns, become, cap, swap, rx, VOC } from '../engine/link.js';
+import {
+  hasWord,
+  findWord,
+  pieceWords,
+  linkToWord,
+  capitalize,
+  changeType,
+  wordPattern,
+  SCRIPT_WORDS,
+} from '../engine/link.js';
 import { TYPES } from '../engine/parts.js';
 import { propWords } from '../engine/props.js';
 import { esc } from '../engine/units.js';
@@ -31,17 +40,17 @@ export function editLine(line, newText) {
   const takenWords = new Set();
   for (const word of new Set(linked.map(piece => piece.word))) {
     const group = linked.filter(piece => piece.word === word);
-    if (has(text, word)) {
+    if (hasWord(text, word)) {
       group.forEach(piece => (piece.off = false));
       continue;
     }
-    const replacement = nearestNewWord(nouns(text), oldText, word, takenWords);
+    const replacement = nearestNewWord(pieceWords(text), oldText, word, takenWords);
     if (!replacement) {
       lost.push(...group);
       continue;
     }
     takenWords.add(replacement.w);
-    group.forEach(piece => become(piece, replacement.w, replacement.t));
+    group.forEach(piece => linkToWord(piece, replacement.w, replacement.t));
     messages.push(followedMessage(scene, word, replacement.w));
     app.selectedPieceId = group[0].id;
   }
@@ -60,14 +69,14 @@ function deleteLine(scene, line, linked) {
 // Of the words in the new text (from nouns() or propWords()), the one nearest to where the old
 // word was, skipping words the old text already had and words already taken.
 function nearestNewWord(candidates, oldText, oldWord, taken = new Set()) {
-  const oldAt = at(oldText, oldWord);
+  const oldAt = findWord(oldText, oldWord);
   return candidates
-    .filter(c => !has(oldText, c.w) && !taken.has(c.w))
+    .filter(c => !hasWord(oldText, c.w) && !taken.has(c.w))
     .sort((a, b) => Math.abs(a.i - oldAt) - Math.abs(b.i - oldAt))[0];
 }
 
 function followedMessage(scene, oldWord, newWord) {
-  const others = scene.text.filter(l => has(l.t, oldWord)).length;
+  const others = scene.text.filter(l => hasWord(l.t, oldWord)).length;
   const stillSay =
     others > 1 ? `${others} other lines still say` : others ? '1 other line still says' : '';
   return (
@@ -82,7 +91,7 @@ export const fixArticle = (text, word) =>
     new RegExp('\\b(an?) (?=' + word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b)', 'gi'),
     (match, article) => {
       const right = /^[aeiou]/i.test(word) ? 'an' : 'a';
-      return (article[0] === 'A' ? cap(right) : right) + ' ';
+      return (article[0] === 'A' ? capitalize(right) : right) + ' ';
     },
   );
 
@@ -97,7 +106,7 @@ function propsAfterEdit(scene, line, oldText, text) {
       messages.push(`The line for the prop ${prop.name} was deleted. It is now unlinked.`);
       continue;
     }
-    if (!prop.word || has(text, prop.word)) {
+    if (!prop.word || hasWord(text, prop.word)) {
       prop.off = false;
       continue;
     }
@@ -110,7 +119,7 @@ function propsAfterEdit(scene, line, oldText, text) {
       continue;
     }
     const word = text.substr(replacement.i, replacement.w.length);
-    const name = cap(word.toLowerCase());
+    const name = capitalize(word.toLowerCase());
     messages.push(`The script now says “${word}”, so the prop ${prop.name} is now ${name}.`);
     prop.word = word;
     prop.name = name;
@@ -146,7 +155,7 @@ async function askAboutLostPieces(pieces, lineDeleted) {
   } else if (choice === 'chg') {
     const type = byId('lostT').value;
     for (const piece of pieces) {
-      swap(piece, type);
+      changeType(piece, type);
       piece.name = TYPES[type][0];
       piece.word = '';
       piece.off = false;
@@ -173,8 +182,8 @@ export async function askScript(piece, newType) {
   const scene = currentScene();
   const word = piece.word;
   const removing = !newType;
-  const newWord = removing ? '' : Object.keys(VOC).find(w => VOC[w] === newType);
-  const lines = scene.text.filter(line => has(line.t, word));
+  const newWord = removing ? '' : Object.keys(SCRIPT_WORDS).find(w => SCRIPT_WORDS[w] === newType);
+  const lines = scene.text.filter(line => hasWord(line.t, word));
   const alsoLinked = scene.pieces.filter(
     other => other !== piece && other.word === word && lines.some(l => l.id === other.line),
   );
@@ -203,7 +212,7 @@ export async function askScript(piece, newType) {
     // Set only: the script stays as it was, even if a line was edited in the dialog.
     if (choice === 'set') return commitChange('Piece removed. The script is unchanged.');
   } else if (choice === 'set') {
-    swap(piece, newType);
+    changeType(piece, newType);
     piece.name = TYPES[newType][0];
     piece.off = true;
     const flagged = `Set changed. The script still says “${word}”, so this piece is flagged.`;
@@ -244,10 +253,10 @@ function renameInLine(text, oldWord, newWord) {
     found === found.toUpperCase()
       ? newWord.toUpperCase()
       : found[0] === found[0].toUpperCase()
-        ? cap(newWord)
+        ? capitalize(newWord)
         : newWord;
   const renamed = text.replace(
-    new RegExp(rx(oldWord).source, 'giu'),
+    new RegExp(wordPattern(oldWord).source, 'giu'),
     (match, before, found) => before + sameCase(found),
   );
   return fixArticle(renamed, newWord);
@@ -268,12 +277,12 @@ function saveEditedLines(lines) {
 // word, and unlinked from the word otherwise.
 function followNewType(linkedPiece, changedPiece, newType, oldWord, newWord) {
   const text = scriptLineOf(linkedPiece)?.t || '';
-  const word = has(text, newWord) ? newWord : nouns(text).find(n => n.t === newType)?.w;
-  if (word) return become(linkedPiece, word, newType);
+  const word = hasWord(text, newWord) ? newWord : pieceWords(text).find(n => n.t === newType)?.w;
+  if (word) return linkToWord(linkedPiece, word, newType);
   if (linkedPiece !== changedPiece) return;
-  swap(linkedPiece, newType);
+  changeType(linkedPiece, newType);
   linkedPiece.name = TYPES[newType][0];
-  if (has(text, oldWord)) linkedPiece.off = true;
+  if (hasWord(text, oldWord)) linkedPiece.off = true;
   else {
     linkedPiece.word = '';
     linkedPiece.off = false;

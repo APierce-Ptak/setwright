@@ -1,8 +1,9 @@
-// Links between script words and set pieces.
+// Links between script words and set pieces: which words name which piece types, finding them
+// in a line, and a piece following a new word. No DOM.
 import { clamp } from './units.js';
 import { TYPES } from './parts.js';
-// ---------- script links: words the tool recognises, and the piece each one means ----------
-export const VOC = {};
+// Script word to piece type. An underscore in a word stands for a space.
+export const SCRIPT_WORDS = {};
 for (const [t, w] of Object.entries({
   bush: 'bushes bush shrubs shrub shrubbery hedges hedge thicket',
   tree: 'tree trees willow treetop yew yew-tree',
@@ -36,55 +37,73 @@ for (const [t, w] of Object.entries({
   bed: 'bed cot',
   flat: 'wall walls',
 }))
-  for (const x of w.split(' ')) VOC[x.replace('_', ' ')] = t;
-export const rx = w =>
+  for (const x of w.split(' ')) SCRIPT_WORDS[x.replace('_', ' ')] = t;
+// A pattern for word as a whole word, in any case: "chair" matches "Chair," but not "armchair".
+// Group 1 is what comes before the word; group 2 is the word as written.
+export const wordPattern = word =>
   new RegExp(
-    '(^|[^\\p{L}\\p{N}])(' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')(?![\\p{L}\\p{N}])',
+    '(^|[^\\p{L}\\p{N}])(' + word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')(?![\\p{L}\\p{N}])',
     'iu',
   );
-export const at = (t, w) => {
-    const m = w && rx(w).exec(t);
-    return m ? m.index + m[1].length : -1;
-  },
-  has = (t, w) => at(t, w) >= 0;
-export const nouns = t =>
-  Object.keys(VOC)
-    .map(w => ({ w, i: at(t, w), t: VOC[w] }))
-    .filter(q => q.i >= 0)
-    .filter(
-      (q, _, a) =>
-        !a.some(
-          b =>
-            b !== q &&
-            b.w.length > q.w.length &&
-            b.i <= q.i &&
-            b.i + b.w.length >= q.i + q.w.length,
-        ),
-    );
-export const cap = w => w[0].toUpperCase() + w.slice(1),
-  NAT = {
-    roses: ['#47663a', '#c8506a'],
-    bush: ['#4d6b3a', '#33492a'],
-    tree: ['#55733a', '#5a4330'],
-    fence: ['#e8e4da', '#e8e4da'],
-  },
-  WALL = /^(flat|door|window|arch)$/;
-export function swap(p, type) {
-  if (p.type === type) return;
-  const v = TYPES[type][1];
-  if (NAT[type]) [p.c1, p.c2] = NAT[type];
-  else if (NAT[p.type]) [p.c1, p.c2] = ['#6e4526', '#4a2f1c'];
-  if (!(WALL.test(p.type) && WALL.test(type))) [p.w, p.h, p.d] = v;
-  p.w = clamp(p.w, TYPES[type][2][0], TYPES[type][3][0]);
-  p.h = clamp(p.h, TYPES[type][2][1], TYPES[type][3][1]);
-  p.type = type;
-  p.detail = 'plain';
+
+// Where word starts in text as a whole word, or -1.
+export const findWord = (text, word) => {
+  const match = word && wordPattern(word).exec(text);
+  return match ? match.index + match[1].length : -1;
+};
+export const hasWord = (text, word) => findWord(text, word) >= 0;
+
+// The words in text that name a piece: [{ w: the word, i: where it starts, t: the piece type }].
+// The longest match wins: "rocking-chair" is a rocker, not a chair.
+export const pieceWords = text => {
+  const found = Object.keys(SCRIPT_WORDS)
+    .map(word => ({ w: word, i: findWord(text, word), t: SCRIPT_WORDS[word] }))
+    .filter(hit => hit.i >= 0);
+  const insideLonger = (hit, other) =>
+    other !== hit &&
+    other.w.length > hit.w.length &&
+    other.i <= hit.i &&
+    other.i + other.w.length >= hit.i + hit.w.length;
+  return found.filter(hit => !found.some(other => insideLonger(hit, other)));
+};
+
+export const capitalize = word => word[0].toUpperCase() + word.slice(1);
+
+// Plants and fences get their own colors [main, trim] when a piece becomes one.
+export const NATURAL_COLORS = {
+  roses: ['#47663a', '#c8506a'],
+  bush: ['#4d6b3a', '#33492a'],
+  tree: ['#55733a', '#5a4330'],
+  fence: ['#e8e4da', '#e8e4da'],
+};
+const WOOD_COLORS = ['#6e4526', '#4a2f1c']; // for a plant that becomes furniture
+// Pieces drawn as walls. Changing one into another keeps the wall's size.
+export const WALL_TYPES = /^(flat|door|window|arch)$/;
+
+// Change a piece's type, keeping it where it is. It takes the new type's default size (unless both
+// are walls), kept within the type's limits, and plant colors where they apply.
+export function changeType(piece, type) {
+  if (piece.type === type) return;
+  const [, defaultSize, smallest, largest] = TYPES[type];
+  if (NATURAL_COLORS[type]) [piece.c1, piece.c2] = NATURAL_COLORS[type];
+  else if (NATURAL_COLORS[piece.type]) [piece.c1, piece.c2] = WOOD_COLORS;
+  if (!(WALL_TYPES.test(piece.type) && WALL_TYPES.test(type)))
+    [piece.w, piece.h, piece.d] = defaultSize;
+  piece.w = clamp(piece.w, smallest[0], largest[0]);
+  piece.h = clamp(piece.h, smallest[1], largest[1]);
+  piece.type = type;
+  piece.detail = 'plain';
 }
-export function become(p, w, type) {
-  swap(p, type);
-  p.name =
-    p.word && has(p.name, p.word) ? cap(p.name.replace(rx(p.word), (m, a) => a + w)) : cap(w);
-  p.word = w;
-  p.off = false;
-  p.src = 'script';
+
+// The script now names the piece with word, a word for type: the piece becomes that thing. Its
+// name follows ("Garden bushes" becomes "Garden tree"), or becomes the word.
+export function linkToWord(piece, word, type) {
+  changeType(piece, type);
+  piece.name =
+    piece.word && hasWord(piece.name, piece.word)
+      ? capitalize(piece.name.replace(wordPattern(piece.word), (match, before) => before + word))
+      : capitalize(word);
+  piece.word = word;
+  piece.off = false;
+  piece.src = 'script';
 }

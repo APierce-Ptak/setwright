@@ -1,6 +1,6 @@
 // The Lights tab: a starting look, the room glow, the scene's lights, and the selected light's
 // color, brightness, beam, position and aim.
-import { MOOD } from '../engine/sample.js';
+import { LIGHTING_MOODS } from '../engine/sample.js';
 import { esc, feetAndInches } from '../engine/units.js';
 import { each, flag, options, percent } from './html.js';
 import { app, currentScene } from './state.js';
@@ -27,7 +27,7 @@ export function lightsPanel() {
       data-l="${key}" min="${min}" max="${max}" step="${step}" value="${light[key]}"></label>`;
   return `<h2>Lights</h2>
   <label>Start from a look<select id="mood"><option value="">Choose a look</option>${options(
-    Object.keys(MOOD),
+    Object.keys(LIGHTING_MOODS),
   )}</select></label>
   <label>Room glow <span>${percent(scene.amb)}</span><input type="range" id="amb" min="0" max="1"
     step=".02" value="${scene.amb}"></label>

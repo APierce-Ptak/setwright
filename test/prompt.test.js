@@ -2,14 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { draftPrompt, draftSchema, splitScript } from '../src/engine/prompt.js';
 import { TYPES } from '../src/engine/parts.js';
-import { MOOD } from '../src/engine/sample.js';
+import { LIGHTING_MOODS } from '../src/engine/sample.js';
 
 test('the answer schema lists every piece type and mood, and every object is closed with all keys required', () => {
   const s = draftSchema(),
     scene = s.properties.scenes.items,
     piece = scene.properties.pieces.items;
   assert.deepEqual(piece.properties.type.enum, Object.keys(TYPES));
-  assert.deepEqual(scene.properties.mood.enum, Object.keys(MOOD));
+  assert.deepEqual(scene.properties.mood.enum, Object.keys(LIGHTING_MOODS));
   for (const o of [s, scene, piece]) {
     assert.equal(o.additionalProperties, false);
     assert.deepEqual(o.required, Object.keys(o.properties));
