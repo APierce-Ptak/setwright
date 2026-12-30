@@ -62,3 +62,11 @@ test('production package builds for every scene', async () => {
       (await productionPackage(s, { stage: P.stage, prices: {} }).arrayBuffer()).byteLength > 1e5,
     );
 });
+
+test('build-list CSV: a cell starting with a tab or line break cannot run as a formula', async () => {
+  const { buildCsv } = await import('../src/engine/exchange.js');
+  const { makePiece } = await import('../src/engine/sample.js');
+  const rug = makePiece('rug', '\t=HYPERLINK("x")', 0, 0, 0, '#808080', '#404040', 'idea', '');
+  const csv = buildCsv([{ title: 'Scene', pieces: [rug] }], {});
+  assert.ok(csv.includes(`"'\t=HYPERLINK(""x"")"`), csv);
+});

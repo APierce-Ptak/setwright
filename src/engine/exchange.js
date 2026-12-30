@@ -1,7 +1,7 @@
 // Files other tools can open, bundled as the production package. Add a format by writing one
 // function and adding one entry to PACKAGE_FILES. context = { stage: [width, depth] in inches,
 // prices, name }. No DOM.
-import { linearRgb } from './units.js';
+import { csvCell, linearRgb } from './units.js';
 import { MATERIALS, materialName } from './parts.js';
 import { WALL_TYPES } from './link.js';
 import { takeoff } from './takeoff.js';
@@ -13,12 +13,6 @@ import { ascii, dxf, dxfNumber, dxfPolyline, dxfText } from './dxf.js';
 import { zip } from './zip.js';
 export function buildCsv(scenes, prices) {
   const t = takeoff(scenes, prices),
-    q = v =>
-      '"' +
-      String(v)
-        .replace(/"/g, '""')
-        .replace(/^[=+@-]/, "'$&") +
-      '"',
     rows = [
       ['To buy', 'Quantity', 'Each', 'Total'],
       ...t.items.map(i => [i.n, i.q, i.p.toFixed(2), (i.q * i.p).toFixed(2)]),
@@ -35,7 +29,7 @@ export function buildCsv(scenes, prices) {
         c.size[1]?.toFixed(3) ?? '',
       ]),
     ];
-  return rows.map(r => r.map(q).join(',')).join('\n');
+  return rows.map(r => r.map(csvCell).join(',')).join('\n');
 }
 // The DXF layer a piece type is drawn on.
 export const LAYER = type =>
