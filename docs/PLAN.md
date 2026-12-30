@@ -1,0 +1,19 @@
+# Plan
+
+## Decided
+
+- Windows first, then Mac.
+- Desktop shell: Electron, because it runs the same browser engine on Windows and Mac. Tauri uses a different one on each.
+- Internet is needed only while Claude or ChatGPT reads a script. Everything after that works offline.
+- Test plays: A Doll's House (lots of set detail), The Importance of Being Earnest (some), Macbeth (very little).
+
+## Not started
+
+1. Electron app: windows, open and save, Windows installer, then Mac.
+2. Script reading through Claude or ChatGPT, using API keys kept out of the page.
+3. PDF script import.
+4. Printable shop drawings (PDF).
+5. MVR export for lighting consoles and visualizers.
+6. DXF import, to show a venue's ground plan under the set.
+7. Blind test of the three plays.
+8. Count a set only once when several acts share it.
