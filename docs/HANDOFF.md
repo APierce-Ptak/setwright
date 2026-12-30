@@ -105,7 +105,7 @@ Eight workers were briefed on these and stopped before producing anything.
 1. **Desktop app. Mostly done, December 29.** See "Desktop app status" below. Original brief: Electron with context isolation and sandbox, a custom `app://` scheme because ES modules do not load from file://, strict content security policy, blocked navigation. Open, Save, Save As, atomic saves with a backup, recovery copy, unsaved-changes prompt. Windows NSIS installer first; Mac dmg from the same config. Keys in `safeStorage`, main process only.
 2. **AI layer. Mostly done, December 29.** See "Script reading status" below. Original brief: One `draft({provider, apiKey, relayUrl, prompt, signal})` for Claude and OpenAI, with schema-constrained answers, clear error codes, retry and cancel. Split long scripts at scene headings and keep line numbers. Relay server with license tokens and spending limits.
 3. **Script import.** PDF through pdf.js, joining wrapped lines and dropping page numbers. A strict .fdx reader with no DOM.
-4. **Shop drawings.** 11x17 PDF: scaled ground plan, one build sheet per piece, cut lists, plywood layouts, and a note that structure is not engineered.
+4. **Shop drawings. Ground plans done December 29; build sheets per piece still to do.** 11x17 PDF: scaled ground plan, one build sheet per piece, cut lists, plywood layouts, and a note that structure is not engineered.
 5. **MVR export and import** for lights and scenery. Check whether fixtures need a GDTF file.
 6. **DXF import** to show a venue's plan under the set.
 7. **Shared sets.** Count a room once when several acts use it.
@@ -175,6 +175,12 @@ On the first drafts it finds exactly the known flaws, plus one fair catch: the s
 Tested with unit tests, and end to end in the real app against a local stand-in Claude (`SETSTAGE_AI_BASE_URL`, which developer builds honor only for http://127.0.0.1 and the packaged app ignores). A flawed Macbeth draft came back repaired: "Drafted, and 2 problems fixed automatically." Not tested with a real AI: whether real repairs make good design choices, not just legal ones.
 
 Shape helpers `foot` and `hit` moved to `src/engine/geom.js`, so `exchange.js` no longer imports the benchmark.
+
+## Ground plans (December 29)
+
+`src/engine/plan.js` draws one 11 x 17 sheet per scene as SVG in inches. It uses the largest standard US scale that fits (1/4" = 1'-0" for the default 30 x 20 ft stage), and shows the stage outline, centerline, a 2 ft grid labelled in feet from center, footprints from `foot()` (walls solid, platforms gray with their top height, rugs dashed), numbered tags, a key (size and script line), a scale bar, and a title block saying the drawing is not engineered. `ground-plan.svg` and `props-list.csv` are now in the production package. In the desktop app, the Build tab's "Save ground plans" prints every scene to one PDF. The main process cleans the project, draws the sheets itself, and prints in a hidden window with scripts off.
+
+Not done: door swings, section views, elevations, build sheets per piece, sightline lines on the plan, venue plans underneath (item 6).
 
 ## Props (December 29)
 

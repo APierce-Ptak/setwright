@@ -5,6 +5,8 @@ import{MAT,matName,parts}from'./parts.js';
 import{WALL}from'./link.js';
 import{takeoff}from'./takeoff.js';
 import{foot}from'./geom.js';
+import{planSheet}from'./plan.js';
+import{propsCsv}from'./props.js';
 export const V={sub:(a,b)=>a.map((v,i)=>v-b[i]),dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm:a=>{const l=Math.hypot(...a)||1;return a.map(v=>v/l)}};
 export function csv(scs,prices){const t=takeoff(scs,prices),q=v=>'"'+String(v).replace(/"/g,'""').replace(/^[=+@-]/,"'$&")+'"',rows=[['To buy','Quantity','Each','Total'],...t.items.map(i=>[i.n,i.q,i.p.toFixed(2),(i.q*i.p).toFixed(2)]),['Total','','',t.total.toFixed(2)],[],['Scene','Piece','Part','Material','Quantity','Length in','Width in'],...t.cuts.map(c=>[c.s,c.p,c.n,matName(c.m).replace(/"/g,' in'),c.q,c.size[0].toFixed(3),c.size[1]?.toFixed(3)??''])];return rows.map(r=>r.map(q).join(',')).join('\n')}
 // ---------- exchange with other tools: each format is one entry, so adding one touches nothing else ----------
@@ -26,7 +28,9 @@ export const IO=[
    j.buffers.push({byteLength:off});let js=new TextEncoder().encode(JSON.stringify(j));const pad=new Uint8Array(Math.ceil(js.length/4)*4).fill(32);pad.set(js);const out=new Uint8Array(28+pad.length+off),d=new DataView(out.buffer);d.setUint32(0,0x46546c67,true);d.setUint32(4,2,true);d.setUint32(8,out.length,true);d.setUint32(12,pad.length,true);d.setUint32(16,0x4e4f534a,true);out.set(pad,20);let o=20+pad.length;d.setUint32(o,off,true);d.setUint32(o+4,0x004e4942,true);o+=8;for(const b of bufs){out.set(b,o);o+=b.length}return out}},
  {file:'set-model.obj',who:'Rhino, 3ds Max, Vectorworks',what:'3D model in inches, one object per piece',make(s,ctx){let o='# Set builder, inches, Y up\nmtllib set-model.mtl\n',n=0,last=0;for(const b of solids(s)){if(b.p.id!==last){last=b.p.id;o+='o '+ascii(b.p.name).replace(/\s+/g,'_')+'_'+b.p.id+'\n'}o+='usemtl c'+b.col.slice(1)+'\n';for(const F of FACES){for(const k of F)o+='v '+corner(b,k).map(n4).join(' ')+'\n';o+=`f ${n+1} ${n+2} ${n+3} ${n+4}\n`;n+=4}}return o}},
  {file:'set-model.mtl',who:'',what:'',make:(s,ctx)=>[...new Set(solids(s).map(b=>b.col))].map(c=>`newmtl c${c.slice(1)}\nKd ${[1,3,5].map(i=>(parseInt(c.substr(i,2),16)/255).toFixed(4)).join(' ')}\n`).join('\n')},
+ {file:'ground-plan.svg',who:'Print it, or open in Illustrator or Inkscape',what:'Scaled ground plan on 11 x 17, with a key',make:(s,ctx)=>planSheet(s,ctx)},
  {file:'build-list.csv',who:'Excel, Google Sheets',what:'Materials, prices and cut list',make:(s,ctx)=>'\ufeff'+csv([s],ctx.prices)},
+ {file:'props-list.csv',who:'Props team, stage management',what:'Hand props with script lines and who uses them',make:(s,ctx)=>'\ufeff'+propsCsv([s])},
  {file:'script.txt',who:'Anyone',what:'The scene text with every change made here',make:(s,ctx)=>s.text.map(l=>l.t).join('\r\n\r\n')}];
 export const lineIn=(s,p)=>s.text.find(l=>l.id===p.line);
 export const crcT=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0}),crc=b=>{let c=~0;for(const x of b)c=crcT[(c^x)&255]^(c>>>8);return~c>>>0};

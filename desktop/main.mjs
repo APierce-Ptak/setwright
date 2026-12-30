@@ -9,6 +9,8 @@ import*as keys from'./keys.mjs';
 import*as ai from'./ai.mjs';
 import{repairPrompt,repairSchema,safeScene}from'../src/engine/repair.js';
 import{checkScene}from'../src/engine/check.js';
+import{clean}from'../src/engine/project.js';
+import{planHtml}from'../src/engine/plan.js';
 
 const ORIGIN='app://setstage',DEV=!app.isPackaged,MAC=process.platform==='darwin';
 const TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json','.png':'image/png','.svg':'image/svg+xml'};
@@ -131,6 +133,20 @@ handle('ai:repair',async(provider,scene,stage)=>{
   try{return{ok:true,json:await ai.askJSON({provider,apiKey,prompt:repairPrompt(s,size,problems),schema:repairSchema(),name:'set_repair',signal:ctl.signal,baseURL})}}
   catch(e){return{ok:false,code:ctl.signal.aborted?'canceled':e.code||'failed'}}
   finally{if(reading===ctl)reading=null}
+});
+
+// Ground plans as a PDF, one 11 x 17 sheet per scene. The page sends the project; this process cleans it,
+// draws the sheets itself, and prints them in a hidden window with scripts and network off.
+handle('plan:pdf',async project=>{
+  let p;try{p=clean(project)}catch{return'error'}
+  const r=await dialog.showSaveDialog(win,{defaultPath:join(app.getPath('documents'),safeName(p.name+' ground plans.pdf','Ground plans.pdf')),filters:[{name:'PDF',extensions:['pdf']}]});
+  if(r.canceled||!r.filePath)return'canceled';
+  const w=new BrowserWindow({show:false,width:1632,height:1056,webPreferences:{javascript:false,sandbox:true,contextIsolation:true,nodeIntegration:false,images:false}});
+  try{
+    await w.loadURL('data:text/html;charset=utf-8;base64,'+Buffer.from(planHtml(p)).toString('base64'));
+    const pdf=await w.webContents.printToPDF({pageSize:{width:17,height:11},margins:{marginType:'none'},printBackground:true});
+    await writeAtomic(r.filePath,pdf,{backup:false});return'saved';
+  }finally{w.destroy()}
 });
 
 // ---------- window and menu ----------
