@@ -12,6 +12,8 @@ export const setRedraw = fn => {
   redrawScreen = fn;
 };
 export const draw = () => redrawScreen();
+const MAX_UNDO = 60; // changes kept for undo
+
 // Browser storage keys. Changing one loses what users have stored under the old name.
 export const STORAGE = {
   project: 'setbuilder.v2', // the open project, after every change
@@ -81,16 +83,29 @@ export const saveState = () => {
   platform.desktop?.changed(j, app.nextChangeIsSaved);
   app.nextChangeIsSaved = false;
 };
-export function commitChange(keep, msg = '') {
-  app.message = msg;
-  if (!keep) currentScene().approved = false;
+// Record a change to the project for undo, save it, and redraw. The scene's build approval is
+// cleared, since what gets built may have changed. The message is shown with an Undo button.
+export function commitChange(message = '') {
+  commit(false, message);
+}
+
+// The same, for changes that do not alter what gets built (lights, props, ratings, prices, a fresh
+// draft that is already reviewed): the scene stays approved.
+export function commitKeepingApproval(message = '') {
+  commit(true, message);
+}
+
+function commit(keepApproval, message) {
+  app.message = message;
+  if (!keepApproval) currentScene().approved = false;
   app.history = app.history.slice(0, app.historyIndex + 1);
   app.history.push(JSON.stringify(app.project));
-  if (app.history.length > 60) app.history.shift();
+  if (app.history.length > MAX_UNDO) app.history.shift();
   app.historyIndex = app.history.length - 1;
   saveState();
   draw();
 }
+
 export function goToHistory(n) {
   if (!app.history[n]) return;
   app.message = '';

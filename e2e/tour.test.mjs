@@ -87,6 +87,21 @@ await run(
       parseFt(startX) - parseFt(endX) === 3 || parseFt(startX) <= -150,
       `arrow key moved the piece 3 in (from ${startX} to ${endX})`,
     );
+    // Approval: a light change keeps the scene approved for build; a piece change clears it.
+    const buildHeading = `(document.querySelector('nav [data-t=build]').click(),document.querySelector('#panel h2').textContent)`;
+    await js(tab('build'));
+    if ((await js(buildHeading)) !== 'Approved for build') await js(click('[data-a=ok]'));
+    await wait(50);
+    eq(await js(buildHeading), 'Approved for build', 'the set can be approved');
+    await js(tab('light'));
+    await js(click('[data-g]'));
+    await wait(50);
+    eq(await js(buildHeading), 'Approved for build', 'a light change keeps the approval');
+    await js(tab('set'));
+    await js(click('[data-find]'));
+    await js(click('[data-a=copy]'));
+    await wait(50);
+    eq(await js(buildHeading), 'Draft build list', 'a piece change clears the approval');
     // Screenshot: renders a frame without the selection, then asks where to save (cancelled here).
     answers.save.push(null);
     await js(click('#shot'));

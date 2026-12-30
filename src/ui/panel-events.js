@@ -34,6 +34,7 @@ import {
   platform,
   exportContext,
   STORAGE,
+  commitKeepingApproval,
 } from './state.js';
 import { scene3d } from './view-3d.js';
 
@@ -159,12 +160,12 @@ function setLightField(scene, key, input) {
   const value = key === 'on' ? input.checked : key === 'c' ? input.value : +input.value;
   scene.l[app.lightIndex][key] = value;
   // Lighting is not part of the build, so it keeps the scene's approval.
-  commitChange(scene.approved);
+  commitKeepingApproval();
 }
 
 function setRating(scene, question, rating) {
   scene.rate = RATE.map((_, i) => (i === question ? rating : scene.rate[i] || 0));
-  commitChange(true);
+  commitKeepingApproval();
 }
 
 function setStageSize(dimension, inches) {
@@ -175,13 +176,13 @@ function setStageSize(dimension, inches) {
 
 function setPrice(itemKey, dollars) {
   if (dollars >= 0) app.project.prices[itemKey] = dollars;
-  commitChange(true);
+  commitKeepingApproval();
 }
 
 const FIELD_CHANGES = {
   // Room glow: the slider already moved it; commit when let go.
   amb(input, scene) {
-    commitChange(scene.approved);
+    commitKeepingApproval();
   },
 
   // Start the scene's lights from a named look.
@@ -189,7 +190,7 @@ const FIELD_CHANGES = {
     if (!input.value) return;
     Object.assign(scene, mood(input.value));
     app.lightIndex = 0;
-    commitChange(scene.approved);
+    commitKeepingApproval();
   },
 
   pal(input) {
@@ -264,7 +265,7 @@ byId('panel').addEventListener('click', async e => {
   } else if (data.c) setPieceField('c1', data.c);
   else if (data.g) {
     scene.l[app.lightIndex].c = data.g;
-    commitChange(scene.approved);
+    commitKeepingApproval();
   } else if (data.li) {
     app.lightIndex = +data.li;
     draw();
@@ -313,7 +314,7 @@ const PANEL_ACTIONS = {
     app.sceneIndex = 0;
     app.selectedPieceId = 0;
     app.lightIndex = 0;
-    commitChange(true);
+    commitKeepingApproval();
   },
 
   back() {
@@ -326,7 +327,7 @@ const PANEL_ACTIONS = {
     resetNextId();
     app.sceneIndex = 0;
     app.selectedPieceId = 0;
-    commitChange(true);
+    commitKeepingApproval();
   },
 
   live(scene) {
@@ -432,20 +433,20 @@ const PANEL_ACTIONS = {
   addl(scene) {
     scene.l.push(L('Light ' + (scene.l.length + 1), '#ffffff', 0.7, 35, 0, 210, 180, 0, 0));
     app.lightIndex = scene.l.length - 1;
-    commitChange(scene.approved);
+    commitKeepingApproval();
   },
 
   dell(scene) {
     scene.l.splice(app.lightIndex, 1);
     app.lightIndex = 0;
-    commitChange(scene.approved);
+    commitKeepingApproval();
   },
 
   // ----- the build (Build tab) -----
 
   ok(scene) {
     scene.approved = !scene.approved;
-    commitChange(true);
+    commitKeepingApproval();
   },
 
   csv() {

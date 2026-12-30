@@ -46,14 +46,14 @@ export function editLine(line, newText) {
     app.selectedPieceId = group[0].id;
   }
   messages.push(propsAfterEdit(scene, line, oldText, text));
-  commitChange(false, messages.filter(Boolean).join(' '));
+  commitChange(messages.filter(Boolean).join(' '));
   if (lost.length) askAboutLostPieces(lost, false);
 }
 
 function deleteLine(scene, line, linked) {
   scene.text = scene.text.filter(l => l !== line);
   for (const piece of scene.pieces) if (piece.line === line.id && !piece.word) piece.line = 0;
-  commitChange(false, propsAfterEdit(scene, line, line.t, ''));
+  commitChange(propsAfterEdit(scene, line, line.t, ''));
   if (linked.length) askAboutLostPieces(linked, true);
 }
 
@@ -200,21 +200,18 @@ export async function askScript(piece, newType) {
     scene.pieces = scene.pieces.filter(p => p !== piece);
     app.selectedPieceId = 0;
     // Set only: the script stays as it was, even if a line was edited in the dialog.
-    if (choice === 'set') return commitChange(false, 'Piece removed. The script is unchanged.');
+    if (choice === 'set') return commitChange('Piece removed. The script is unchanged.');
   } else if (choice === 'set') {
     swap(piece, newType);
     piece.name = TYPES[newType][0];
     piece.off = true;
-    return commitChange(
-      false,
-      `Set changed. The script still says “${word}”, so this piece is flagged.`,
-    );
+    return commitChange(`Set changed. The script still says “${word}”, so this piece is flagged.`);
   }
   saveEditedLines(lines);
   if (!removing)
     for (const linked of [piece, ...alsoLinked])
       followNewType(linked, piece, newType, word, newWord);
-  commitChange(false, removing ? 'Piece removed and script saved.' : 'Set and script now match.');
+  commitChange(removing ? 'Piece removed and script saved.' : 'Set and script now match.');
 }
 
 function askScriptBody(piece, newType, word, lines, alsoLinked, proposed) {

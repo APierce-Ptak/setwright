@@ -9,7 +9,14 @@ import { byId, scrollPanelToTop, showDialog } from './dom.js';
 import { fileName, saveOrDownload } from './files.js';
 import { when, each, flag, options } from './html.js';
 import { fixArticle } from './script-links.js';
-import { currentScene, sceneProps, selectedProp, app, draw, commitChange } from './state.js';
+import {
+  currentScene,
+  sceneProps,
+  selectedProp,
+  app,
+  draw,
+  commitKeepingApproval,
+} from './state.js';
 
 // Longest text kept for each field a person types.
 const MAX_LENGTH = { notes: 300, preset: 120 };
@@ -130,8 +137,7 @@ const PROP_ACTIONS = {
       prop.id = ids.next++;
       sceneProps(scene).push(prop);
     }
-    commitChange(
-      true,
+    commitKeepingApproval(
       found.length
         ? `Found ${found.length} prop${found.length > 1 ? 's' : ''} in the script.`
         : 'No new props found in this scene’s script.',
@@ -155,7 +161,7 @@ const PROP_ACTIONS = {
     };
     sceneProps(scene).push(prop);
     app.selectedPropId = prop.id;
-    commitChange(true);
+    commitKeepingApproval();
     scrollPanelToTop();
   },
 
@@ -176,7 +182,7 @@ const PROP_ACTIONS = {
     }
     scene.props = sceneProps(scene).filter(p => p !== prop);
     app.selectedPropId = 0;
-    commitChange(true);
+    commitKeepingApproval();
   },
 
   csv() {
@@ -207,7 +213,7 @@ byId('panel').addEventListener('change', async e => {
     if ((await offerScriptRename(prop, line, value)) === 'cancel') return draw();
   const limit = MAX_LENGTH[key] ?? MAX_LENGTH_OTHER;
   prop[key] = key === 'owned' ? !!value : String(value).slice(0, limit);
-  commitChange(true);
+  commitKeepingApproval();
 });
 
 // Link the prop to another line, and find its word there if the line names it.
@@ -218,7 +224,7 @@ function linkToLine(scene, prop, lineId) {
   prop.word = line ? propWords(line.t).find(w => PROP_VOC[w.w] === name)?.w || '' : '';
   prop.off = false;
   prop.src = prop.word ? 'script' : 'idea';
-  commitChange(true);
+  commitKeepingApproval();
 }
 
 // Set the script word by hand. It must be in the linked line.
@@ -230,7 +236,7 @@ function setScriptWord(prop, line, word) {
   prop.word = word;
   prop.off = false;
   prop.src = word ? 'script' : 'idea';
-  commitChange(true);
+  commitKeepingApproval();
 }
 
 // Renaming a prop away from its script word: offer to change the script too. Always asks first,

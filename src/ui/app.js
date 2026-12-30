@@ -11,13 +11,13 @@ import { pack, scriptText } from '../engine/exchange.js';
 import { byId } from './dom.js';
 import {
   app,
-  commitChange,
   draw,
   exportContext,
   platform,
   resetNextId,
   setRedraw,
   STORAGE,
+  commitKeepingApproval,
 } from './state.js';
 import { checkKey } from './reading.js';
 import { openAny, openText, showMessage } from './files.js';
@@ -120,7 +120,7 @@ function restoreUnsavedWork(json) {
     app.sceneIndex = 0;
     app.selectedPieceId = 0;
     app.scriptStatus = '';
-    commitChange(true, 'Unsaved work restored.');
+    commitKeepingApproval('Unsaved work restored.');
   } catch {
     showMessage('The unsaved work could not be restored.');
   }

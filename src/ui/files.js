@@ -3,7 +3,7 @@
 import { clean } from '../engine/project.js';
 import { scriptText } from '../engine/script.js';
 import { byId } from './dom.js';
-import { platform, app, commitChange, draw, resetNextId, saveState } from './state.js';
+import { platform, app, draw, resetNextId, saveState, commitKeepingApproval } from './state.js';
 import { showPieceTag } from './view-3d.js';
 
 export async function printPdf(kind, what) {
@@ -63,7 +63,7 @@ export async function openText(name, text, fromDesk) {
       await platform.desktop.adopt();
       app.nextChangeIsSaved = true;
     }
-    commitChange(true);
+    commitKeepingApproval();
   } catch {
     app.scriptStatus = 'That file is not a set builder project.';
     draw();

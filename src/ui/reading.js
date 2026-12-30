@@ -6,7 +6,15 @@ import { checkScene } from '../engine/check.js';
 import { ingest, clean } from '../engine/project.js';
 import { draftPrompt } from '../engine/prompt.js';
 import { repairScene } from '../engine/repair.js';
-import { app, platform, draw, commitChange, currentScene, resetNextId, STORAGE } from './state.js';
+import {
+  app,
+  platform,
+  draw,
+  currentScene,
+  resetNextId,
+  STORAGE,
+  commitKeepingApproval,
+} from './state.js';
 
 export let readAbort = null;
 // Stop a script read or repair in progress. The current set is kept.
@@ -74,7 +82,7 @@ export async function readScript(test) {
       app.lightIndex = 0;
       app.scriptStatus = '';
       resetNextId();
-      commitChange(true, 'New draft scored.');
+      commitKeepingApproval('New draft scored.');
     } else {
       const fixed = platform.desktop ? await repairAll(n) : 0;
       app.project = n;
@@ -87,8 +95,7 @@ export async function readScript(test) {
         (t, s) => t + checkScene(s, app.project.stage).filter(c => c.fix).length,
         0,
       );
-      commitChange(
-        true,
+      commitKeepingApproval(
         (fixed
           ? `Drafted, and ${fixed} problem${fixed > 1 ? 's' : ''} fixed automatically. `
           : 'Drafted. ') +
