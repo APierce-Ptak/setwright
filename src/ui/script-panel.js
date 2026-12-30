@@ -11,6 +11,7 @@ const KEY_SAVED_HINT = 'Saved. Paste a new key to replace it.';
 export function scriptPanel() {
   const scene = currentScene();
   return `<h2>${esc(scene.title)}</h2>${when(scene.text.length, scriptText(scene))}
+  ${when(scene.text.length, reviseBox())}
   ${readAnotherScript()}
   <div class="row">${when(platform.fileSaver, '<button data-a="save">Save project file</button>')}
     <button data-a="open">Open project file</button></div>
@@ -29,6 +30,16 @@ function scriptText(scene) {
   <div class="scr">${each(scene.text, line =>
     app.editingLineId === line.id ? lineEditor(line) : scriptLine(scene, line),
   )}</div>`;
+}
+
+// Paste a revised version of this scene; Compare shows what would change before anything does.
+function reviseBox() {
+  return `<details><summary>Revise this scene</summary>
+    <p class="s">Paste the revised scene. Compare shows what changed and how the set follows, and
+      changes nothing until you choose Apply. Undo brings back the current version.</p>
+    <textarea id="revision" aria-label="Revised scene" rows="6"></textarea>
+    <button data-a="revise">Compare with the current script</button>
+  </details>`;
 }
 
 function lineEditor(line) {

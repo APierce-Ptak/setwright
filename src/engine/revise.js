@@ -1,6 +1,7 @@
 // A revised script for a scene: compare it with the current lines, keep what is unchanged, and let
 // the set follow what changed, by the same rules as editing one line (follow.js). Pieces that
-// cannot follow are flagged ("Check script"), not asked about one by one. Works on a copy and
+// cannot follow keep their word, so they show "Check script", and are listed, not asked about one
+// by one. Works on a copy and
 // reports what it did, so the person sees a summary before anything changes. No DOM.
 import { followLineEdit, propsAfterEdit } from './follow.js';
 
@@ -43,7 +44,6 @@ export function reviseScene(original, rows) {
     }
   }
   scene.text = text;
-  for (const piece of lost) piece.off = true;
   const flagged = [...lost].map(piece => piece.name);
   return { scene, report: { counts, messages: messages.filter(Boolean), flagged } };
 }

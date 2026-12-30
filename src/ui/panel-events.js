@@ -15,8 +15,10 @@ import { TYPES } from '../engine/parts.js';
 import { clean } from '../engine/project.js';
 import { lightingMood, makePiece, pieceIds, makeLight, sample } from '../engine/sample.js';
 import { buildOnce, shiftCsv } from '../engine/shift.js';
-import { validColor, parseFeetAndInches, clamp, feetAndInches } from '../engine/units.js';
-import { scrollPanelToTop, byId } from './dom.js';
+import { esc, validColor, parseFeetAndInches, clamp, feetAndInches } from '../engine/units.js';
+import { scrollPanelToTop, byId, showDialog } from './dom.js';
+import { reviseScene } from '../engine/revise.js';
+import { scriptLines } from '../engine/script.js';
 import { openAny, printPdf, saveDesk, saveOrDownload, fileName } from './files.js';
 import { percent } from './html.js';
 import { readScript, stopReading } from './reading.js';
@@ -354,6 +356,38 @@ const PANEL_ACTIONS = {
   cancelEdit() {
     app.editingLineId = 0;
     draw();
+  },
+
+  // Compare a pasted revision with the scene, show a summary, and apply it only if asked.
+  async revise(scene) {
+    const pasted = byId('revision')?.value || '';
+    const rows = scriptLines(pasted);
+    if (!rows.length) return;
+    const { scene: revised, report } = reviseScene(scene, rows);
+    const { kept, changed, added, removed } = report.counts;
+    if (!changed && !added && !removed) {
+      app.message = 'The revision matches the current script.';
+      return draw();
+    }
+    const list = items => items.map(item => `<li>${esc(item)}</li>`).join('');
+    const answer = await showDialog(
+      'Apply this revision?',
+      `<p>${changed} line${changed === 1 ? '' : 's'} changed, ${added} added, ${removed} removed,
+        ${kept} unchanged.</p>${report.messages.length ? `<ul>${list(report.messages)}</ul>` : ''}${
+          report.flagged.length
+            ? `<p>No word to follow, so flagged "Check script": ` +
+              `${esc(report.flagged.join(', '))}.</p>`
+            : ''
+        }`,
+      [
+        ['apply', 'Apply'],
+        ['cancel', 'Cancel'],
+      ],
+    );
+    if (answer !== 'apply') return draw();
+    app.project.scenes[app.sceneIndex] = revised;
+    app.selectedPieceId = 0;
+    commitChange(`Script revised: ${changed} changed, ${added} added, ${removed} removed.`);
   },
 
   saveLine(scene) {

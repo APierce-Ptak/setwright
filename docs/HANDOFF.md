@@ -272,3 +272,7 @@ Decided: the product will be named **Setwright** (rename after these fixes; keep
 ## Props tracking (December 30)
 
 `src/engine/props-tracking.js`: each prop followed from scene to scene by name: who uses it, new or carried from the scene before, where it starts (its preset, or where it was carried from), and whether to strike or reset it after the scene. Saved from the Props tab for the whole show. Not done: props tables by side (SL/SR), and a prop that skips a scene and comes back is treated as new.
+
+## Script revisions (December 30)
+
+Script tab, "Revise this scene": paste a revised scene and Compare. `reviseScene()` (`src/engine/revise.js`) keeps unchanged lines and their ids, pairs a new line with a removed one when they share 40% or more of their words (a change, which goes through `followLineEdit()` in `src/engine/follow.js`, the same rules as editing one line), and adds or removes the rest. A summary dialog lists the changes, the pieces that followed and those left showing "Check script"; nothing changes until Apply, and Undo restores. Not done: revising several scenes at once, or a whole play with scene breaks; a line moved elsewhere in the scene counts as removed and added.

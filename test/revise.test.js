@@ -43,7 +43,7 @@ test('a revision: unchanged lines keep their ids, changed lines follow, removed 
   );
   const byName = Object.fromEntries(scene.pieces.map(p => [p.name, p]));
   assert.equal(byName.Tree.type, 'tree', 'the bushes followed "tree"');
-  assert.ok(byName.Bench.off, 'the bench, whose line was removed, is flagged');
+  assert.ok(byName.Bench.word, 'the bench, whose line was removed, keeps its word (Check script)');
   assert.deepEqual(report.counts, { kept: 2, changed: 1, added: 1, removed: 1 });
   assert.deepEqual(report.flagged, ['Bench']);
   assert.equal(original.pieces[2].type, 'bush', 'the original scene is not changed');
