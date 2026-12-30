@@ -39,10 +39,13 @@ for (const [t, w] of Object.entries({
 }))
   for (const x of w.split(' ')) SCRIPT_WORDS[x.replace('_', ' ')] = t;
 // A pattern for word as a whole word, in any case: "chair" matches "Chair," but not "armchair".
-// Group 1 is what comes before the word; group 2 is the word as written.
+// Group 1 is what comes before the word; group 2 is the word as written. A letter and apostrophe
+// just before (murd'ring, o'er) mean the word is the end of a longer one.
 export const wordPattern = word =>
   new RegExp(
-    '(^|[^\\p{L}\\p{N}])(' + word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')(?![\\p{L}\\p{N}])',
+    "(^|[^\\p{L}\\p{N}])(?<![\\p{L}\\p{N}]['’])(" +
+      word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') +
+      ')(?![\\p{L}\\p{N}])',
     'iu',
   );
 

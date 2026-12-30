@@ -200,3 +200,12 @@ test('who handles a prop, in stage-play formats: cue lines, inline NAME., and En
     Key: 'Nora',
   });
 });
+
+test("a word after an elision apostrophe is not a word of its own: murd'ring has no ring", async () => {
+  const { hasWord } = await import('../src/engine/link.js');
+  assert.ok(!hasWord('your murd’ring ministers', 'ring'));
+  assert.ok(!hasWord("o'er the hill", 'er'));
+  assert.ok(hasWord('give me the ring', 'ring'));
+  assert.ok(hasWord('“Ring” is all she said', 'ring'));
+  assert.ok(hasWord('the ring’s stone', 'ring'));
+});
