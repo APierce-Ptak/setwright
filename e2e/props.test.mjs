@@ -52,5 +52,38 @@ await run(async ({ js }) => {
     (await js(`document.getElementById('L5').innerText`)).startsWith('A telegram'),
     'undo restores the line',
   );
+  // A script word must be in the linked line.
+  await js(click('nav [data-t=props]'));
+  await js(
+    `[...document.querySelectorAll('[data-prop]')].find(b=>b.textContent.includes('Telegram')).click()`,
+  );
+  await wait(100);
+  await js(
+    `(()=>{const i=document.querySelector('[data-pp=word]');i.value='zebra';i.dispatchEvent(new Event('change',{bubbles:true}))})()`,
+  );
+  await wait(100);
+  eq(await js(note), '“zebra” is not in that line.', 'word must be in the line');
+  // Removing a prop the script still names asks first; Cancel keeps it.
+  const propCount = `document.querySelectorAll('.list [data-prop]').length`;
+  const before = await js(propCount);
+  await js(click('[data-pa=del]'));
+  await wait(100);
+  ok(await js(`document.getElementById('dlg').open`), 'removing asks first');
+  await js(click('#dlg button[value=cancel]'));
+  await wait(100);
+  eq(await js(propCount), before, 'cancel keeps the prop');
+  await js(click('[data-pa=del]'));
+  await wait(100);
+  await js(click('#dlg button[value=del]'));
+  await wait(100);
+  eq(await js(propCount), before - 1, 'confirming removes the prop');
+  ok(
+    (
+      await js(
+        `document.querySelector('nav [data-t=script]').click(),document.getElementById('L5').innerText`,
+      )
+    ).startsWith('A telegram'),
+    'removing a prop leaves the script alone',
+  );
   ok(!asked.length, 'no native dialogs');
 });
