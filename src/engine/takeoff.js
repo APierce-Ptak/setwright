@@ -1,7 +1,7 @@
 // The take-off: from the pieces' parts to what the shop cuts and buys. The cut list, lumber packed
 // into stock lengths, plywood nested on 4 x 8 sheets with saw cuts allowed, paint, hardware
 // estimates and a total. All arithmetic is here, from parts(); none comes from the AI. No DOM.
-import { MATERIALS, CARRIES_PEOPLE, parts } from './parts.js';
+import { MATERIALS, needsTechnicalDirector, parts } from './parts.js';
 
 // Placeholder prices in dollars, before tax, until the person types a supplier's price (which
 // replaces these by item key). The Build tab says they are placeholders; never present them as
@@ -27,7 +27,6 @@ const PRIMER_SQ_FT_PER_GALLON = 300;
 const SCREWS_PER_BOX = 100;
 const CUTS_PER_GLUE_BOTTLE = 60;
 const WALL_LIKE = /flat|door|window|arch$/; // (pattern kept exactly as it was)
-const TALL_WALL = 120; // inches: taller walls need a technical director's check
 
 // What to build and buy for these scenes. prices: the person's prices by item key.
 // Returns { cuts, items, lay, warn, area, total }:
@@ -89,8 +88,7 @@ function collectParts(scenes) {
         found.bought[piece.name] = (found.bought[piece.name] || 0) + 1;
         continue;
       }
-      const tallWall = piece.h > TALL_WALL && WALL_LIKE.test(piece.type);
-      if (CARRIES_PEOPLE[piece.type] || piece.y > 0 || tallWall) found.warn.push(piece.name);
+      if (needsTechnicalDirector(piece)) found.warn.push(piece.name);
       if (WALL_LIKE.test(piece.type)) found.braces += Math.ceil(piece.w / 48);
       if (piece.type === 'door') found.doors++;
       for (const part of parts(piece)) if (part.m) addCut(found, scene, piece, part, addPaint);

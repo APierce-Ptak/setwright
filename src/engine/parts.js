@@ -933,3 +933,12 @@ export const CARRIES_PEOPLE = {
   crate: 1,
   table: 1,
 };
+
+const TALL_WALL = 120; // inches: walls taller than this need checking too
+// Whether a technical director should check the piece before anyone uses it: people sit, stand or
+// lean on it, it is raised off the floor, or it is a tall wall. The Build tab and the build sheets
+// both use this one rule, so they always agree.
+export const needsTechnicalDirector = piece =>
+  !!CARRIES_PEOPLE[piece.type] ||
+  piece.y > 0 ||
+  (piece.h > TALL_WALL && /flat|door|window|arch$/.test(piece.type));
