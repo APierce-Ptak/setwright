@@ -43,6 +43,8 @@ export function clean(project) {
         Math.max(0, numberOr(value, 0)),
       ]),
     ),
+    // The whole show's budget in dollars; 0 means none was set.
+    budget: Math.max(0, numberOr(project.budget, 0)),
     scenes: project.scenes
       .slice(0, LIMITS.scenes)
       .map((scene, index) => cleanScene(scene, index, stage, newId)),

@@ -137,6 +137,18 @@ await run(
       readFileSync(tapeFile, 'utf8').includes('"Upstage of the front edge"'),
       'the tape-out saves',
     );
+    // A budget far below the total says how far over, and the cost drivers list pieces.
+    await js(change('#budget', '$100'));
+    await wait(50);
+    ok((await js(`document.getElementById('panel').textContent`)).includes('over budget'), 'over');
+    await js(click('[data-a=drivers]'));
+    ok((await js(`document.querySelectorAll('#drivers tbody tr').length`)) > 0, 'cost drivers');
+    await js(change('#budget', ''));
+    await wait(50);
+    ok(
+      !(await js(`document.getElementById('panel').textContent`)).includes('Whole show:'),
+      'cleared',
+    );
     // Undo and redo everything the tour changed.
     for (let i = 0; i < 5; i++) await js(`document.getElementById('undo').click()`);
     for (let i = 0; i < 5; i++) await js(`document.getElementById('redo').click()`);
