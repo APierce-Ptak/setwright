@@ -86,7 +86,14 @@ export function propWords(text) {
 export function findProps(text, have = []) {
   const out = [];
   const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
-  for (const line of text)
+  let onStage = ''; // the character speaking, from a cue on its own line ("FIRST WITCH.")
+  for (const line of text) {
+    const cue = cueLine(line.t);
+    if (cue) {
+      onStage = cue;
+      continue;
+    }
+    const who = speaker(line.t) || entering(line.t) || onStage;
     for (const hit of propWords(line.t)) {
       const word = line.t.substr(hit.i, hit.w.length);
       const name = capitalize(hit.name);
@@ -95,7 +102,7 @@ export function findProps(text, have = []) {
         const foundHere = out.includes(known);
         if (known.line !== line.id && foundHere && !known.also.includes(line.id))
           known.also.push(line.id);
-        if (!known.who && foundHere) known.who = speaker(line.t);
+        if (!known.who && foundHere) known.who = who;
         continue;
       }
       out.push({
@@ -103,7 +110,7 @@ export function findProps(text, have = []) {
         line: line.id,
         word,
         also: [],
-        who: speaker(line.t),
+        who,
         preset: '',
         notes: '',
         owned: false,
@@ -111,19 +118,33 @@ export function findProps(text, have = []) {
         why: '',
       });
     }
+  }
   return out;
 }
 // The character who likely handles a prop: "NORA: Here is the key." or "EDITH burns the letter."
 const NOT_NAMES =
   /^(INT|EXT|ACT|SCENE|THE|A|AN|AT|IN|ON|ENTER|EXIT|EXEUNT|MUSIC|LIGHTS|CURTAIN|END|DAY|NIGHT)$/;
-// Up to three capitalized words at the start of a line, followed by a colon or a lowercase verb.
+// Up to three capitalized words at the start of a line, followed by a colon ("NORA: ..."), a full
+// stop as stage plays write it ("FREDDY. ...", "MRS. HIGGINS. ..."), or a lowercase verb ("EDITH
+// burns ...").
 export const speaker = text => {
-  const match = /^([A-Z][A-Z.'-]+(?: [A-Z][A-Z.'-]+){0,2})(?::| [a-z])/.exec(text);
+  const match =
+    /^([A-Z][A-Z.'-]*[A-Z'-](?:\.? [A-Z][A-Z.'-]*[A-Z'-]){0,2})(?:[.:](?:\s|$)| [a-z])/.exec(text);
   if (!match) return '';
   const name = match[1].replace(/\.$/, '');
   if (name.split(' ').some(word => NOT_NAMES.test(word)) || name.length < 2) return '';
   return name.toLowerCase().replace(/(^|[ '-])\w/g, letter => letter.toUpperCase());
 };
+
+// A character's cue alone on its line, as Shakespeare is printed ("FIRST WITCH."): the name,
+// else ''.
+const cueLine = text => {
+  const name = speaker(text);
+  return name && text.trim().replace(/[.:]$/, '').toUpperCase() === name.toUpperCase() ? name : '';
+};
+
+// The character a stage direction brings on: "Enter Lady Macbeth, reading a letter."
+const entering = text => /\bEnters? ([A-Z][a-z]+(?: [A-Z][a-z]+)?)/.exec(text)?.[1] || '';
 
 // A prop whose word no longer appears in its line.
 export const propBroken = (prop, text) =>

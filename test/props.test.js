@@ -183,3 +183,20 @@ test('the AI answer schema asks for props', () => {
   assert.deepEqual(prop.required, ['name', 'line', 'word', 'who', 'why']);
   assert.equal(prop.additionalProperties, false);
 });
+
+test('who handles a prop, in stage-play formats: cue lines, inline NAME., and Enter', () => {
+  const lines = [
+    'Enter Lady Macbeth, reading a letter.',
+    'FIRST WITCH.',
+    'Fair is foul, and here is the dagger.',
+    'FREDDY. I brought the umbrella.',
+    'NORA: Give me the key.',
+  ].map((t, i) => ({ id: i + 1, t }));
+  const who = Object.fromEntries(findProps(lines).map(prop => [prop.name, prop.who]));
+  assert.deepEqual(who, {
+    Letter: 'Lady Macbeth',
+    Dagger: 'First Witch',
+    Umbrella: 'Freddy',
+    Key: 'Nora',
+  });
+});
