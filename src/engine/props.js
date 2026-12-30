@@ -135,6 +135,15 @@ export const speaker = text => {
   return name.toLowerCase().replace(/(^|[ '-])\w/g, letter => letter.toUpperCase());
 };
 
+// Everyone who speaks or acts in these lines, in order of first appearance.
+export const charactersIn = text => [
+  ...new Set(
+    directions(text)
+      .map(line => line.who)
+      .filter(Boolean),
+  ),
+];
+
 // Reading a script once, top to bottom: for each line, the text that is stage direction (where
 // props are named) and who is speaking or acting. Dialogue is left out: "the blanket of the dark"
 // is not a prop. A cue alone on its line ("FIRST WITCH.") or "NAME." starts a speech that carries

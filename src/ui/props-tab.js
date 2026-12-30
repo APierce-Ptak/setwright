@@ -3,6 +3,7 @@
 // data-pp (prop property), and a prop in any list data-prop (its id).
 import { hasWord, wordPattern, capitalize, findWord } from '../engine/link.js';
 import { propBroken, findProps, propsCsv, propWords, PROP_WORDS } from '../engine/props.js';
+import { breakdownCsv } from '../engine/breakdown.js';
 import { pieceIds } from '../engine/sample.js';
 import { esc } from '../engine/units.js';
 import { byId, scrollPanelToTop, showDialog } from './dom.js';
@@ -37,7 +38,9 @@ export function propsPanel() {
     '<p class="s">No props in this scene yet.</p>',
   )}
   <h3>Props list</h3><p class="s">Every scene: each prop, who uses it, its script line and where it
-    starts.</p><button data-pa="csv">Save props list for a spreadsheet</button>`;
+    starts.</p><button data-pa="csv">Save props list for a spreadsheet</button>
+  <h3>Scene breakdown</h3><p class="s">Every scene: its lines, who is in it, its set pieces and
+    props.</p><button data-pa="breakdown">Save scene breakdown for a spreadsheet</button>`;
 }
 
 function propsIntro() {
@@ -183,6 +186,11 @@ const PROP_ACTIONS = {
     scene.props = sceneProps(scene).filter(p => p !== prop);
     app.selectedPropId = 0;
     commitKeepingApproval();
+  },
+
+  breakdown() {
+    const csv = '\ufeff' + breakdownCsv(app.project.scenes);
+    saveOrDownload(fileName('csv', 'scene breakdown'), csv, 'text/csv');
   },
 
   csv() {

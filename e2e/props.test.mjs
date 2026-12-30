@@ -1,6 +1,8 @@
 // Props: found in the script, followed when the script changes, and the script changed only after
 // asking.
-import { run, asked, ok, eq, wait, click, note } from './harness.mjs';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { run, asked, answers, profile, ok, eq, wait, click, note } from './harness.mjs';
 await run(async ({ js }) => {
   await js(
     `(()=>{const s=document.getElementById('scene');s.value=0;s.dispatchEvent(new Event('change',{bubbles:true}))})()`,
@@ -85,5 +87,15 @@ await run(async ({ js }) => {
     ).startsWith('A telegram'),
     'removing a prop leaves the script alone',
   );
+  // The scene breakdown saves as a spreadsheet file with a row per scene.
+  const file = join(profile, 'breakdown.csv');
+  answers.save.push(file);
+  await js(click('nav [data-t=props]'));
+  await js(click('[data-pa=breakdown]'));
+  await wait(500);
+  asked.length = 0;
+  const csv = readFileSync(file, 'utf8');
+  ok(csv.includes('"Scene","Lines","Characters"'), 'the breakdown has its header');
+  ok(csv.includes('"Thomas; Edith"'), 'and the characters of the first scene');
   ok(!asked.length, 'no native dialogs');
 });

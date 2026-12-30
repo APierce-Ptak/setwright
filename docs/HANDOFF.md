@@ -264,3 +264,7 @@ Also fixed (branch `fix/remaining`): pasted scripts with wrapped paragraphs are 
 Not tested: pressing Stop in the middle of an AI request; a packaged build finding the old settings folder; the Remove-key, full-storage and recovery-failure messages. One more e2e run failed once without showing which scenario (ten reruns passed); run `npm run e2e` and read any ✖ line.
 
 Decided: the product will be named **Setwright** (rename after these fixes; keep the existing user-data folder and `setbuilder.*` storage keys). Exports still say "Set builder". Feature ideas ranked in the session: scene breakdown, props that travel, script revisions.
+
+## Scene breakdown (December 30)
+
+`src/engine/breakdown.js`: one row per scene with its script lines, characters (from the speech reader in props.js: cues, "NAME.", "NAME:", "Enter ...", action lines), set pieces, props with who handles them, and pieces not linked to the script. Saved from the Props tab for every scene, and as `scene-breakdown.csv` in each production package. Not done: a breakdown view on screen, costume quick-change warnings, entrances by side.

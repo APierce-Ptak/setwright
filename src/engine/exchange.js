@@ -9,6 +9,7 @@ import { corner, FACES, footprint, solids, vec3 } from './geom.js';
 import { planSheet } from './plan.js';
 import { sheetsHtml } from './sheets.js';
 import { propsCsv } from './props.js';
+import { breakdownCsv } from './breakdown.js';
 import { ascii, dxf, dxfNumber, dxfPolyline, dxfText } from './dxf.js';
 import { zip } from './zip.js';
 export function buildCsv(scenes, prices) {
@@ -305,6 +306,11 @@ function propsListCsv(scene) {
   return '\ufeff' + propsCsv([scene]);
 }
 
+// scene-breakdown.csv: the scene's lines, characters, set pieces and props.
+function sceneBreakdownCsv(scene) {
+  return '\ufeff' + breakdownCsv([scene]);
+}
+
 // script.txt: The scene text with every change made here.
 function scriptTxt(scene) {
   return scene.text.map(line => line.t).join('\r\n\r\n');
@@ -364,6 +370,12 @@ export const PACKAGE_FILES = [
     who: 'Props team, stage management',
     what: 'Hand props with script lines and who uses them',
     make: propsListCsv,
+  },
+  {
+    file: 'scene-breakdown.csv',
+    who: 'Stage management',
+    what: "The scene's lines, characters, set pieces and props",
+    make: sceneBreakdownCsv,
   },
   {
     file: 'script.txt',
