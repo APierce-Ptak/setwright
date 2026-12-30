@@ -88,7 +88,11 @@ All three texts are public domain in the US. Production notes come from publishe
 
 **Competitors.** Filmustage (filmustage.com) now builds a 3D set for each scene of a script, but to generate video. M Studio does something similar. Dramatify links breakdowns to sets and 3D files. None found produces a buildable cut list. That, plus the live script link, is the edge.
 
-**Setplot**, named by Austin as the big competitor: free and theater-focused, with scaled ground plans, scenery libraries, custom pieces, 3D viewing, sightline checks, set changes, lighting placement, sharing and plan exports. It overlaps heavily with the 3D and plan side. Not yet checked: whether it reads scripts, links pieces to script lines, or produces cut lists and budgets. Those would be the difference, so check them before planning features.
+**Setplot**, named by Austin as the big competitor: free and theater-focused, with scaled ground plans, scenery libraries, custom pieces, 3D viewing, sightline checks, set changes, lighting placement, sharing and plan exports. It overlaps heavily with the 3D and plan side. Checked December 29 from setplot.app's feature pages: it does NOT read scripts, link pieces or props to script text, produce cut lists, materials lists, budgets or paint quantities, or offer any period reference. Its "inventory" counts pieces once across sets. It is web-only. Free tier (3 productions); $29 per production once; Pro $9 a month; organizations $299 a year ($199 education). What it has that we lack: stage forms (thrust, in the round, traverse) and seating banks; sightline checks (sampled seats, fixed eye height, hidden floor shaded red); set changes with an automatic shift plot and suggested crew; lighting bars, fixture types, patch and DMX addresses; multiple venues per production; sharing links, roles and version history; 12 exports including scaled PDF plans at 1:25 to 1:200 with a title block, CSV paperwork and MVR.
+
+**Vectorworks Spotlight**, checked the same day from vectorworks.net: professional CAD with scenic modeling, textures, scenic build drawings, lighting plots and paperwork, worksheets, rendering, project sharing, GDTF and MVR. No script reading, no automatic set generation, no period libraries. Prices are not shown on the site.
+
+So the edge holds: script reading, the live script link, buildable cut lists and budgets, and (once built) period accuracy.
 
 **File formats.** Vectorworks reads DXF, DWG, OBJ, SKP and MVR. SketchUp's help lists GLB support for Pro and Studio, and DXF from Go upward. MVR is an open lighting format: a zip with GeneralSceneDescription.xml plus glTF or 3DS models (github.com/mvrdevelopment/spec). DWG and SKP are proprietary and may need licensed libraries.
 
@@ -157,6 +161,16 @@ Not tested:
 - Opus 5.6 requires 30-day data retention on the Anthropic account. Scripts are kept by Anthropic for up to 30 days. Tell users who care about unpublished scripts.
 
 Next steps toward Austin's focus: a sourced period style library that the AI picks from instead of inventing colors, hand props linked to script lines with a props list, then Three.js for wallpaper, wood grain and moldings.
+
+## Set checker (December 29)
+
+`src/engine/check.js` checks any scene and the Set tab lists the results; clicking one selects the piece. Fix: pieces that overlap, block a door or archway, or run off the stage (the same rules as the benchmark, which now calls these functions). Check: pieces hidden from the audience, and pieces with no script line.
+
+Sightlines sample 20 seats (five across, four rows, a raked house with the stage 30 in up) and aim at entrances (actor body and head height), at seated actors' heads, and at the tops of other script-named pieces. A piece is flagged when 40% or more of the views are blocked. Like Setplot's, it is a guide: no balcony and no heads in front.
+
+On the first drafts it finds exactly the known flaws, plus one fair catch: the stove hides the small table in A Doll's House. The sample project passes clean. After an AI draft, the message says how many problems need fixing. Next step: send the problem list back to the AI and ask it to repair the draft, then check again.
+
+Shape helpers `foot` and `hit` moved to `src/engine/geom.js`, so `exchange.js` no longer imports the benchmark.
 
 ## Period test (December 29)
 

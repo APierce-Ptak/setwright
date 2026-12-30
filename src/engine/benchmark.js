@@ -2,6 +2,9 @@
 import{D}from'./units.js';
 import{has,WALL}from'./link.js';
 import{ingest}from'./project.js';
+import{foot,hit}from'./geom.js';
+import{clashes,blocked,offStage}from'./check.js';
+export{foot,hit}; // kept for older imports
 // ---------- test plays: script lines, first draft, and the answer key ----------
 export const near=(a,b,d)=>Math.hypot(a.x-b.x,a.z-b.z)<=d,B=p=>p.z<-60,Lf=p=>p.x<-60,Rt=p=>p.x>60;
 export const t_=(type,name,x,z,rot,c1,c2,line,word,why='',o={})=>({type,name,x,z,rot,c1,c2,line,word,why,...o});
@@ -35,14 +38,13 @@ macbeth:{title:'Macbeth, Act 3, scene 4: The banquet',detail:'Very little set de
  key:[['A grand state room: pillars, dais or archway',1,'column|platform|arch',null,2,1],['Raised seat of honor for Lady Macbeth',3,'throne|chair|armchair',p=>p.y>=6,1,1],['A door away from the table, for the Murderer',4,'door|arch',(p,f)=>f('table').concat(f('roundtable')).every(q=>!near(p,q,90)),1,1],['A banquet table',7,'table|roundtable',p=>p.w>=72,1,1],['Seats on both sides of the table',5,'bench|chair|stool',(p,f)=>{const t=f('table')[0]||f('roundtable')[0];return!!t&&[-1,1].every(k=>['bench','chair','stool'].some(n=>f(n).some(q=>(q.x-t.x)*k>t.w/2-4||(q.z-t.z)*k>t.d/2)))},2,1],['One empty stool at the table, for the ghost',9,'stool|chair',(p,f)=>f('table').concat(f('roundtable')).some(q=>near(p,q,80)),1,1],['The ghost seat faces no obstruction',6,'stool|chair',(p,f,s)=>!s.pieces.some(q=>q!==p&&q.h+q.y>30&&q.z>p.z&&Math.abs(q.x-p.x)<q.w/2+8),1,1]],
  video:{what:'Folger Theatre, 2008',url:'https://www.folger.edu/explore/shakespeare-in-performance/video-folger-theatre-2008-macbeth/',notes:[['One large central gate of twisting metal rods, like vines, with an industrial and primitive look.','https://www.talkinbroadway.com/page/regional/dc/dc350.html','Talkin\' Broadway'],['The banquet is at the end of Part 1.','https://www.folger.edu/explore/shakespeare-in-performance/video-folger-theatre-2008-macbeth/','Folger']]}}};
 export const testScene=k=>{const T=TESTS[k],s={title:T.title,mood:T.mood,from:1,to:T.rows.length,pieces:T.pieces()};ingest({scenes:[s]},T.rows);return{...s,test:k}};
-export const foot=(p,m=0)=>{const a=p.rot*D,c=Math.cos(a),n=Math.sin(a),w=p.w/2+m,d=p.d/2+m;return[[-w,-d],[w,-d],[w,d],[-w,d]].map(([x,z])=>[p.x+c*x+n*z,p.z-n*x+c*z])};
-export const hit=(a,b)=>{for(const q of[a,b])for(let i=0;i<4;i++){const e=[q[(i+1)%4][0]-q[i][0],q[(i+1)%4][1]-q[i][1]],n=[-e[1],e[0]],l=Math.hypot(...n)||1,f=g=>g.map(v=>(v[0]*n[0]+v[1]*n[1])/l),A=f(a),C=f(b);if(Math.min(Math.max(...A),Math.max(...C))-Math.max(Math.min(...A),Math.min(...C))<1.5)return false}return true};
 export function score(s,stage=[360,240]){const T=TESTS[s.test],f=t=>s.pieces.filter(p=>p.type===t);
  const key=T.key.map(([n,l,ty,pl,min,old])=>{if(ty==='*'){const ok=pl(null,f,s);return{n,l,found:true,placed:ok,linked:true,old:1,any:1}}const c=ty.split('|').flatMap(f),g=pl?c.filter(p=>pl(p,f,s)):c;
   return{n,l,found:c.length>=min,placed:g.length>=min,linked:(g.length?g:c).some(p=>p.word&&!broken2(p,s)||p.line===l),old}});
- const solid=s.pieces.filter(p=>!WALL.test(p.type)&&!['rug','platform','picture','lamp','tree','steps'].includes(p.type)),clash=[];solid.forEach((a,i)=>solid.slice(i+1).forEach(b=>{if(a.y<b.y+b.h&&b.y<a.y+a.h&&hit(foot(a),foot(b)))clash.push(a.name+' and '+b.name)}));
- const block=f('door').concat(f('arch')).flatMap(d=>{const a=d.rot*D,z={...d,x:d.x+Math.sin(a)*18,z:d.z+Math.cos(a)*18,w:32,d:32};return solid.filter(p=>p.y+p.h>d.y+2&&p.y<d.y+80&&hit(foot(z),foot(p))).map(p=>p.name+' blocks '+d.name)});
- const wide=s.pieces.filter(p=>foot(p).some(([x,z])=>Math.abs(x)>stage[0]/2+1||Math.abs(z)>stage[1]/2+1)).map(p=>p.name),hide=solid.filter(p=>p.z>10&&Math.abs(p.x)<100&&p.y+p.h>56).map(p=>p.name),loose=s.pieces.filter(p=>!s.text.some(l=>l.id===p.line)).map(p=>p.name);
+ // Overlaps, blocked doors and pieces off the stage use the same rules as the set checker (check.js).
+ const solid=s.pieces.filter(p=>!WALL.test(p.type)&&!['rug','platform','picture','lamp','tree','steps'].includes(p.type));
+ const clash=clashes(s).map(([a,b])=>a.name+' and '+b.name),block=blocked(s).map(([p,d])=>p.name+' blocks '+d.name);
+ const wide=offStage(s,stage).map(p=>p.name),hide=solid.filter(p=>p.z>10&&Math.abs(p.x)<100&&p.y+p.h>56).map(p=>p.name),loose=s.pieces.filter(p=>!s.text.some(l=>l.id===p.line)).map(p=>p.name);
  const design=[['Nothing overlaps',clash],['Doors and archways are clear',block],['Everything fits on the stage',wide],['Nothing tall hides the action',hide],['Every piece links to a script line',loose]].map(([n,b])=>({n,b,ok:!b.length}));
  const pc=(a,k)=>a.filter(x=>x[k]).length,N=key.length,g={found:[pc(key,'found'),N],placed:[pc(key,'placed'),N],linked:[key.filter(k=>k.found&&k.linked).length,N],design:[pc(design,'ok'),design.length]};
  return{key,design,g,old:pc(key,'old'),all:Math.round(Object.values(g).reduce((t,[a,b])=>t+a/b,0)/4*100)}}

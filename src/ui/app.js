@@ -7,6 +7,7 @@ import{TESTS,testScene,score,RATE}from'../engine/benchmark.js';
 import{takeoff}from'../engine/takeoff.js';
 import{V,csv,IO,pack,scriptText}from'../engine/exchange.js';
 import{draftPrompt}from'../engine/prompt.js';
+import{checkScene}from'../engine/check.js';
 const $=i=>document.getElementById(i),ctx=()=>({stage:P.stage,prices:P.prices,name:P.name});
 const lineOf=p=>S().text.find(l=>l.id===p.line);
 const broken=p=>!!p.word&&(p.off||!has(lineOf(p)?.t||'',p.word));
@@ -37,6 +38,8 @@ async function askScript(p,type){const s=S(),w=p.word,del=!type,nw=type?Object.k
 
 let P=sample(),editing=0,note='',si=2,sel=0,tab='script',li=0,scope='scene',hist=[],hi=-1,busy='',confirmDel=false,view={az:22,el:13,dist:430,t:[0,48,-22]},opt={work:false,grid:false,man:true};
 const S=()=>P.scenes[si],piece=()=>S().pieces.find(p=>p.id===sel);
+// Set checks for a scene, remembered until a piece or the stage changes (the sightline check is a few hundred thousand ray tests).
+let ckKey='',ckVal=[];const checks=(s=S())=>{const k=JSON.stringify([s.pieces,s.text.map(l=>l.id),P.stage]);if(k!==ckKey){ckKey=k;ckVal=checkScene(s,P.stage)}return ckVal};
 const fixId=()=>{ids.next=1+Math.max(0,...P.scenes.flatMap(s=>s.pieces.map(p=>p.id)))};
 // desk is the desktop app's bridge (desktop/preload.cjs). It is missing in a browser.
 // fresh marks the next change report as the saved state: after start, open or restore.
@@ -66,6 +69,7 @@ const R={
  set(){const s=S(),p=piece(),row=q=>`<button data-find="${q.id}" aria-current="${q.id===sel}"><span class="sw" style="background:${q.c1}"></span><span>${esc(q.name)}</span><small class="${broken(q)?'warn':''}">${broken(q)?'Check script':q.word?'Script':q.line?'Suggested':'No link'}</small></button>`;
   const dim=(k,l)=>`<label>${l}<input id="f-${k}" data-p="${k}" value="${esc(ft(p[k]))}"></label>`;
   return(p?`<div class="row"><h2>${esc(p.name)}</h2><button class="x" data-a="none">Done</button></div>
+  ${checks().filter(c=>c.ids.includes(p.id)).map(c=>`<p class="why"><b class="${c.fix?'warn':''}">${c.fix?'Fix':'Check'}:</b> ${esc(c.text)}</p>`).join('')}
   <div class="why">${lineOf(p)?`<b>${p.word?'In the script':'Suggested from'}:</b> “${esc(lineOf(p).t)}”`:'<b>Not linked to the script yet.</b>'}${p.why?`<br>${esc(p.why)}`:''}${broken(p)?`<br><b class="warn">The script still says “${esc(p.word)}”.</b>`:''}
    <div class="row" style="margin-top:8px">${lineOf(p)?'<button data-a="goline">Go to line</button>':''}${broken(p)?'<button class="go" data-a="fix">Update script</button>':''}</div></div>
   <label>Change this piece to<select id="chg">${opts(p.type)}</select></label>
@@ -80,7 +84,7 @@ const R={
   <label>Turn <span id="rv">${Math.round(p.rot)}°</span><input type="range" id="rot" data-p="rot" min="-180" max="180" step="5" value="${p.rot>180?p.rot-360:p.rot}"></label>
   ${/flat|door|window|bench|arch$/.test(p.type)?`<label class="ck"><input type="checkbox" id="det" data-p="detail" ${p.detail==='wainscot'?'checked':''}>${p.type==='bench'?'Upholstered':'Wood paneling and cornice'}</label>`:''}
   <label class="ck"><input type="checkbox" id="own" data-p="owned" ${p.owned?'checked':''}>Already in stock, leave off the build list</label>
-  <div class="row"><button data-a="copy">Duplicate</button><button data-a="del">Remove</button></div>`:`<h2>Pieces on stage</h2><p class="s">Select a piece here or in the 3D view. Drag a selected piece to move it.</p>`)+
+  <div class="row"><button data-a="copy">Duplicate</button><button data-a="del">Remove</button></div>`:`<h2>Pieces on stage</h2><p class="s">Select a piece here or in the 3D view. Drag a selected piece to move it.</p>${checkList(s)}`)+
   `<label>Add a piece<select id="addp"><option value="">Choose what to add</option>${Object.entries(TYPES).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('')}</select></label>
   <div class="list">${s.pieces.map(row).join('')}</div>
   <h3>Stage size</h3><div class="row"><label>Width<input id="sw" data-st="0" value="${esc(ft(P.stage[0]))}"></label><label>Depth<input id="sd" data-st="1" value="${esc(ft(P.stage[1]))}"></label></div>`},
@@ -160,6 +164,11 @@ $('panel').addEventListener('click',async e=>{const t=e.target.closest('button')
    save(){if(desk)return saveDesk(false);give(fileName('json'),JSON.stringify(P,null,1),'application/json')},pack(){give(fileName('zip'),pack(S(),ctx()))},csv(){give(fileName('csv'),csv(scope==='all'?P.scenes:[S()],P.prices),'text/csv')},
    async copycsv(){try{await navigator.clipboard.writeText(csv(scope==='all'?P.scenes:[S()],P.prices).replace(/","/g,'"\t"').replace(/"/g,''));$('msg').textContent='Copied. Paste it into a spreadsheet.'}catch{$('msg').textContent='The browser blocked copying.'}}};
   if(d.a)A[d.a]()});
+// The Set check list: each problem selects the piece it is about.
+function checkList(s){const c=checks(s);
+  if(!c.length)return`<p class="why"><b>Set check:</b> nothing overlaps, every entrance is clear, everything fits on the stage, the audience can see the entrances and the pieces the script names, and every piece links to the script.</p>`;
+  return`<h3>Set check: ${c.length} to look at</h3><div class="list">${c.map(x=>`<button data-find="${x.ids[0]}"><span class="${x.fix?'warn':''}">${x.fix?'Fix':'Check'}</span><span>${esc(x.text)}</span></button>`).join('')}</div>
+  <p class="s">Sightlines are a guide: twenty seats across a raked house, eye height fixed, no balcony and no heads in front. The tool does not check structural strength.</p>`}
 const fileName=x=>(P.name.replace(/[^\p{L}\d _-]/gu,'').trim()||'Set')+(x==='csv'?' build list':x==='zip'?' production package':x==='png'?' stage view':' project')+'.'+x;
 const say=t=>{$('tag').textContent=t;setTimeout(()=>tag(),4000)};
 async function give(filename,data,type){if(!dl)return say('Saving files is not available in this copy yet.');try{await dl.save({filename,data:data instanceof Blob?data:new Blob([data],{type})})}catch(e){say('The file was not saved.')}}
@@ -177,7 +186,7 @@ if(desk){
 async function readScript(test){const text=test?TESTS[test].rows.join('\n'):P.draft.trim(),back=S();if((!ask&&!(desk&&aiHas))||busy==='read')return;if(text.length<20){busy='Paste a scene first.';return draw()}
   if(text.length>(desk?250000:40000)){busy=desk?'That script is longer than a full-length play. Read it an act at a time.':'That script is long. Paste up to about 25 pages at a time.';return draw()}
   const rows=text.split(/\r?\n/).map(t=>t.trim()).filter(Boolean);busy='read';readNote='';draw();ctl=new AbortController;
-  try{const j=desk?await deskDraft(rows):await ask.json(draftPrompt(rows,P.stage),{signal:ctl.signal,modelTier:'complex'});ingest(j,rows);const n=clean({...j,stage:P.stage,draft:P.draft,prices:P.prices});if(!n.scenes.some(s=>s.pieces.length))throw Error('empty');if(test){const i=P.scenes.indexOf(back);if(i<0)throw Error('gone');const all=[...P.scenes];all[i]={...n.scenes[0],title:back.title,test,live:true,rate:[]};P=clean({...P,scenes:all});sel=0;li=0;busy='';fixId();commit(true,'New draft scored.')}else{P=n;fixId();si=0;sel=0;busy='';tab='script';commit(true)}}
+  try{const j=desk?await deskDraft(rows):await ask.json(draftPrompt(rows,P.stage),{signal:ctl.signal,modelTier:'complex'});ingest(j,rows);const n=clean({...j,stage:P.stage,draft:P.draft,prices:P.prices});if(!n.scenes.some(s=>s.pieces.length))throw Error('empty');if(test){const i=P.scenes.indexOf(back);if(i<0)throw Error('gone');const all=[...P.scenes];all[i]={...n.scenes[0],title:back.title,test,live:true,rate:[]};P=clean({...P,scenes:all});sel=0;li=0;busy='';fixId();commit(true,'New draft scored.')}else{P=n;fixId();si=0;sel=0;busy='';tab='script';const k=P.scenes.reduce((t,s)=>t+checkScene(s,P.stage).filter(c=>c.fix).length,0);commit(true,k?`Drafted. The Set tab lists ${k} problem${k>1?'s':''} to fix.`:'Drafted. The set check found nothing to fix.')}}
   catch(e){const who=desk?AI_NAME[aiProv]:'Claude';busy=ctl.signal.aborted||e?.code==='canceled'?'Stopped. Your current set is unchanged.':READ_ERR[e?.code]?.(who)??'That script could not be turned into a set. Try one scene at a time.';draw()}}
 // Plain messages for the error codes from desktop/ai.mjs and claude.ai.
 const READ_ERR={no_key:w=>`Add your ${w} API key first.`,bad_key:w=>`${w} did not accept the key. Check it under AI service.`,rate_limited:w=>`${w} is busy or a usage limit was reached. Try again in a minute.`,busy:w=>`${w} is overloaded right now. Try again in a minute.`,
