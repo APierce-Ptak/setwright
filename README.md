@@ -34,7 +34,7 @@ Setwright comes with all of Macbeth (from Project Gutenberg, public domain). On 
 
 AI drafting is optional.
 
-- **Sign in with Claude** (Script tab, "AI service"): Anthropic's sign-in opens in a pop-up, and there is no key to copy. It uses your Anthropic developer account (Claude Console, platform.claude.com), which is billed separately from a Claude Pro subscription; Max and Team plans include monthly API credits for it. The sign-in is kept in Setwright's own settings folder and **Sign out** removes it. Setwright uses Anthropic's own sign-in tool, `ant` (Apache-2.0), which ships inside the installer.
+- **Sign in with Claude** (Script tab, "AI service"): Anthropic's sign-in opens in your web browser, Setwright carries on by itself when you approve, and there is no key to copy. It uses your Anthropic developer account (Claude Console, platform.claude.com), which is billed separately from a Claude Pro subscription; Max and Team plans include monthly API credits for it. The sign-in is kept in Setwright's own settings folder and **Sign out** removes it. Setwright uses Anthropic's own sign-in tool, `ant` (Apache-2.0), which ships inside the installer.
 - **Or use an API key** from Anthropic (platform.claude.com) or OpenAI (platform.openai.com). The key is encrypted on your computer and is only sent to that service.
 
 When you read a script, its text goes to the AI service you chose, and the cost is billed to your account there.

@@ -223,11 +223,11 @@ handle('project:save', as => saveProject(!!as));
 handle('keys:set', keys.set);
 handle('keys:has', keys.has);
 handle('keys:clear', keys.clear);
-handle('signin:start', () => signin.signIn(mainWindow));
+handle('signin:start', () => signin.signIn());
 handle('signin:status', () => signin.isSignedIn());
 handle('signin:out', () => signin.signOut());
 handle('signin:browser', () => signin.openInBrowser());
-handle('signin:code', text => signin.submitCode(String(text)));
+handle('signin:cancel', () => signin.cancelSignIn());
 listen('project:changed', (json, fresh) => {
   if (typeof json !== 'string' || json.length > LIMIT) return;
   latestJson = json;
@@ -504,8 +504,6 @@ else {
   });
   // No navigation, no pop-up windows, no embedded pages. Web links open in the normal browser.
   app.on('web-contents-created', (_, wc) => {
-    // The sign-in pop-up shows Anthropic's pages under rules of its own (claude-signin.mjs).
-    if (signin.isSignInContents(wc)) return signin.guardSignInContents(wc);
     wc.on('will-navigate', e => e.preventDefault());
     wc.on('will-redirect', e => e.preventDefault());
     wc.on('will-attach-webview', e => e.preventDefault());

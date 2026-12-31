@@ -1,5 +1,5 @@
 // The Script tab's "Sign in with Claude" controls (desktop app only): a button that opens
-// Anthropic's sign-in in a pop-up, what to do if it cannot finish there, and Sign out. The main
+// Anthropic's sign-in in the person's browser, what to do while it is open, and Sign out. The main
 // process does the signing in (desktop/claude-signin.mjs); the page only starts it and hears how
 // it went. Buttons use data-sa (sign-in action).
 import { byId } from './dom.js';
@@ -28,16 +28,14 @@ export function signInControls() {
     return `<p class="s">Signed in to your Anthropic account. Reading a script is billed to it.</p>
       <button data-sa="out">Sign out</button>`;
   if (app.signingIn)
-    return `<p role="status">Finish signing in in the pop-up window.</p>
-      <p class="s">If signing in sends you an email link, or the pop-up gets stuck, open the page in
-        your own browser, sign in there, and paste the code it shows here.</p>
-      <div class="row"><button data-sa="browser">Open in my browser instead</button></div>
-      <label>Code from the page<input id="signincode" autocomplete="off" spellcheck="false"></label>
-      <button data-sa="code">Use this code</button>`;
+    return `<p role="status">Finish signing in in your web browser. Setwright carries on by itself
+      when you are done.</p>
+      <div class="row"><button data-sa="browser">Open the sign-in page again</button><button
+        data-sa="cancel">Cancel</button></div>`;
   return `<button class="go" data-sa="start">Sign in with Claude</button>
-    <p class="s">Opens Anthropic's sign-in in a pop-up, so you do not need a key. It uses your
-      Anthropic developer account (platform.claude.com), which bills separately from a Claude Pro
-      plan; Max and Team plans include monthly API credits for it.</p>`;
+    <p class="s">Opens Anthropic's sign-in in your web browser, so you do not need a key. It uses
+      your Anthropic developer account (platform.claude.com), which bills separately from a Claude
+      Pro plan; Max and Team plans include monthly API credits for it.</p>`;
 }
 
 // Ask the desktop app whether this computer is signed in. Unknown is shown as signed out.
@@ -70,12 +68,8 @@ const SIGN_IN_ACTIONS = {
     platform.desktop.signIn.inBrowser();
   },
 
-  async code() {
-    const accepted = await platform.desktop.signIn.code(byId('signincode')?.value || '');
-    if (!accepted) {
-      app.message = 'That code does not look right. Copy the whole code from the page.';
-      draw();
-    }
+  cancel() {
+    platform.desktop.signIn.cancel();
   },
 
   async out() {

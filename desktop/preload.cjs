@@ -28,6 +28,6 @@ contextBridge.exposeInMainWorld('setstage', {
     status: () => ipcRenderer.invoke('signin:status'),
     out: () => ipcRenderer.invoke('signin:out'),
     inBrowser: () => ipcRenderer.invoke('signin:browser'),
-    code: text => ipcRenderer.invoke('signin:code', String(text)),
+    cancel: () => ipcRenderer.invoke('signin:cancel'),
   },
 });

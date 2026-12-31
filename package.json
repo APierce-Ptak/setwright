@@ -1,7 +1,7 @@
 {
   "name": "setstage",
   "productName": "Setwright",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "UNLICENSED",
   "description": "Reads a script, drafts a stage set in 3D, and produces the cut list, paint and budget.",
   "private": true,

@@ -1,22 +1,23 @@
-// "Sign in with Claude": the person signs in to their Anthropic account in a pop-up window, with no
-// key to copy. Anthropic's own sign-in tool (the `ant` CLI, Apache-2.0, shipped with the app) does
-// the sign-in and keeps the result in Setwright's own settings folder, apart from any other
-// Anthropic tools on the computer. The pop-up shows Anthropic's real pages in a private session;
-// when Anthropic's callback page opens, its code goes to the tool, which checks it. Main process
-// only: the page can start a sign-in, ask whether it is signed in, and sign out.
-import { BrowserWindow, session, shell } from 'electron';
+// "Sign in with Claude": the person signs in to their Anthropic account in their own web browser,
+// with no key to copy, and Setwright carries on by itself when they are done. Anthropic's own
+// sign-in tool (the `ant` CLI, Apache-2.0, shipped with the app) does the sign-in: it waits on a
+// port of this computer for the browser to come back, and keeps the result in Setwright's own
+// settings folder, apart from any other Anthropic tools on the computer. The person's real browser
+// is used because Google refuses to sign anyone in inside a window embedded in an app.
+// Main process only: the page can start or cancel a sign-in, ask whether it is signed in, and sign
+// out.
+import { shell } from 'electron';
 import { spawn } from 'node:child_process';
 import { existsSync, rmSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { join } from 'node:path';
-import { allowedInPopup, authorizeUrlFrom, codeFromCallback, pastedCode } from './signin-rules.mjs';
+import { authorizeUrlFrom } from './signin-rules.mjs';
 
 export const PROFILE = 'default';
-// No "persist:" prefix: the pop-up's cookies live in memory and are gone when the app closes.
-const PARTITION = 'claude-signin';
 const SIGN_IN_MINUTES = 10;
 
 let settingsFolder = '';
-let current = null; // the sign-in in progress: { child, popup, authorizeUrl, finish }
+let current = null; // the sign-in in progress: { child, authorizeUrl, output, done, finish }
 
 // Where the sign-in is kept: a folder of Setwright's own. The Anthropic library reads
 // ANTHROPIC_CONFIG_DIR, so this process's AI requests find the sign-in there too.
@@ -27,25 +28,37 @@ export function useSettingsFolder(folder) {
 
 export const isSignedIn = () => existsSync(join(settingsFolder, 'credentials', `${PROFILE}.json`));
 
-// Start a sign-in, or bring the open pop-up forward. Resolves 'signed-in', 'canceled',
+// Start a sign-in: the tool waits for the browser on a free port, and the sign-in page opens in
+// the person's browser. A second press opens the page again. Resolves 'signed-in', 'canceled',
 // 'timeout', 'no-tool' (the tool is missing) or 'error'.
-export function signIn(parent) {
+export async function signIn() {
   if (current) {
-    current.popup?.focus();
+    openInBrowser();
     return current.done;
   }
-  const [command, args, env] = antCommand(['auth', 'login', '--no-browser']);
-  const child = spawn(command, args, { env: childEnv(env), windowsHide: true });
-  const attempt = { child, popup: null, authorizeUrl: null, output: '' };
+  const attempt = { authorizeUrl: null, output: '' };
   current = attempt;
+  const port = await freePort();
+  const [command, args, env] = antCommand([
+    'auth',
+    'login',
+    // --no-browser with a port: the tool prints the page and waits for the browser to come back to
+    // that port, so Setwright opens the page itself.
+    '--no-browser',
+    '--callback-port',
+    String(port),
+    '--timeout',
+    `${SIGN_IN_MINUTES}m`,
+  ]);
+  const child = spawn(command, args, { env: childEnv(env), windowsHide: true });
+  attempt.child = child;
   attempt.done = new Promise(resolve => {
-    const timer = setTimeout(() => attempt.finish('timeout'), SIGN_IN_MINUTES * 60 * 1000);
+    const timer = setTimeout(() => attempt.finish('timeout'), SIGN_IN_MINUTES * 60 * 1000 + 5000);
     attempt.finish = result => {
       if (current !== attempt) return;
       current = null;
       clearTimeout(timer);
       if (child.exitCode === null) child.kill();
-      if (attempt.popup && !attempt.popup.isDestroyed()) attempt.popup.destroy();
       resolve(result);
     };
   });
@@ -53,31 +66,28 @@ export function signIn(parent) {
     attempt.output = (attempt.output + chunk).slice(-20000);
     if (attempt.authorizeUrl) return;
     attempt.authorizeUrl = authorizeUrlFrom(attempt.output);
-    if (attempt.authorizeUrl) attempt.popup = openPopup(parent, attempt);
+    if (attempt.authorizeUrl) openInBrowser();
   };
   child.stdout.on('data', read);
   child.stderr.on('data', read);
   child.on('error', error => attempt.finish(error.code === 'ENOENT' ? 'no-tool' : 'error'));
   child.on('exit', code => {
-    if (code !== 0) console.error('Sign-in tool stopped:', attempt.output.slice(-500));
+    if (code !== 0 && current === attempt)
+      console.error('Sign-in tool stopped:', attempt.output.slice(-500));
     attempt.finish(code === 0 && isSignedIn() ? 'signed-in' : 'error');
   });
   return attempt.done;
 }
 
-// The fallback when signing in cannot finish in the pop-up (for example, a link sent by email
-// opens the person's own browser): the same page in their browser, and the code they paste.
+// Open the sign-in page in the person's browser (again, if they closed the tab).
 export function openInBrowser() {
-  if (!current?.authorizeUrl?.startsWith('https://')) return false;
+  if (!current?.authorizeUrl) return false;
   shell.openExternal(current.authorizeUrl);
   return true;
 }
 
-export function submitCode(text) {
-  const code = pastedCode(text);
-  if (!current || !code) return false;
-  current.child.stdin.write(code + '\n');
-  return true;
+export function cancelSignIn() {
+  current?.finish('canceled');
 }
 
 // Sign out: the tool revokes the sign-in with Anthropic and removes it. If it cannot reach
@@ -94,64 +104,16 @@ export async function signOut() {
   return revoked ? 'signed-out' : 'removed-here';
 }
 
-// Whether a window's contents belong to the sign-in pop-up, which follows its own rules instead
-// of the app's (the app's windows open nothing from the internet).
-export const isSignInContents = contents => contents.session === signInSession();
-
-// The pop-up's rules: secure pages only, no new windows, no downloads, no browser permissions.
-export function guardSignInContents(contents) {
-  const block = (event, url) => {
-    if (!allowedInPopup(url)) event.preventDefault();
-  };
-  contents.on('will-navigate', block);
-  contents.on('will-redirect', block);
-  contents.on('will-attach-webview', event => event.preventDefault());
-  contents.setWindowOpenHandler(({ url }) => {
-    // A sign-in step that asks for a new window opens in the pop-up instead.
-    if (allowedInPopup(url)) contents.loadURL(url);
-    return { action: 'deny' };
+// A port on this computer that nothing is using right now, for the browser to come back to.
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address();
+      server.close(() => resolve(port));
+    });
   });
-}
-
-function openPopup(parent, attempt) {
-  const popup = new BrowserWindow({
-    parent,
-    width: 500,
-    height: 760,
-    title: 'Sign in with Claude',
-    show: false, // shown once Anthropic's page is ready, not as an empty window
-    autoHideMenuBar: true,
-    webPreferences: {
-      partition: PARTITION,
-      sandbox: true,
-      contextIsolation: true,
-      nodeIntegration: false,
-    },
-  });
-  // Each address the pop-up reaches is checked: Anthropic's callback page carries the code.
-  const passCode = url => {
-    const code = codeFromCallback(url);
-    if (code && current === attempt) attempt.child.stdin.write(code + '\n');
-  };
-  popup.webContents.on('did-navigate', (_, url) => passCode(url));
-  popup.webContents.on('did-redirect-navigation', event => passCode(event.url));
-  popup.on('closed', () => {
-    attempt.popup = null;
-    attempt.finish('canceled');
-  });
-  popup.once('ready-to-show', () => popup.show());
-  popup.loadURL(attempt.authorizeUrl);
-  return popup;
-}
-
-let preparedSession = null;
-function signInSession() {
-  if (preparedSession) return preparedSession;
-  preparedSession = session.fromPartition(PARTITION);
-  preparedSession.setPermissionRequestHandler((_, __, answer) => answer(false));
-  preparedSession.setPermissionCheckHandler(() => false);
-  preparedSession.on('will-download', event => event.preventDefault());
-  return preparedSession;
 }
 
 // The tool to run: shipped with the installed app, or in vendor/ when run from source (fetched by
