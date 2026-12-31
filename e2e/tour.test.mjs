@@ -165,6 +165,21 @@ await run(
     await js(click('[data-a=rmstock]'));
     await wait(50);
     eq(await js(total), built, 'removing the stock puts the cost back');
+    // Fit to stock: 4 x 11 ft stock flats offer to make the 8 x 10 ft back wall 11 ft tall.
+    await js(click('[data-a=addstock][data-kind=flat]'));
+    await js(change('[data-sk="0:height"]', `11'`));
+    await js(change('[data-sk="0:count"]', '20'));
+    await wait(50);
+    await js(click('[data-a=fitstock]'));
+    await wait(50);
+    ok(
+      (await js(`document.getElementById('panel').textContent`)).includes('resized to fit stock'),
+      'a wall is resized to fit stock',
+    );
+    await js(click('#panel [data-a=undo]'));
+    await js(click('[data-a=rmstock]'));
+    await wait(50);
+    eq(await js(total), built, 'undo and removing the stock put the cost back');
     // Undo and redo everything the tour changed.
     for (let i = 0; i < 5; i++) await js(`document.getElementById('undo').click()`);
     for (let i = 0; i < 5; i++) await js(`document.getElementById('redo').click()`);

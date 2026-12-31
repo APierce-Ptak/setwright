@@ -2,7 +2,7 @@
 // asking.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { run, asked, answers, profile, ok, eq, wait, click, note } from './harness.mjs';
+import { run, asked, answers, profile, ok, eq, wait, waitFor, click, note } from './harness.mjs';
 await run(async ({ js }) => {
   await js(
     `(()=>{const s=document.getElementById('scene');s.value=0;s.dispatchEvent(new Event('change',{bubbles:true}))})()`,
@@ -42,18 +42,11 @@ await run(async ({ js }) => {
   await js(click('#dlg button[value=both]'));
   await wait(200);
   await js(click('nav [data-t=script]'));
-  ok(
-    (await js(`document.getElementById('L5').innerText`)).startsWith(
-      'An envelope lies on the table.',
-    ),
-    'line changed',
-  );
+  // Waits for the change instead of a fixed time: on a busy computer the redraw can be late.
+  const lineStarts = text => `document.getElementById('L5')?.innerText.startsWith('${text}')`;
+  ok(await waitFor(js, lineStarts('An envelope lies on the table.'), true), 'line changed');
   await js(click('#undo'));
-  await wait(100);
-  ok(
-    (await js(`document.getElementById('L5').innerText`)).startsWith('A telegram'),
-    'undo restores the line',
-  );
+  ok(await waitFor(js, lineStarts('A telegram'), true), 'undo restores the line');
   // A script word must be in the linked line.
   await js(click('nav [data-t=props]'));
   await js(

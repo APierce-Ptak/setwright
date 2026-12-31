@@ -1,0 +1,65 @@
+// Fit to stock: plain walls that could come wholly from the shop's stock flats if resized a
+// little, with what that would save. Code proposes and checks every offer; the person applies it.
+// No DOM.
+import { TYPES } from './parts.js';
+import { pullFromStock, stockKey, unitsOf } from './stock.js';
+import { takeoff } from './takeoff.js';
+
+// How far a wall may be resized to fit stock, in inches, each way.
+const FIT_TOLERANCE = 12;
+
+// Plain walls that could be built wholly from stock flats if resized a little, best saving first:
+// [{ id, name, scene, w, h, units, stock, saves }]. Each offer is checked by code: the resized
+// wall's flats are all that stock size, the shop has that many free, the size is within the
+// wall's limits, and saves (dollars) comes from the real take-off.
+export function stockFits(scenes, prices = {}, stock = []) {
+  const { pulled, sizes } = pullFromStock(scenes, stock);
+  const free = new Map(sizes.map(size => [size.stock, size.have - size.used]));
+  const total = takeoff(scenes, prices, stock).total;
+  const offers = [];
+  for (const scene of scenes)
+    for (const piece of scene.pieces) {
+      if (piece.type !== 'flat' || piece.owned) continue;
+      const units = unitsOf(piece);
+      if (units.every(({ unit }) => pulled.has(`${piece.id}:${unit}`))) continue;
+      const fits = stock
+        .filter(entry => entry.kind === 'flat')
+        .map(entry => fitTo(piece, entry, units, pulled, free))
+        .filter(Boolean)
+        .map(fit => ({ ...fit, saves: total - totalWith(scenes, piece, fit, prices, stock) }))
+        .filter(fit => fit.saves > 0)
+        .sort((a, b) => b.saves - a.saves);
+      if (fits.length)
+        offers.push({ id: piece.id, name: piece.name, scene: scene.title, ...fits[0] });
+    }
+  return offers.sort((a, b) => b.saves - a.saves);
+}
+
+// The size that builds this wall from one stock flat size, or null if none is close enough, the
+// shop has too few free, or the resized wall's flats would not be exactly that size.
+function fitTo(piece, entry, units, pulled, free) {
+  const key = stockKey(entry);
+  const count = Math.max(1, Math.round(piece.w / entry.width));
+  const [w, h] = [count * entry.width, entry.height];
+  const [, , smallest, largest] = TYPES.flat;
+  if (w === piece.w && h === piece.h) return null;
+  if (Math.abs(w - piece.w) > FIT_TOLERANCE || Math.abs(h - piece.h) > FIT_TOLERANCE) return null;
+  if (w < smallest[0] || w > largest[0] || h < smallest[1] || h > largest[1]) return null;
+  // Units of this wall already from that stock are freed when it is resized.
+  const ownPulled = units.filter(u => u.stock === key && pulled.has(`${piece.id}:${u.unit}`));
+  if (count > (free.get(key) || 0) + ownPulled.length) return null;
+  const resized = unitsOf({ ...piece, w, h });
+  if (resized.length !== count || resized.some(unit => unit.stock !== key)) return null;
+  return { w, h, units: count, stock: key };
+}
+
+// The take-off total with one piece resized.
+const totalWith = (scenes, piece, { w, h }, prices, stock) =>
+  takeoff(
+    scenes.map(scene => ({
+      ...scene,
+      pieces: scene.pieces.map(other => (other === piece ? { ...piece, w, h } : other)),
+    })),
+    prices,
+    stock,
+  ).total;
