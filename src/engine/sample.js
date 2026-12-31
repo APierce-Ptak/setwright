@@ -14,6 +14,9 @@ import { pieceWords, NATURAL_COLORS } from './link.js';
 export const pieceIds = { next: 1 };
 // A piece of a type at its default size: position x, z; turn rot; paints c1, c2; where it came from
 // (src) and why. extra overrides any field.
+// Paint [main, trim] for a new piece before anyone chooses colors: a plain gray-brown.
+export const NEW_PIECE_PAINT = ['#8a8378', '#4a443c'];
+
 export const makePiece = (type, name, x, z, rot, c1, c2, src, why, extra = {}) => {
   const [, v] = TYPES[type];
   return {

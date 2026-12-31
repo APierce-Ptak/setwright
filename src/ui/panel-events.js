@@ -14,7 +14,14 @@ import { hasWord, changeType, pieceWords } from '../engine/link.js';
 import { TYPES } from '../engine/parts.js';
 import { clean, cleanCrew, cleanStockEntry } from '../engine/project.js';
 import { stockEntry } from '../engine/stock.js';
-import { lightingMood, makePiece, pieceIds, makeLight, sample } from '../engine/sample.js';
+import {
+  lightingMood,
+  makePiece,
+  pieceIds,
+  makeLight,
+  sample,
+  NEW_PIECE_PAINT,
+} from '../engine/sample.js';
 import { buildOnce, shiftCsv } from '../engine/shift.js';
 import {
   esc,
@@ -55,7 +62,6 @@ import { scene3d } from './view-3d.js';
 const WALL_LIKE = /flat|door|window|arch$/;
 const MAX_HEIGHT_OFF_FLOOR = 120; // inches
 const STAGE_LIMITS = { width: [120, 720], depth: [96, 480] }; // inches
-const NEW_PIECE_PAINT = ['#8a8378', '#4a443c'];
 const COPY_OFFSET = 12; // a duplicate lands this far right and downstage, in inches
 
 // ---------- tabs, scenes, undo ----------
