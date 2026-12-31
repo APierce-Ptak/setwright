@@ -6,6 +6,7 @@ import { unlinkSync } from 'node:fs';
 import { join, extname, basename } from 'node:path';
 import { writeAtomic, readLimited, safeName, LIMIT, SAVE_EXT } from './files.mjs';
 import * as keys from './keys.mjs';
+import * as signin from './claude-signin.mjs';
 import * as ai from './ai.mjs';
 import { pdfToText } from './pdf.mjs';
 import { repairPrompt, repairSchema, safeScene } from '../src/engine/repair.js';
@@ -41,6 +42,7 @@ let mainWindow = null,
   closingNow = false;
 const hasUnsavedChanges = () => latestJson !== null && latestJson !== savedJson;
 const recoveryFile = () => join(app.getPath('userData'), 'recovery.json');
+signin.useSettingsFolder(join(app.getPath('userData'), 'anthropic'));
 const documentName = () => (projectPath ? basename(projectPath) : 'Untitled');
 const updateTitle = () => {
   if (!mainWindow) return;
@@ -221,6 +223,11 @@ handle('project:save', as => saveProject(!!as));
 handle('keys:set', keys.set);
 handle('keys:has', keys.has);
 handle('keys:clear', keys.clear);
+handle('signin:start', () => signin.signIn());
+handle('signin:status', () => signin.isSignedIn());
+handle('signin:out', () => signin.signOut());
+handle('signin:browser', () => signin.openInBrowser());
+handle('signin:cancel', () => signin.cancelSignIn());
 listen('project:changed', (json, fresh) => {
   if (typeof json !== 'string' || json.length > LIMIT) return;
   latestJson = json;
@@ -258,21 +265,25 @@ function cleanStage(stage) {
   ];
 }
 
-// Run one AI request with the saved key for provider: work(apiKey, signal) returns the answer.
-// A new request cancels the one in progress. Returns { ok: true, json } or { ok: false, code } with
-// the codes the page knows (desktop/ai.mjs).
+// How to reach provider: its saved key, else for Claude the person's sign-in, else null. A key
+// wins when there are both, since it was set up on purpose for this app.
+async function authFor(provider) {
+  const apiKey = await keys.read(provider).catch(() => null);
+  if (apiKey) return { apiKey };
+  if (provider === 'anthropic' && signin.isSignedIn()) return { profile: signin.PROFILE };
+  return null;
+}
+
+// Run one AI request with the saved key or sign-in for provider: work(auth, signal) returns the
+// answer. A new request cancels the one in progress. Returns { ok: true, json } or { ok: false,
+// code } with the codes the page knows (desktop/ai.mjs).
 async function askAI(provider, work) {
-  let apiKey;
-  try {
-    apiKey = await keys.read(provider);
-  } catch {
-    return { ok: false, code: 'no_key' };
-  }
-  if (!apiKey) return { ok: false, code: 'no_key' };
+  const auth = await authFor(provider);
+  if (!auth) return { ok: false, code: 'no_key' };
   currentRequest?.abort();
   const request = (currentRequest = new AbortController());
   try {
-    return { ok: true, json: await work(apiKey, request.signal) };
+    return { ok: true, json: await work(auth, request.signal) };
   } catch (e) {
     return { ok: false, code: request.signal.aborted ? 'canceled' : e.code || 'failed' };
   } finally {
@@ -293,8 +304,8 @@ handle('ai:draft', async (provider, rows, stage) => {
     return { ok: false, code: 'too_long' };
   const progress = (part, parts) =>
     mainWindow?.webContents.send('menu', 'progress', { part, parts });
-  return askAI(provider, (apiKey, signal) =>
-    ai.draft({ provider, apiKey, rows, stage: cleanStage(stage), signal, baseURL, progress }),
+  return askAI(provider, (auth, signal) =>
+    ai.draft({ provider, auth, rows, stage: cleanStage(stage), signal, baseURL, progress }),
   );
 });
 
@@ -311,10 +322,10 @@ handle('ai:repair', async (provider, scene, stage) => {
   if (!safe || !safe.pieces.length) return { ok: false, code: 'bad_request' };
   const problems = checkScene(safe, size).filter(check => check.kind !== 'link');
   if (!problems.length) return { ok: true, json: { moves: [] } };
-  return askAI(provider, (apiKey, signal) =>
+  return askAI(provider, (auth, signal) =>
     ai.askJSON({
       provider,
-      apiKey,
+      auth,
       prompt: repairPrompt(safe, size, problems),
       schema: repairSchema(),
       name: 'set_repair',

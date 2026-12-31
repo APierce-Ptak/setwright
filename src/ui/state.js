@@ -51,6 +51,8 @@ export const app = {
   paletteName: 'Victorian',
   aiProvider: 'anthropic', // which AI service reads scripts in the desktop app
   aiKeySaved: false,
+  claudeSignedIn: false, // signed in with Claude (desktop app), checked at start
+  signingIn: false, // a sign-in is open in the person's browser
   // Report the next change as the saved state: after start, open or restore.
   nextChangeIsSaved: true,
 };

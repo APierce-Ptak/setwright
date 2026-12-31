@@ -1,7 +1,10 @@
 // Turn a plain-text play, such as a Project Gutenberg file, into a Setwright project without the
 // AI: one scene per SCENE heading, with the set pieces and props its script names (the same
 // offline finders as the Set and Props tabs), checked by clean() like any opened file.
-//   node tools/play-to-project.mjs <play.txt> <project.json> --name "Macbeth"
+//   node tools/play-to-project.mjs <play.txt> <project.json> --name "Macbeth" \
+//     [--scripts <out.json>]
+// --scripts also writes the play's text as a demo for the app: { name, text, scenes: [{ title,
+// text }] }, the whole play and each scene, for the Script tab's "Try a demo"
 import { readFileSync, writeFileSync } from 'node:fs';
 import { findPieces } from '../src/engine/find-pieces.js';
 import { clean } from '../src/engine/project.js';
@@ -31,6 +34,8 @@ for (const scene of scenes) {
   scene.props = findProps(scene.text);
 }
 const project = clean({ name, stage: STAGE, scenes });
+const scriptsAt = process.argv.indexOf('--scripts');
+if (scriptsAt > 0) writeDemoScripts(process.argv[scriptsAt + 1], scenes);
 checkNothingLost(scenes, project);
 writeFileSync(outputPath, JSON.stringify(project, null, 1));
 const count = key => project.scenes.reduce((sum, scene) => sum + scene[key].length, 0);
@@ -38,6 +43,17 @@ console.log(
   `${project.scenes.length} scenes, ${count('text')} lines, ${count('pieces')} set pieces, ` +
     `${count('props')} props -> ${outputPath}`,
 );
+
+// The play's text for reading with the AI: the whole play (from the first scene) and each scene.
+function writeDemoScripts(path, playScenes) {
+  const textOf = scene => scene.text.map(line => line.t).join('\n\n');
+  const demo = {
+    name,
+    text: playScenes.map(textOf).join('\n\n'),
+    scenes: playScenes.map(scene => ({ title: scene.title, text: textOf(scene) })),
+  };
+  writeFileSync(path, JSON.stringify(demo));
+}
 
 // The play without Project Gutenberg's front and back matter, when it has them.
 function gutenbergBody(text) {

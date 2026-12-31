@@ -1,7 +1,7 @@
 {
   "name": "setstage",
   "productName": "Setwright",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "UNLICENSED",
   "description": "Reads a script, drafts a stage set in 3D, and produces the cut list, paint and budget.",
   "private": true,
@@ -11,7 +11,8 @@
     "start": "node serve.mjs",
     "desktop": "electron .",
     "test": "node --test test/*.test.js",
-    "dist:win": "electron-builder --win",
+    "fetch-ant": "node tools/fetch-ant.mjs",
+    "dist:win": "node tools/fetch-ant.mjs && electron-builder --win",
     "dist:mac": "electron-builder --mac",
     "period-test": "electron desktop/period-test.mjs",
     "e2e": "node e2e/run.mjs",
@@ -39,6 +40,12 @@
     "directories": {
       "output": "dist"
     },
+    "extraResources": [
+      {
+        "from": "vendor/ant",
+        "to": "ant"
+      }
+    ],
     "win": {
       "target": [
         "nsis"

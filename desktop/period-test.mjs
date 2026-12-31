@@ -108,7 +108,7 @@ async function main() {
           ? fake(test)
           : await askJSON({
               provider,
-              apiKey,
+              auth: { apiKey },
               schema,
               name: 'period_brief',
               prompt: periodPrompt(PERIOD_KEY[test].play, TESTS[test].rows),

@@ -45,9 +45,11 @@ const parseAnswer = text => {
   return parsed;
 };
 
-async function claude({ apiKey, prompt, schema, signal, baseURL }) {
+async function claude({ auth, prompt, schema, signal, baseURL }) {
   // The SDK retries rate limits, overloads and dropped connections itself.
-  const client = new Anthropic({ apiKey, baseURL, maxRetries: 3 });
+  // A key, or the person's sign-in kept as a profile (claude-signin.mjs).
+  const credential = auth.apiKey ? { apiKey: auth.apiKey } : { profile: auth.profile };
+  const client = new Anthropic({ ...credential, baseURL, maxRetries: 3 });
   for (let attempt = 0; attempt < 2; attempt++) {
     let msg;
     try {
@@ -82,8 +84,9 @@ async function claude({ apiKey, prompt, schema, signal, baseURL }) {
   throw new AIError('bad_answer');
 }
 
-async function chatgpt({ apiKey, prompt, schema, name, signal, baseURL }) {
-  const client = new OpenAI({ apiKey, baseURL, maxRetries: 3 });
+async function chatgpt({ auth, prompt, schema, name, signal, baseURL }) {
+  if (!auth.apiKey) throw new AIError('no_key');
+  const client = new OpenAI({ apiKey: auth.apiKey, baseURL, maxRetries: 3 });
   let response;
   try {
     response = await client.responses.create(
@@ -107,10 +110,11 @@ async function chatgpt({ apiKey, prompt, schema, name, signal, baseURL }) {
 }
 
 // One schema-constrained request. Used by draft() and by the period test (desktop/period-test.mjs).
-export function askJSON({ provider, apiKey, prompt, schema, name = 'answer', signal, baseURL }) {
+// auth is how to reach the service: { apiKey }, or for Claude { profile }, a sign-in.
+export function askJSON({ provider, auth, prompt, schema, name = 'answer', signal, baseURL }) {
   if (!PROVIDERS.includes(provider)) throw new AIError('bad_request', 'Unknown AI service.');
   return (provider === 'anthropic' ? claude : chatgpt)({
-    apiKey,
+    auth,
     prompt,
     schema,
     name,
@@ -121,9 +125,9 @@ export function askJSON({ provider, apiKey, prompt, schema, name = 'answer', sig
 
 // Read a whole script, in parts if it is long. Line numbers stay those of the whole script,
 // so the page can link every piece to its line. progress(part, parts) is called before each part.
-export async function draft({ provider, apiKey, rows, stage, signal, progress, baseURL }) {
+export async function draft({ provider, auth, rows, stage, signal, progress, baseURL }) {
   if (!PROVIDERS.includes(provider)) throw new AIError('bad_request', 'Unknown AI service.');
-  if (!apiKey) throw new AIError('no_key');
+  if (!auth?.apiKey && !(provider === 'anthropic' && auth?.profile)) throw new AIError('no_key');
   const parts = splitScript(rows, PART_CHARS),
     whole = { name: '', scenes: [] },
     schema = draftSchema();
@@ -132,7 +136,7 @@ export async function draft({ provider, apiKey, rows, stage, signal, progress, b
     progress?.(i + 1, parts.length);
     const answer = await askJSON({
       provider,
-      apiKey,
+      auth,
       prompt: draftPrompt(part.rows, stage, part.start),
       schema,
       name: 'set_draft',

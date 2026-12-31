@@ -76,23 +76,27 @@ export const menu = label => {
   fail('no menu item ' + label);
 };
 
+// Tests must not pop up on the person's screen while they work. A window is shown (a window never
+// shown skips drawing, and dialogs and screenshots depend on it), but off-screen, off the taskbar,
+// and without taking focus. E2E_VISIBLE=1 keeps windows on screen, to watch a run.
+function keepOffScreen(w) {
+  if (process.env.E2E_VISIBLE) return;
+  w.setSkipTaskbar(true);
+  w.show = () => {
+    w.setPosition(-4000, -4000);
+    w.showInactive();
+  };
+}
+
 // Start the app, then run test({w, js}) once the page has loaded. Ends with exit code 0 when test
 // returns.
 // allow: page errors a test expects (a blocked request logs one), so they don't fail it.
 export async function run(test, { timeout = 60000, keepOpen = false, allow = null } = {}) {
   const timer = setTimeout(() => fail('timed out'), timeout);
   app.on('browser-window-created', (_, w) => {
-    if (w.id !== 1) return; // hidden helper windows (PDF printing) are not the app window
-    // Tests must not pop up on the person's screen while they work. The window is shown (a window
-    // never shown skips drawing, and dialogs and screenshots depend on it), but off-screen, off
-    // the taskbar, and without taking focus. E2E_VISIBLE=1 keeps it on screen, to watch a run.
-    if (!process.env.E2E_VISIBLE) {
-      w.setSkipTaskbar(true);
-      w.show = () => {
-        w.setPosition(-4000, -4000);
-        w.showInactive();
-      };
-    }
+    // Other windows: hidden helpers (PDF printing) and the sign-in pop-up, kept off-screen too.
+    if (w.id !== 1) return keepOffScreen(w);
+    keepOffScreen(w);
     w.webContents.on('console-message', e => {
       if (e.level === 'error' && !/fonts\.googleapis/.test(e.message) && !allow?.test(e.message))
         fail('page error: ' + e.message);

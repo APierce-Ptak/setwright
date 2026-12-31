@@ -21,6 +21,7 @@ import {
   commitKeepingApproval,
 } from './state.js';
 import { checkKey } from './reading.js';
+import { checkSignIn } from './claude-signin.js';
 import { openAny, openText, showMessage } from './files.js';
 import { drawScreen, PANELS } from './panels.js';
 // These two only register event handlers, so they are imported for that alone.
@@ -112,6 +113,7 @@ function connectDesktop() {
     },
   };
   checkKey();
+  checkSignIn();
   byId('panel').addEventListener('change', e => {
     if (e.target.id !== 'aiprov') return;
     app.aiProvider = e.target.value;

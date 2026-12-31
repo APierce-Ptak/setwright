@@ -23,4 +23,11 @@ contextBridge.exposeInMainWorld('setstage', {
     has: provider => ipcRenderer.invoke('keys:has', String(provider)),
     clear: provider => ipcRenderer.invoke('keys:clear', String(provider)),
   },
+  signIn: {
+    start: () => ipcRenderer.invoke('signin:start'),
+    status: () => ipcRenderer.invoke('signin:status'),
+    out: () => ipcRenderer.invoke('signin:out'),
+    inBrowser: () => ipcRenderer.invoke('signin:browser'),
+    cancel: () => ipcRenderer.invoke('signin:cancel'),
+  },
 });
