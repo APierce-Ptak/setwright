@@ -897,15 +897,29 @@ export function parts(piece) {
       addDecoration(0, 0.45, 0, w - 22, 0.2, d - 22, 2);
       addDecoration(0, 0.55, 0, w - 28, 0.2, d - 28, 1);
     },
+    // A shaded lamp, or a candle stand when its name says so: a period piece should not get a
+    // lampshade.
     lamp() {
+      if (CANDLE_NAMES.test(piece.name)) return addCandleStand();
       addDecoration(0, 0.75, 0, 11, 1.5, 11, 2);
       addDecoration(0, h / 2, 0, 1.2, h, 1.2, 2);
       addDecoration(0, h - 5, 0, Math.min(w, 16), 10, Math.min(w, 16), 1, { glow: 1 });
     },
   };
+  // A base, a thin stem, a drip dish, and a candle whose flame is the only part that glows.
+  function addCandleStand() {
+    addDecoration(0, 0.75, 0, 10, 1.5, 10, 2);
+    addDecoration(0, (h - 6.5) / 2, 0, 1.2, h - 9.5, 1.2, 2);
+    addDecoration(0, h - 7.625, 0, 6, 0.75, 6, 2);
+    addDecoration(0, h - 4.25, 0, 1.5, 6, 1.5, 1);
+    addDecoration(0, h - 0.625, 0, 0.75, 1.25, 0.75, 1, { glow: 1 });
+  }
   RECIPES[piece.type]();
   return partsList;
 }
+// Lamp names that mean a candle, drawn without a shade.
+const CANDLE_NAMES = /candle|candelabr|sconce|taper/i;
+
 // Every piece type: [label, default size, smallest, largest], each size [width, height, depth] in
 // inches. Sizes are kept within these limits, which also keep every part within stock sizes.
 export const TYPES = {

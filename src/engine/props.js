@@ -88,12 +88,8 @@ export function findProps(text, have = []) {
   const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
   const reading = directions(text);
   for (const [index, line] of text.entries()) {
-    const { direction, dialogue, who } = reading[index];
-    const hits = [
-      ...propWords(direction),
-      ...propWords(dialogue).filter(hit => namedAsObject(dialogue, hit)),
-    ];
-    for (const hit of hits) {
+    const { who } = reading[index];
+    for (const hit of namedThings(reading[index], propWords)) {
       const word = line.t.substr(hit.i, hit.w.length);
       const name = capitalize(hit.name);
       const known = have.concat(out).find(prop => sameName(prop.name, name));
@@ -150,7 +146,7 @@ export const charactersIn = text => [
 // on over wrapped lines; "NAME: ..." is one line, as screenplays write it. Text in [brackets] or
 // (parentheses) is direction even inside a speech, also when it runs over several lines. "Enter
 // ...", "EDITH burns the letter" and anything outside a speech are direction.
-function directions(text) {
+export function directions(text) {
   let speaking = '';
   let depth = 0; // brackets open from earlier lines
   return text.map(line => {
@@ -180,7 +176,16 @@ function directions(text) {
   });
 }
 
-// In dialogue, a prop word counts only as a thing: right after the, a, my, his and the like (one
+// The words wordsIn finds in one line read by directions(): all of them in stage directions, and
+// in dialogue only those named as a thing. Each hit gains spoken: true when it is from dialogue.
+export const namedThings = ({ direction, dialogue }, wordsIn) => [
+  ...wordsIn(direction),
+  ...wordsIn(dialogue)
+    .filter(hit => namedAsObject(dialogue, hit))
+    .map(hit => ({ ...hit, spoken: true })),
+];
+
+// In dialogue, a word counts only as a thing: right after the, a, my, his and the like (one
 // word between is allowed, "my keen knife"), and not followed by "of" ("the blanket of the dark").
 const DETERMINER =
   /\b(the|a|an|this|that|these|those|my|your|his|her|its|our|their|thy|thine)\s+(\S+\s+)?$/i;
