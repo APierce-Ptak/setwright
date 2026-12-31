@@ -54,18 +54,23 @@ export const stageDirection = piece => {
   return across === 'center' && upDown === 'center' ? 'center stage' : `${across}, ${upDown}`;
 };
 
+// What a crew needs to know to handle a piece: its type and footprint (width and depth, inches).
+const sizeOf = piece => ({ type: piece.type, w: piece.w, d: piece.d });
+
 // The change from scene a to scene b: strikes, sets and moves, in a crew's order (strike first).
+// Each move also carries the piece's type, w and d.
 export function shiftPlot(a, b) {
   const { pairs, strike, set } = pairPieces(a.pieces, b.pieces);
   const out = [];
   for (const p of strike)
-    out.push({ do: 'Strike', piece: p.name, from: stageDirection(p), to: '' });
+    out.push({ do: 'Strike', piece: p.name, from: stageDirection(p), to: '', ...sizeOf(p) });
   for (const [p, q] of pairs) {
     const moved = Math.hypot(p.x - q.x, p.z - q.z) > MOVED || !close(p.y, q.y, 1);
     const turnDifference = ((((p.rot - q.rot) % 360) + 540) % 360) - 180; // -180 to 180
     const turned = !close(turnDifference, 0, TURNED);
     if (moved || turned)
       out.push({
+        ...sizeOf(q),
         do: moved ? 'Move' : 'Turn',
         piece: q.name,
         from: stageDirection(p),
@@ -78,7 +83,8 @@ export function shiftPlot(a, b) {
               : ''),
       });
   }
-  for (const q of set) out.push({ do: 'Set', piece: q.name, from: '', to: stageDirection(q) });
+  for (const q of set)
+    out.push({ do: 'Set', piece: q.name, from: '', to: stageDirection(q), ...sizeOf(q) });
   return {
     from: a.title,
     to: b.title,
