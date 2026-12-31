@@ -109,6 +109,22 @@ const fail = (res, status, type) =>
   res
     .writeHead(status, { 'content-type': 'application/json', 'retry-after-ms': '1' })
     .end(JSON.stringify({ type: 'error', error: { type, message: type } }));
+// An error with the service's own wording, as each service sends an empty balance.
+const failSaying = (res, status, error) =>
+  res
+    .writeHead(status, { 'content-type': 'application/json', 'retry-after-ms': '1' })
+    .end(JSON.stringify({ type: 'error', error }));
+const NO_CLAUDE_CREDIT = {
+  type: 'invalid_request_error',
+  message:
+    'Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing ' +
+    'to upgrade or purchase credits.',
+};
+const NO_OPENAI_QUOTA = {
+  type: 'insufficient_quota',
+  code: 'insufficient_quota',
+  message: 'You exceeded your current quota, please check your plan and billing details.',
+};
 const run = (base, provider, extra = {}) =>
   draft({
     provider,
@@ -150,6 +166,8 @@ test('error codes: bad key, rate limit, overload, bad request, refusal, cut-off,
     ['anthropic', res => fail(res, 429, 'rate_limit_error'), 'rate_limited'],
     ['anthropic', res => fail(res, 529, 'overloaded_error'), 'busy'],
     ['anthropic', res => fail(res, 400, 'invalid_request_error'), 'bad_request'],
+    ['anthropic', res => failSaying(res, 400, NO_CLAUDE_CREDIT), 'no_credits'],
+    ['openai', res => failSaying(res, 429, NO_OPENAI_QUOTA), 'no_credits'],
     ['anthropic', res => claudeSays(res, '', `refusal`), 'refused'],
     ['anthropic', res => claudeSays(res, '{"scenes":[', `max_tokens`), 'too_long'],
     ['anthropic', res => claudeSays(res, 'not json'), 'bad_answer'],

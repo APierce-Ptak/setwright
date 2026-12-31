@@ -199,7 +199,19 @@ function readFailure(error) {
 
 // Plain messages for the error codes from desktop/ai.mjs and claude.ai.
 const READ_ERRORS = {
-  no_key: service => `Add your ${service} API key first.`,
+  no_key: service =>
+    service === 'Claude'
+      ? 'Sign in with Claude (under AI service) or add an API key first.'
+      : `Add your ${service} API key first.`,
+  // A Claude subscription does not pay for apps like this one; only the developer account's own
+  // API credits do. People are surprised by that, so say it plainly.
+  no_credits: service =>
+    service === 'Claude'
+      ? 'Your Anthropic developer account has no API credits. Add some at platform.claude.com, ' +
+        'Settings, Billing. A Claude Pro or Max subscription does not cover apps like Setwright, ' +
+        'but Max and Team plans include monthly API credits you can claim on claude.ai, ' +
+        'Settings, Billing.'
+      : `Your ${service} account has no credits left. Add some at platform.openai.com, Billing.`,
   bad_key: service => `${service} did not accept the key. Check it under AI service.`,
   rate_limited: service =>
     `${service} is busy or a usage limit was reached. Try again in a minute.`,
