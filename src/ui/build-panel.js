@@ -9,7 +9,8 @@ import { MATERIALS, materialName } from '../engine/parts.js';
 import { buildOnce, shifts } from '../engine/shift.js';
 import { takeoff } from '../engine/takeoff.js';
 import { esc, feetAndInches, formatFraction } from '../engine/units.js';
-import { when, each, flag, money } from './html.js';
+import { when, each, flag, money, duration } from './html.js';
+import { changeTiming } from '../engine/shift-timing.js';
 import { app, currentScene, platform } from './state.js';
 
 // A small color square before a paint in the To buy list.
@@ -194,13 +195,19 @@ function sceneChanges() {
   const count = (n, word, words) => `${n} ${n > 1 ? words : word}`;
   const where = move =>
     move.do === 'Strike' ? move.from : move.do === 'Set' ? move.to : `${move.from} → ${move.to}`;
+  const crew = app.project.crew;
   return `<h3>Scene changes</h3><p class="s">What the crew strikes, sets and moves between scenes.
     Stage left and right are the actor's, facing the audience; distances are from center.</p>
+  <label>Crew for scene changes<input id="crew" inputmode="numeric" size="3" value="${crew}">
+    </label><p class="s">Times are rough estimates from each piece's size, not measured.
+    Rehearse the change to know.</p>
   ${each(
     shifts(app.project.scenes),
     change => `<details><summary>${esc(change.from)} → ${esc(change.to)}: ${
       change.moves.length ? count(change.moves.length, 'change', 'changes') : 'no changes'
-    }${when(change.stays, `, ${count(change.stays, 'stays', 'stay')} put`)}</summary>
+    }${when(change.stays, `, ${count(change.stays, 'stays', 'stay')} put`)}${timing(
+      changeTiming(change, crew),
+    )}</summary>
     <table><tbody>${each(
       change.moves,
       move => `<tr><td><b>${move.do}</b></td><td>${esc(move.piece)}</td>
@@ -211,6 +218,12 @@ function sceneChanges() {
     platform.fileSaver,
     '<button data-a="shiftcsv">Save shift plot for a spreadsheet</button>',
   )}`;
+}
+
+// ', about 55 s', and a warning when a piece needs more people than the crew has.
+function timing({ seconds, crewNeeded, shortHanded }) {
+  if (!seconds) return '';
+  return `, about ${duration(seconds)}${when(shortHanded, ` <b>(needs ${crewNeeded} crew)</b>`)}`;
 }
 
 // The files in the production package, who each is for, and the buttons that save them.

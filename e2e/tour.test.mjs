@@ -180,6 +180,16 @@ await run(
     await js(click('[data-a=rmstock]'));
     await wait(50);
     eq(await js(total), built, 'undo and removing the stock put the cost back');
+    // Scene changes show a rough time, and a crew too small for a piece is flagged.
+    await js(change('#scope', 'all'));
+    await wait(50);
+    const changes = `[...document.querySelectorAll('#panel summary')].map(s => s.textContent).join()`;
+    ok((await js(changes)).includes('about 7 min'), 'a scene change has a time');
+    await js(change('#crew', '1'));
+    await wait(50);
+    ok((await js(changes)).includes('needs 4 crew'), 'too small a crew is flagged');
+    await js(change('#crew', '4'));
+    await js(change('#scope', 'scene'));
     // Undo and redo everything the tour changed.
     for (let i = 0; i < 5; i++) await js(`document.getElementById('undo').click()`);
     for (let i = 0; i < 5; i++) await js(`document.getElementById('redo').click()`);

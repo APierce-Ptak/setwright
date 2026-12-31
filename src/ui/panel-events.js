@@ -12,7 +12,7 @@ import { TESTS } from '../engine/test-plays.js';
 import { productionPackage, buildCsv } from '../engine/exchange.js';
 import { hasWord, changeType, pieceWords } from '../engine/link.js';
 import { TYPES } from '../engine/parts.js';
-import { clean, cleanStockEntry } from '../engine/project.js';
+import { clean, cleanCrew, cleanStockEntry } from '../engine/project.js';
 import { stockEntry } from '../engine/stock.js';
 import { lightingMood, makePiece, pieceIds, makeLight, sample } from '../engine/sample.js';
 import { buildOnce, shiftCsv } from '../engine/shift.js';
@@ -203,6 +203,12 @@ function setStockField(indexAndField, text) {
 }
 
 const FIELD_CHANGES = {
+  // Crew for scene changes; it changes the time estimates, not the set.
+  crew(input) {
+    app.project.crew = cleanCrew(input.value);
+    commitKeepingApproval();
+  },
+
   // The whole show's budget: '$1,500' reads as 1500; empty or nonsense means none.
   budget(input) {
     app.project.budget = Math.max(0, parseFloat(input.value.replace(/[$,\s]/g, '')) || 0);

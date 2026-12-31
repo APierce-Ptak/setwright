@@ -26,3 +26,12 @@ export const money = dollars => '$' + Math.round(dollars).toLocaleString('en-US'
 
 // '45%' from a fraction such as 0.45.
 export const percent = fraction => Math.round(fraction * 100) + '%';
+
+// '55 s' or '1 min 30 s', to the nearest 5 seconds: estimates are no finer than that.
+export function duration(seconds) {
+  const rounded = Math.round(seconds / 5) * 5;
+  const minutes = Math.floor(rounded / 60);
+  const rest = rounded % 60;
+  if (!minutes) return `${rest} s`;
+  return rest ? `${minutes} min ${rest} s` : `${minutes} min`;
+}
