@@ -271,7 +271,7 @@ Decided: the product will be named **Setwright** (rename after these fixes; keep
 
 ## Props tracking (December 30)
 
-`src/engine/props-tracking.js`: each prop followed from scene to scene by name: who uses it, new, carried from the scene before, or back from an earlier scene after skipping some, where it starts (its preset, or where it was carried from), and whether to strike or reset it after the scene. Saved from the Props tab for the whole show. Not done: props tables by side (SL/SR).
+`src/engine/props-tracking.js`: each prop followed from scene to scene by name: who uses it, new, carried from the scene before, or back from an earlier scene after skipping some, where it starts (its preset, or where it was carried from), and whether to strike or reset it after the scene. Saved from the Props tab for the whole show. The sheet's Preset side column reads the preset text: "SL" or "stage left" means stage left, "SR" or "stage right" means stage right, any other preset means on stage, and an empty one means not placed. Carried props have no side. Not done: a printed props table layout.
 
 ## Script revisions (December 30)
 
