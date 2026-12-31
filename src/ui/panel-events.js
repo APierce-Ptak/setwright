@@ -21,8 +21,8 @@ import { scrollPanelToTop, byId, showDialog } from './dom.js';
 import { reviseScene } from '../engine/revise.js';
 import { tapeOutCsv } from '../engine/tape-out.js';
 import { scriptLines } from '../engine/script.js';
-import { costDrivers, scenesToBuild } from './build-panel.js';
-import { stockFits } from '../engine/fit-stock.js';
+import { costDrivers } from './build-panel.js';
+import { showStockFits } from './stock-box.js';
 import { openAny, printPdf, saveDesk, saveOrDownload, fileName } from './files.js';
 import { percent } from './html.js';
 import { readScript, stopReading } from './reading.js';
@@ -554,16 +554,14 @@ const PANEL_ACTIONS = {
     commitKeepingApproval();
   },
 
-  // Resize a wall to fit stock. The offer is worked out again here, not read from the button.
+  // Resize a wall, and its copies in later scenes, to fit stock. The offer is worked out again
+  // here, not read from the button.
   fitstock(scene, piece, button) {
-    const { scenes } = scenesToBuild();
-    const offer = stockFits(scenes, app.project.prices, app.project.stock).find(
-      fit => fit.id === +button.dataset.id,
-    );
-    const wall = app.project.scenes.flatMap(s => s.pieces).find(p => p.id === offer?.id);
-    if (!wall) return;
-    Object.assign(wall, { w: offer.w, h: offer.h });
-    commitChange(`${wall.name} resized to fit stock.`);
+    const offer = showStockFits().find(fit => fit.id === +button.dataset.id);
+    if (!offer) return;
+    const walls = app.project.scenes.flatMap(s => s.pieces).filter(p => offer.ids.includes(p.id));
+    for (const wall of walls) Object.assign(wall, { w: offer.w, h: offer.h });
+    commitChange(`${offer.name} resized to fit stock.`);
   },
 
   rmstock(scene, piece, button) {

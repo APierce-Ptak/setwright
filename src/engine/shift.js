@@ -96,8 +96,8 @@ export function shiftPlot(a, b) {
 export const shifts = scenes => scenes.slice(1).map((b, i) => shiftPlot(scenes[i], b));
 
 // Scenes for an "all scenes" build list: a piece that is the same physical piece as one built for
-// an earlier scene is marked owned (built already), so takeoff() counts it once. Returns copies,
-// and how many were reused.
+// an earlier scene is marked owned (built already), so takeoff() counts it once, and reusedFrom
+// names the built piece it is. Returns copies, and how many were reused.
 export function buildOnce(scenes) {
   const pool = [];
   let reused = 0;
@@ -109,7 +109,7 @@ export function buildOnce(scenes) {
       if (match < 0) return piece;
       taken.add(match);
       reused++;
-      return { ...piece, owned: true, reused: true };
+      return { ...piece, owned: true, reused: true, reusedFrom: pool[match].id };
     });
     pool.push(...pieces.filter(piece => !piece.owned));
     return { ...scene, pieces };
