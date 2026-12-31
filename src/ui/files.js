@@ -4,10 +4,10 @@
 import { clean } from '../engine/project.js';
 import { scriptText } from '../engine/script.js';
 import { byId } from './dom.js';
+import { LONGEST_SCRIPT } from './reading.js';
 import { platform, app, draw, resetNextId, saveState, commitKeepingApproval } from './state.js';
 import { showPieceTag } from './view-3d.js';
 
-const LONGEST_SCRIPT = 250000; // characters kept from an opened script
 const MESSAGE_SECONDS = 4;
 const DESCRIPTIONS = { csv: 'build list', zip: 'production package', png: 'stage view' };
 // Why the desktop app could not open a file, from desktop/main.mjs.
@@ -59,7 +59,8 @@ export async function printPdf(kind, what) {
 export async function openText(name, text, fromDesktop) {
   if (/\.json$/i.test(name)) return openProject(text, fromDesktop);
   try {
-    app.project.draft = scriptText(name, text).slice(0, LONGEST_SCRIPT);
+    // Kept up to the most any reading allows; a browser says so if it is too long to read.
+    app.project.draft = scriptText(name, text).slice(0, LONGEST_SCRIPT.desktop);
     app.scriptStatus = '';
     app.tab = 'script';
     saveState();
