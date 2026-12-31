@@ -307,10 +307,18 @@ export function pdfLayout(pages, { maxPages = 400 } = {}) {
 
 // ---------- pasted text ----------
 
+// The most characters a script line holds in a project (clean() keeps no more).
+export const LONGEST_LINE = 800;
+
 // Script text as lines to read. A script that separates paragraphs with blank lines and wraps
 // them (as Project Gutenberg and copied documents do) gets one line per paragraph, so each line is
-// a whole speech or direction. A script without blank lines is kept a line per line.
+// a whole speech or direction. A script without blank lines is kept a line per line. A line longer
+// than a project holds (a long soliloquy) is split at sentence ends, so no words are lost.
 export function scriptLines(text) {
+  return readLines(text).flatMap(splitLongLine);
+}
+
+function readLines(text) {
   // Blank lines at the start and end are not paragraph breaks.
   const lines = String(text).trim().split(/\r?\n/);
   const hasParagraphs = lines.some(line => !line.trim());
@@ -325,4 +333,24 @@ export function scriptLines(text) {
         .join(' '),
     )
     .filter(Boolean);
+}
+
+// A line in pieces of at most LONGEST_LINE characters: cut after the last sentence end that fits
+// (past the first quarter), else at the last space, else (one unbroken run) at the limit.
+function splitLongLine(line) {
+  const pieces = [];
+  let rest = line;
+  while (rest.length > LONGEST_LINE) {
+    const head = rest.slice(0, LONGEST_LINE + 1);
+    const sentenceEnd = Math.max(
+      ...[...head.matchAll(/[.!?]['’”)]*(?=\s)/g)].map(m => m.index + m[0].length),
+      0,
+    );
+    const space = head.lastIndexOf(' ');
+    // A sentence end too near the start (a speaker's "MACBETH.") would leave a tiny line.
+    const cut = sentenceEnd > LONGEST_LINE / 4 ? sentenceEnd : space > 0 ? space : LONGEST_LINE;
+    pieces.push(rest.slice(0, cut).trimEnd());
+    rest = rest.slice(cut).trimStart();
+  }
+  return [...pieces, rest];
 }
