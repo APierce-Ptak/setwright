@@ -17,6 +17,7 @@ const LIMITS = {
   stageWidth: [120, 720], // inches
   stageDepth: [96, 480],
   heightOffFloor: 120,
+  crew: [1, 40],
   stockEntries: 50,
   stockCount: 999,
   // A stock unit's sizes in inches: hard flats are at most 4 ft wide, platform decks 8 x 4 ft.
@@ -52,6 +53,8 @@ export function clean(project) {
       .filter(entry => entry && (entry.kind === 'flat' || entry.kind === 'platform'))
       .slice(0, LIMITS.stockEntries)
       .map(cleanStockEntry),
+    // People who shift scenery between scenes.
+    crew: cleanCrew(project.crew),
     // The whole show's budget in dollars; 0 means none was set.
     budget: Math.max(0, numberOr(project.budget, 0)),
     scenes: project.scenes
@@ -59,6 +62,9 @@ export function clean(project) {
       .map((scene, index) => cleanScene(scene, index, stage, newId)),
   };
 }
+
+// A crew size: a whole number of people within limits, 4 when not given.
+export const cleanCrew = crew => clamp(Math.round(numberOr(crew, 4)), ...LIMITS.crew);
 
 // A stock entry: its kind, its size within that kind's limits, and a whole count.
 export function cleanStockEntry(entry) {
