@@ -48,6 +48,15 @@ export function pullFromStock(scenes, stock = []) {
   return { pulled, sizes };
 }
 
+// A piece's share of the show-wide matching, as stock entries: matching this piece alone against
+// them pulls exactly the units pullFromStock gave it (both go through its units in order).
+export function stockForPiece(piece, pulled) {
+  const counts = new Map();
+  for (const { unit, stock } of unitsOf(piece))
+    if (pulled.has(`${piece.id}:${unit}`)) counts.set(stock, (counts.get(stock) || 0) + 1);
+  return [...counts].map(([key, count]) => stockEntry(key, count));
+}
+
 // Every stock-sized unit these scenes would build, by size, most used first: [{ stock, count }].
 // A shop compares this with what it owns.
 export function sizesUsed(scenes) {

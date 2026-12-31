@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pullFromStock, sizesUsed, stockLabel } from '../src/engine/stock.js';
+import { pullFromStock, sizesUsed, stockForPiece, stockLabel } from '../src/engine/stock.js';
+import { sheetsHtml } from '../src/engine/sheets.js';
 import { feetAndInches } from '../src/engine/units.js';
 import { makePiece } from '../src/engine/sample.js';
 import { clean, cleanStockEntry } from '../src/engine/project.js';
@@ -123,4 +124,29 @@ test('a stock entry of an unknown kind never keeps that kind', () => {
     cleanStockEntry({ kind: 'rocket', width: 48, depth: 48, count: 1 }).kind,
     'platform',
   );
+});
+
+test("a piece's share of the stock, from the show-wide matching", () => {
+  const [first, second] = [wall('Left wall'), wall('Right wall')];
+  const scenes = [{ title: 'A', pieces: [first, second] }];
+  const { pulled } = pullFromStock(scenes, flats(4));
+  assert.deepEqual(stockForPiece(first, pulled), [
+    { kind: 'flat', width: 40, height: 120, count: 3 },
+  ]);
+  assert.deepEqual(stockForPiece(second, pulled), [
+    { kind: 'flat', width: 40, height: 120, count: 1 },
+  ]);
+});
+
+test('build sheets leave stock units out of the cut list and say so', () => {
+  const back = wall('Back wall');
+  const project = clean({
+    name: 'Show',
+    stock: flats(2),
+    scenes: [{ title: 'A', pieces: [back] }],
+  });
+  const html = sheetsHtml(project);
+  assert.match(html, /From stock \(paint only\): 2 × Hard flat 3&#39; 4&#34; × 10&#39;/);
+  assert.match(html, />2<\/text>\s*<text[^>]*>Rail</);
+  assert.doesNotMatch(sheetsHtml({ ...project, stock: [] }), /From stock/);
 });
