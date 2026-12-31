@@ -22,7 +22,7 @@ import {
 export const AI_NAME = { anthropic: 'Claude', openai: 'ChatGPT' };
 const SHORTEST_SCRIPT = 20; // characters
 // The desktop app splits long scripts into parts; claude.ai takes one request of about 25 pages.
-const LONGEST_SCRIPT = { desktop: 250000, browser: 40000 }; // characters
+export const LONGEST_SCRIPT = { desktop: 250000, browser: 40000 }; // characters
 
 let readAbort = null;
 
