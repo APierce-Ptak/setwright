@@ -8,6 +8,7 @@ import { LIGHTING_MOODS, lightingMood } from './sample.js';
 import { TESTS } from './test-plays.js';
 import { cleanProps } from './props.js';
 import { cleanWorkforce } from './workforce.js';
+import { LONGEST_LINE } from './script.js';
 
 const LIMITS = {
   scenes: 40,
@@ -99,7 +100,7 @@ function cleanScene(scene, index, stage, newId) {
       .slice(0, LIMITS.linesPerScene)
       .map((line, i) => ({
         id: numberOr(line?.id, i + 1),
-        t: String(line?.t ?? line).slice(0, 800),
+        t: String(line?.t ?? line).slice(0, LONGEST_LINE),
       })),
     pieces: (Array.isArray(scene.pieces) ? scene.pieces : [])
       .filter(piece => piece && Object.hasOwn(TYPES, piece.type))

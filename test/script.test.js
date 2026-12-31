@@ -163,3 +163,35 @@ test('pasted scripts: wrapped paragraphs become one line; line-per-line scripts 
     'EDITH: You knew.',
   ]);
 });
+
+// A whole speech is one line, and the longest Shakespeare speeches run past what a project keeps
+// per line. They are split at sentence ends so no words are lost.
+test('a speech longer than a line holds is split at sentence ends, losing nothing', async () => {
+  const { scriptLines, LONGEST_LINE } = await import('../src/engine/script.js');
+  const { clean } = await import('../src/engine/project.js');
+  const speech = 'MACBETH. ' + 'The night is long, and the bell has rung. '.repeat(50).trim();
+  const lines = scriptLines(`ACT I\n\n${speech.replace(/, /g, ',\n')}\n\nExit.`);
+  const pieces = lines.slice(1, -1);
+  assert.ok(pieces.length >= 3, `${pieces.length} lines`);
+  assert.ok(pieces.every(line => line.length <= LONGEST_LINE));
+  assert.ok(
+    pieces.every(line => line.endsWith('.')),
+    'cut at sentence ends',
+  );
+  assert.ok(pieces[0].startsWith('MACBETH. '));
+  assert.equal(pieces.join(' '), speech);
+  const scene = clean({ scenes: [{ title: 'A', text: lines.map((t, i) => ({ id: i + 1, t })) }] });
+  assert.equal(
+    scene.scenes[0].text.map(line => line.t).join(' '),
+    lines.join(' '),
+    'clean keeps it',
+  );
+});
+
+test('a long line with no sentence end is split at a space', async () => {
+  const { scriptLines, LONGEST_LINE } = await import('../src/engine/script.js');
+  const words = 'word '.repeat(400).trim();
+  const lines = scriptLines(`A\n\n${words}`);
+  assert.ok(lines.slice(1).every(line => line.length <= LONGEST_LINE));
+  assert.equal(lines.slice(1).join(' '), words);
+});
