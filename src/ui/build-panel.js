@@ -1,7 +1,7 @@
 // The Build tab: approval, the total, what to buy with editable prices, scene changes, files for
 // other tools, plywood layouts and the cut list. All numbers come from takeoff(); none are typed
 // here.
-import { budgetStatus, costByPiece } from '../engine/budget.js';
+import { budgetStatus, costByPiece, showCost } from '../engine/budget.js';
 import { stockFits } from '../engine/fit-stock.js';
 import { sizesUsed, stockKey, stockLabel } from '../engine/stock.js';
 import { PACKAGE_FILES } from '../engine/exchange.js';
@@ -42,7 +42,7 @@ export function buildPanel() {
   <p><span class="big" id="tot">${money(list.total)}</span><br><span class="s">Placeholder
     prices, before tax and labor. Type your supplier's price in any row.</span></p>
   ${shopTime(scenes)}
-  ${budgetBox(allScenes ? list.total : null)}
+  ${budgetBox()}
   ${stockBox(list, scenes)}
   ${when(once?.reused, countedOnceNote(once?.reused))}
   ${when(list.warn.length, technicalDirectorNote(list.warn))}
@@ -60,9 +60,11 @@ export function buildPanel() {
   ${cutList(list.cuts, allScenes)}`;
 }
 
-// Shop hours for the build list shown, rounded: estimates are no finer than half an hour.
+// Shop hours for the build list shown, rounded: estimates are no finer than half an hour. With a
+// labor rate, what that labor costs.
 function shopTime(scenes) {
   const hours = shopHours(scenes, app.project.stock);
+  const rate = app.project.laborRate;
   const round = value => (value >= 10 ? Math.round(value) : Math.round(value * 2) / 2);
   const days = hours.total / 8;
   return `<p class="s">Shop time: about ${round(hours.total)} hours (cutting ${round(
@@ -70,27 +72,34 @@ function shopTime(scenes) {
   )}, assembly ${round(hours.assembly)}, painting ${round(hours.painting)})${when(
     days >= 1,
     `, about ${round(days)} working days for one person`,
-  )}. A rough estimate from the build list.</p>`;
+  )}. A rough estimate from the build list.${when(
+    rate,
+    ` Labor: about ${money(hours.total * rate)}.`,
+  )}</p><label>Labor rate, $ per hour<input id="laborrate" inputmode="decimal" size="6"
+    value="${rate || ''}" placeholder="none"></label>`;
 }
 
-// The whole show's budget, how far over or under it the build is, and a button that finds what
-// drives the cost. showTotal is the whole show's total when already worked out, else null.
-function budgetBox(showTotal) {
-  const budget = app.project.budget;
-  const total =
-    showTotal ??
-    takeoff(buildOnce(app.project.scenes).scenes, app.project.prices, app.project.stock).total;
-  const status = budgetStatus(total, budget);
+// The whole show's budget, how far over or under the show's cost (materials, plus labor when a
+// rate is given) it is, and a button that finds what drives the cost.
+function budgetBox() {
+  const { budget, prices, stock, laborRate } = app.project;
+  const cost = showCost(buildOnce(app.project.scenes).scenes, prices, stock, laborRate);
+  const status = budgetStatus(cost.total, budget);
   const verdict = !status
     ? ''
     : status.over > 0
       ? `<b>${money(status.over)} over</b> budget`
       : `${money(-status.over)} under budget`;
+  const breakdown = laborRate
+    ? `${money(cost.materials)} materials + ${money(cost.labor)} labor = `
+    : '';
   return `<label>Budget for the whole show, $<input id="budget" inputmode="decimal"
     value="${budget || ''}" placeholder="none"></label>${when(
       status,
-      `<p class="${status?.over > 0 ? 'why' : 's'}">Whole show: ${money(total)}, ${verdict}.
-      With placeholder prices this is a rough guide.</p>`,
+      `<p class="${status?.over > 0 ? 'why' : 's'}">Whole show: ${breakdown}${money(cost.total)},
+      ${verdict}. With placeholder prices${
+        laborRate ? ' and estimated hours' : ''
+      } this is a rough guide.</p>`,
     )}<button data-a="drivers">Show what drives the cost</button><div id="drivers"></div>`;
 }
 
