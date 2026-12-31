@@ -10,8 +10,8 @@ export const PART_CHARS = 30000; // about 20 pages a request
 export const MAX_CHARS = 250000; // about a full-length play
 
 // Error codes the page turns into plain messages.
-// no_key, bad_key, rate_limited, busy, network, refused, too_long, bad_request, bad_answer,
-// canceled, failed
+// no_key, bad_key, no_credits, rate_limited, busy, network, refused, too_long, bad_request,
+// bad_answer, canceled, failed
 export class AIError extends Error {
   constructor(code, detail = '') {
     super(detail || code);
@@ -20,11 +20,16 @@ export class AIError extends Error {
 }
 
 // Map an SDK error to one of our codes. Both SDKs use the same class names.
+// An empty balance: Anthropic says so in a request error, OpenAI with insufficient_quota.
+const NO_CREDIT = /credit balance is too low|insufficient_quota/i;
+
 function toAIError(e, SDK, signal) {
   if (signal?.aborted || e instanceof SDK.APIUserAbortError) return new AIError('canceled');
   if (e instanceof AIError) return e;
   if (e instanceof SDK.AuthenticationError || e instanceof SDK.PermissionDeniedError)
     return new AIError('bad_key');
+  if (e instanceof SDK.APIError && (NO_CREDIT.test(e.message) || e.code === 'insufficient_quota'))
+    return new AIError('no_credits');
   if (e instanceof SDK.RateLimitError) return new AIError('rate_limited');
   if (e instanceof SDK.APIConnectionError) return new AIError('network'); // includes timeouts
   // 5xx, including Claude's 529 overloaded
