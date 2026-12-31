@@ -79,3 +79,7 @@ export const parseFeetAndInches = typed => {
   const [, feet, inches, numerator, denominator] = match;
   return sign * ((+feet || 0) * 12 + (+inches || 0) + (numerator ? numerator / denominator : 0));
 };
+
+// Dollars a person typed: '$1,500' reads as 1500; empty, negative or nonsense is 0 (none).
+export const parseDollars = text =>
+  Math.max(0, parseFloat(String(text).replace(/[$,\s]/g, '')) || 0);

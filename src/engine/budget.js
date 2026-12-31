@@ -2,6 +2,7 @@
 // by running the real take-off again (so sheet nesting and lumber packing count), and for paneled
 // pieces, what plain would save. Prices are placeholders unless the person typed real ones. No DOM.
 import { shopHours } from './shop-hours.js';
+import { buildSchedule } from './workforce.js';
 import { takeoff } from './takeoff.js';
 
 // [{ id, name, scene, cost, plainSaves }] for every piece that is built, largest cost first.
@@ -32,14 +33,15 @@ export function costByPiece(scenes, prices = {}, stock = []) {
   return rows.sort((a, b) => b.cost - a.cost);
 }
 
-// What the build costs: materials from the take-off, plus labor at the rate the person typed
-// (dollars an hour; 0 means none given, so labor is left out). Labor uses the shop-hours
-// estimate. { materials, laborHours, labor, total }.
-export function showCost(scenes, prices = {}, stock = [], laborRate = 0) {
+// What the build costs: materials from the take-off, plus what the shop's workforce is paid to
+// build it (workforce.js; none given means labor is left out). { materials, laborHours (shop
+// hours at the standard pace), labor, total, schedule (from buildSchedule, or null) }.
+export function showCost(scenes, prices = {}, stock = [], workforce = []) {
   const materials = takeoff(scenes, prices, stock).total;
-  const laborHours = shopHours(scenes, stock).total;
-  const labor = laborHours * laborRate;
-  return { materials, laborHours, labor, total: materials + labor };
+  const hours = shopHours(scenes, stock);
+  const schedule = buildSchedule(hours, workforce);
+  const labor = schedule ? schedule.labor : 0;
+  return { materials, laborHours: hours.total, labor, total: materials + labor, schedule };
 }
 
 // The total against the person's budget: over is positive when over, negative when under. No

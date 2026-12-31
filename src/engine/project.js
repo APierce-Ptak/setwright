@@ -7,6 +7,7 @@ import { hasWord } from './link.js';
 import { LIGHTING_MOODS, lightingMood } from './sample.js';
 import { TESTS } from './test-plays.js';
 import { cleanProps } from './props.js';
+import { cleanWorkforce } from './workforce.js';
 
 const LIMITS = {
   scenes: 40,
@@ -55,8 +56,8 @@ export function clean(project) {
       .map(cleanStockEntry),
     // People who shift scenery between scenes.
     crew: cleanCrew(project.crew),
-    // Shop labor in dollars an hour; 0 means none was given, and labor is left out of costs.
-    laborRate: Math.max(0, numberOr(project.laborRate, 0)),
+    // Who builds the set, their pay and speed. Older projects kept one labor rate instead.
+    workforce: cleanWorkforce(project.workforce, numberOr(project.laborRate, 0)),
     // The whole show's budget in dollars; 0 means none was set.
     budget: Math.max(0, numberOr(project.budget, 0)),
     scenes: project.scenes

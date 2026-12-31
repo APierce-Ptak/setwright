@@ -155,17 +155,37 @@ await run(
       !(await js(`document.getElementById('panel').textContent`)).includes('Whole show:'),
       'cleared',
     );
-    // A labor rate adds labor to the shop time and to the budget comparison.
+    // A shop crew turns the shop hours into working days and pay, and the budget includes it.
     const panelText = `document.getElementById('panel').textContent`;
-    await js(change('#laborrate', '$20'));
+    const crewDays = async () =>
+      +((await js(panelText)).match(/With your crew: about ([\d.]+) working days/) || [])[1];
+    await js(click('[data-wa=add][data-role=carpenter]'));
+    await wait(50);
+    ok((await js(panelText)).includes('pay not entered'), 'a new role has no pay assumed');
+    ok((await js(panelText)).includes('No one on the crew does painting'), 'no painter yet');
+    await js(change('[data-wf="0:rate"]', '$30'));
+    await js(click('[data-wa=add][data-role=painter]'));
+    await wait(50);
+    await js(change('[data-wf="1:rate"]', '25'));
     await js(change('#budget', '100'));
     await wait(50);
-    ok(/Labor: about \$\d/.test(await js(panelText)), 'labor cost shown');
+    const standard = await crewDays();
+    ok(standard > 0, 'days with the crew: ' + standard);
+    ok(/labor about \$\d/.test(await js(panelText)), 'crew pay shown');
+    ok(!(await js(panelText)).includes('No one on the crew does'), 'all work covered');
     ok(/materials \+ \$[\d,]+ labor = /.test(await js(panelText)), 'budget includes labor');
-    await js(change('#laborrate', ''));
+    await js(change('[data-wf="0:count"]', '2'));
+    await wait(50);
+    const twoCarpenters = await crewDays();
+    ok(twoCarpenters <= standard, `more carpenters, no more days: ${twoCarpenters}`);
+    await js(change('[data-wf="0:speed"]', '0.5'));
+    await wait(50);
+    ok((await crewDays()) > twoCarpenters, 'a student crew takes longer');
+    await js(click('[data-wa=rm][data-i="1"]'));
+    await js(click('[data-wa=rm][data-i="0"]'));
     await js(change('#budget', ''));
     await wait(50);
-    ok(!(await js(panelText)).includes('Labor: about'), 'labor cleared');
+    ok(!(await js(panelText)).includes('With your crew'), 'crew cleared');
     // Stock the shop owns comes off the build list, and removing it puts the cost back.
     const total = `document.getElementById('tot').textContent`;
     const built = await js(total);

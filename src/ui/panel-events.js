@@ -16,7 +16,14 @@ import { clean, cleanCrew, cleanStockEntry } from '../engine/project.js';
 import { stockEntry } from '../engine/stock.js';
 import { lightingMood, makePiece, pieceIds, makeLight, sample } from '../engine/sample.js';
 import { buildOnce, shiftCsv } from '../engine/shift.js';
-import { esc, validColor, parseFeetAndInches, clamp, feetAndInches } from '../engine/units.js';
+import {
+  esc,
+  validColor,
+  parseFeetAndInches,
+  parseDollars,
+  clamp,
+  feetAndInches,
+} from '../engine/units.js';
 import { scrollPanelToTop, byId, showDialog } from './dom.js';
 import { reviseScene, revisionSummary } from '../engine/revise.js';
 import { tapeOutCsv } from '../engine/tape-out.js';
@@ -202,16 +209,7 @@ function setStockField(indexAndField, text) {
   commitKeepingApproval();
 }
 
-// Dollars a person typed: '$1,500' reads as 1500; empty, negative or nonsense is 0 (none).
-const parseDollars = text => Math.max(0, parseFloat(text.replace(/[$,\s]/g, '')) || 0);
-
 const FIELD_CHANGES = {
-  // Shop labor in dollars an hour; none means labor is left out of costs.
-  laborrate(input) {
-    app.project.laborRate = parseDollars(input.value);
-    commitKeepingApproval();
-  },
-
   // Crew for scene changes; it changes the time estimates, not the set.
   crew(input) {
     app.project.crew = cleanCrew(input.value);
@@ -356,10 +354,10 @@ const PANEL_ACTIONS = {
     app.project = clean({
       name: 'Test plays',
       stage: [360, 240],
-      // The shop's prices and stock carry over to the test plays.
+      // The shop's prices, stock and crew carry over to the test plays.
       prices: app.project.prices,
       stock: app.project.stock,
-      laborRate: app.project.laborRate,
+      workforce: app.project.workforce,
       scenes: Object.keys(TESTS).map(testScene),
     });
     resetNextId();
