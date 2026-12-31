@@ -300,3 +300,7 @@ Script tab, "Revise this scene": paste a revised scene and Compare. `reviseScene
 ## Shop hours (December 30)
 
 `src/engine/shop-hours.js` estimates cutting, assembly and painting hours from the same take-off as the build list. The rules are named guesses: 3 minutes per part cut; 15 minutes to assemble each hard flat or platform deck not taken from stock; 30 minutes for any other built piece; and painting at 150 sq ft an hour, three passes (primer and two coats). The Build tab shows the total next to the cost, with working days for one person, and calls it a rough estimate. The sample's parlor comes out at about 32 hours, and the whole show at about 69. Not done: a labor cost (the budget still leaves out labor), a builders field, and load-in time. No shop has checked these numbers.
+
+## Paint names (December 30)
+
+`src/engine/color-name.js` names a paint color in plain words from its hue, lightness and saturation, for example "dark green", "cream", "tan" or "grayish blue". The buying list shows "Paint, cream (#e2d8c0), gallon". Price keys did not change, so prices people typed still apply. Anything that is not a #rrggbb code is "unnamed". Every color in the sample and test plays was checked by eye against its name. Not done: real paint brand names or codes.

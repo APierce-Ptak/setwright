@@ -3,6 +3,7 @@
 // estimates and a total. All arithmetic is here, from parts(); none comes from the AI. No DOM.
 import { MATERIALS, needsTechnicalDirector, parts } from './parts.js';
 import { pullFromStock } from './stock.js';
+import { colorName } from './color-name.js';
 
 // Placeholder prices in dollars, before tax, until the person types a supplier's price (which
 // replaces these by item key). The Build tab says they are placeholders; never present them as
@@ -254,7 +255,7 @@ function paintItems(paint, area) {
       gallons++;
       quarts = 0;
     }
-    const name = `Paint ${color}`;
+    const name = `Paint, ${colorName(color)} (${color})`;
     if (gallons)
       items.push({
         k: 'gal',
