@@ -56,8 +56,7 @@ Not tested:
 
 - First drafts have real flaws, left in on purpose: an armchair overlaps the round table (A Doll's House); the table is not under the tree, the hedge overlaps the roses and runs off the stage (Earnest); the thrones block the archway (Macbeth).
 - Scores are 95, 87 and 95. The same AI wrote the drafts and the answer keys, so these are not blind results. A deliberately bad Macbeth draft scored 36.
-- `engine/project.js` and `engine/benchmark.js` import each other. It works, but untangle it.
-- A script is limited to 40,000 characters at a time, about 25 pages.
+- A script is limited to 250,000 characters in the desktop app (a full-length play, read in parts) and 40,000, about 25 pages, in a browser (`LONGEST_SCRIPT` in `src/ui/reading.js`).
 - Everything is boxes, so foliage and curves look stepped.
 - In a browser, work saves only in browser storage. The desktop app saves real files.
 
