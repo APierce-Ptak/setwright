@@ -33,6 +33,7 @@ import {
 } from '../engine/units.js';
 import { scrollPanelToTop, byId, showDialog } from './dom.js';
 import { reviseScene, revisionSummary } from '../engine/revise.js';
+import { findPieces } from '../engine/find-pieces.js';
 import { tapeOutCsv } from '../engine/tape-out.js';
 import { scriptLines } from '../engine/script.js';
 import { costDrivers } from './build-panel.js';
@@ -461,6 +462,19 @@ const PANEL_ACTIONS = {
   },
 
   // ----- the selected piece (Set tab) -----
+
+  // Pieces the scene's script names that the scene does not have yet, placed and linked. One
+  // change, so one Undo takes them all away.
+  findpieces(scene) {
+    const found = findPieces(scene, app.project.stage);
+    if (!found.length) {
+      app.message = "This scene's script names no set pieces the scene does not have.";
+      return draw();
+    }
+    scene.pieces.push(...found);
+    app.selectedPieceId = 0;
+    commitChange(`Found ${found.length} set piece${found.length === 1 ? '' : 's'} in the script.`);
+  },
 
   goline(scene, piece) {
     app.tab = 'script';

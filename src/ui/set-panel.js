@@ -35,7 +35,8 @@ export function setPanel() {
       : `<h2>Pieces on stage</h2>
         <p class="s">Select a piece here or in the 3D view. Drag a selected piece to move it.</p>
         ${checkList(scene)}`) +
-    `<label>Add a piece<select id="addp"><option value="">Choose what to add</option>${each(
+    `<button data-a="findpieces">Find set pieces in the script</button>
+    <label>Add a piece<select id="addp"><option value="">Choose what to add</option>${each(
       Object.entries(TYPES),
       ([type, [label]]) => `<option value="${type}">${label}</option>`,
     )}</select></label>
