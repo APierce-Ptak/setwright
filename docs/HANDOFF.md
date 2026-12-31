@@ -304,3 +304,7 @@ Script tab, "Revise this scene": paste a revised scene and Compare. `reviseScene
 ## Paint names (December 30)
 
 `src/engine/color-name.js` names a paint color in plain words from its hue, lightness and saturation, for example "dark green", "cream", "tan" or "grayish blue". The buying list shows "Paint, cream (#e2d8c0), gallon". Price keys did not change, so prices people typed still apply. Anything that is not a #rrggbb code is "unnamed". Every color in the sample and test plays was checked by eye against its name. Not done: real paint brand names or codes.
+
+## Build tab speed (December 30, measured)
+
+One Build tab redraw with all scenes shown, on the test plays (50 pieces) with stock and a labor rate entered, does about 45 ms of engine work on this computer: take-off 9 ms, shop hours 6, show cost 11, stock sizes 3, fit to stock 11. The take-off runs about four times per redraw. If big shows feel slow, share one take-off between these first, and measure before and after. "Show what drives the cost" stays on request (230 ms for 50 pieces).
