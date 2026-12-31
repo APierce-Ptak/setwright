@@ -1,9 +1,11 @@
-// A PDF script opens into the draft box; ground plans save as a PDF with one page per scene.
+// A PDF script opens into the draft box; ground plans save as a PDF with one page per scene;
+// build sheets and props tables save as PDFs too.
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { run, answers, ok, eq, wait, click, profile, ROOT } from './harness.mjs';
 const out = join(profile, 'plans.pdf'),
-  out2 = join(profile, 'sheets.pdf');
+  out2 = join(profile, 'sheets.pdf'),
+  out3 = join(profile, 'props-tables.pdf');
 await run(async ({ js }) => {
   answers.open.push(join(ROOT, 'test', 'fixtures', 'script.pdf'));
   await js(click('nav [data-t=script]'));
@@ -36,5 +38,14 @@ await run(async ({ js }) => {
   ok(
     existsSync(out2) && pages(out2) >= 20,
     'build sheets PDF, one page per piece: ' + (existsSync(out2) ? pages(out2) : 'none'),
+  );
+  answers.save.push(out3);
+  await js(click('nav [data-t=props]'));
+  await js(click('[data-pa=propstable]'));
+  for (let i = 0; i < 30 && !existsSync(out3); i++) await wait(300);
+  await wait(300);
+  ok(
+    existsSync(out3) && readFileSync(out3).slice(0, 5).toString() === '%PDF-' && pages(out3) >= 1,
+    'props tables PDF: ' + (existsSync(out3) ? pages(out3) + ' pages' : 'none'),
   );
 });

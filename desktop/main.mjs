@@ -13,6 +13,7 @@ import { checkScene } from '../src/engine/check.js';
 import { clean } from '../src/engine/project.js';
 import { planHtml } from '../src/engine/plan.js';
 import { sheetsHtml } from '../src/engine/sheets.js';
+import { propsTableHtml } from '../src/engine/props-table.js';
 import { serve } from './serve.mjs';
 
 const ORIGIN = 'app://setstage',
@@ -325,9 +326,14 @@ handle('ai:repair', async (provider, scene, stage) => {
 
 // ---------- PDFs ----------
 
-// Ground plans or build sheets as a PDF on 11 x 17. The page sends the project; this process
-// cleans it, draws the sheets itself, and prints them in a hidden window with scripts off.
-const PRINTABLE = { plans: [planHtml, 'ground plans'], sheets: [sheetsHtml, 'build sheets'] };
+// Ground plans, build sheets or props tables as a PDF on 11 x 17. The page sends the project;
+// this process cleans it, draws the sheets itself, and prints them in a hidden window with
+// scripts off.
+const PRINTABLE = {
+  plans: [planHtml, 'ground plans'],
+  sheets: [sheetsHtml, 'build sheets'],
+  propstable: [propsTableHtml, 'props tables'],
+};
 handle('print:pdf', async (kind, project) => {
   if (!Object.hasOwn(PRINTABLE, kind)) return 'error';
   const [draw, what] = PRINTABLE[kind];
