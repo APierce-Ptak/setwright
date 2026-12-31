@@ -271,7 +271,7 @@ Decided: the product will be named **Setwright** (rename after these fixes; keep
 
 ## Props tracking (December 30)
 
-`src/engine/props-tracking.js`: each prop followed from scene to scene by name: who uses it, new or carried from the scene before, where it starts (its preset, or where it was carried from), and whether to strike or reset it after the scene. Saved from the Props tab for the whole show. Not done: props tables by side (SL/SR), and a prop that skips a scene and comes back is treated as new.
+`src/engine/props-tracking.js`: each prop followed from scene to scene by name: who uses it, new, carried from the scene before, or back from an earlier scene after skipping some, where it starts (its preset, or where it was carried from), and whether to strike or reset it after the scene. Saved from the Props tab for the whole show. Not done: props tables by side (SL/SR).
 
 ## Script revisions (December 30)
 
