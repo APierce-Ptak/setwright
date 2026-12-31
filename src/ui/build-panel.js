@@ -18,7 +18,7 @@ const SWATCH_STYLE = 'display:inline-block;width:14px;height:14px;vertical-align
 
 // The scenes the Build tab counts: this scene, or all scenes with a piece used again in a later
 // scene counted once.
-export function scenesToBuild() {
+function scenesToBuild() {
   if (app.buildScope !== 'all') return { scenes: [currentScene()], once: null };
   const once = buildOnce(app.project.scenes);
   return { scenes: once.scenes, once };

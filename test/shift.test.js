@@ -151,6 +151,11 @@ test('two identical chairs in one scene still count as two, even if a later scen
     r.scenes[1].pieces.map(p => !!p.reused),
     [true, true, false],
   );
+  // Each reused copy names the built piece it comes from, so a change can follow it.
+  assert.deepEqual(
+    r.scenes[1].pieces.map(p => p.reusedFrom),
+    [1, 2, undefined],
+  );
 });
 
 test('shift plot CSV guards against spreadsheet formulas', () => {

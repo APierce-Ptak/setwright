@@ -1,6 +1,7 @@
 // The Build tab's Shop stock box: the shop's stock list, editable, the stock sizes the build uses,
 // and walls that could be resized to fit stock.
 import { stockFits } from '../engine/fit-stock.js';
+import { buildOnce } from '../engine/shift.js';
 import { sizesUsed, stockKey, stockLabel } from '../engine/stock.js';
 import { esc, feetAndInches } from '../engine/units.js';
 import { flag, when, each, money } from './html.js';
@@ -34,26 +35,37 @@ export function stockBox(list, scenes) {
               data-count="${size.count}">We own these</button>`,
           )}</td></tr>`,
       )}</tbody></table>`,
-    )}${fitOffers(scenes)}</details>`;
+    )}${fitOffers()}</details>`;
 }
-// Walls that could come wholly from stock if resized a little, each with a Resize button.
+// Fit to stock offers for the whole show, whichever scenes the Build tab shows. Stock is shared
+// by the show, and a wall reused in later scenes must be resized with its copies.
+export const showStockFits = () =>
+  stockFits(
+    buildOnce(app.project.scenes).scenes,
+    app.project.prices,
+    app.project.stock,
+    app.project.stage,
+  );
 
-function fitOffers(scenes) {
-  const offers = stockFits(scenes, app.project.prices, app.project.stock);
+// Walls that could come wholly from stock if resized a little, each with a Resize button.
+function fitOffers() {
+  const offers = showStockFits();
   return when(
     offers.length,
     `<h4>Fit to stock</h4><table><tbody>${each(
       offers,
-      offer => `<tr><td><b>${esc(offer.name)}</b>: ${feetAndInches(offer.w)} wide,
+      offer => `<tr><td><b>${esc(offer.name)}</b>${when(
+        offer.ids.length > 1,
+        ` (used in ${offer.ids.length} scenes)`,
+      )}: ${feetAndInches(offer.w)} wide,
         ${feetAndInches(offer.h)} tall uses ${offer.units} stock flats, saves about
         ${money(offer.saves)}</td><td><button class="x" data-a="fitstock" data-id="${offer.id}"
         >Resize</button></td></tr>`,
-    )}</tbody></table><p class="s">Placeholder prices. Resizing changes the set: check the
-    ground plan afterwards.</p>`,
+    )}</tbody></table><p class="s">For the whole show. Placeholder prices. Resizing changes the
+    set: check the ground plan afterwards.</p>`,
   );
 }
 // One stock entry: its kind, sizes in feet and inches, a count, and Remove.
-
 function stockRow(entry, index) {
   const other = entry.kind === 'flat' ? 'height' : 'depth';
   const label = stockLabel(stockKey(entry));
