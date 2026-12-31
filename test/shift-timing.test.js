@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { changeTiming } from '../src/engine/shift-timing.js';
-import { shiftPlot } from '../src/engine/shift.js';
+import { shiftCsv, shiftPlot } from '../src/engine/shift.js';
 import { makePiece } from '../src/engine/sample.js';
 import { clean } from '../src/engine/project.js';
 
@@ -46,4 +46,14 @@ test('clean keeps a crew of 1 to 40, 4 when not given', () => {
   assert.equal(clean({ scenes, crew: 0 }).crew, 1);
   assert.equal(clean({ scenes, crew: 500 }).crew, 40);
   assert.equal(clean({ scenes, crew: 2.6 }).crew, 3);
+});
+
+test('the shift plot CSV gives each move its crew and seconds, as estimates', () => {
+  const csv = shiftCsv([
+    { title: 'A', pieces: [wall] },
+    { title: 'B', pieces: chairs },
+  ]);
+  assert.match(csv, /"Crew \(estimate\)","Seconds \(estimate\)"\r\n/);
+  assert.match(csv, /"Strike","Back wall","center stage","","2","45"\r\n/);
+  assert.match(csv, /"Set","Chair 1","","2' 6"" SR, center","1","10"\r\n/);
 });

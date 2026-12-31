@@ -15,8 +15,8 @@ const BY_SIZE = [
 const BRACING_SECONDS = 15; // walls and platforms are braced or locked down
 const SHARE_OF_SET = { Strike: 1, Set: 1, Move: 0.75, Turn: 0.5 };
 
-// One move as a job: { crew, seconds }.
-function job(move) {
+// One move as a job: { crew, seconds }, estimated from the piece's type and footprint.
+export function job(move) {
   const [, crew, seconds] = BY_SIZE.find(([upTo]) => Math.max(move.w, move.d) <= upTo);
   const people =
     HEAVY.has(move.type) || WALL_OR_PLATFORM.test(move.type) ? Math.max(2, crew) : crew;

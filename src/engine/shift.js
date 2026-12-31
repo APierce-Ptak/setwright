@@ -3,6 +3,7 @@
 // directions use the actor's view: stage left is the audience's right (x > 0), upstage is the back
 // (z < 0). No DOM.
 import { csvCell, feetAndInches } from './units.js';
+import { job } from './shift-timing.js';
 
 const close = (a, b, tolerance) => Math.abs(a - b) <= tolerance;
 const MOVED = 3; // inches a piece must move to count as moved
@@ -116,10 +117,25 @@ export function buildOnce(scenes) {
   return { scenes: out, reused };
 }
 
-// The shift plot as CSV for every change in the show, with formula-safe cells.
+// The shift plot as CSV for every change in the show, with formula-safe cells, and each move's
+// estimated crew and seconds.
 export function shiftCsv(scenes) {
-  const rows = [['From scene', 'To scene', 'Do', 'Piece', 'From', 'To']];
+  const rows = [
+    [
+      'From scene',
+      'To scene',
+      'Do',
+      'Piece',
+      'From',
+      'To',
+      'Crew (estimate)',
+      'Seconds (estimate)',
+    ],
+  ];
   for (const s of shifts(scenes))
-    for (const m of s.moves) rows.push([s.from, s.to, m.do, m.piece, m.from, m.to]);
+    for (const m of s.moves) {
+      const { crew, seconds } = job(m);
+      rows.push([s.from, s.to, m.do, m.piece, m.from, m.to, crew, seconds]);
+    }
   return rows.map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
