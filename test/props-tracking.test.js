@@ -60,3 +60,18 @@ test('the tracking sheet as CSV', () => {
   );
   assert.match(csv, /"Parlor","Letter","Edith","New","On the table","Stays for the next scene"/);
 });
+
+test('a prop that skips a scene comes back, not new', () => {
+  const rows = propsTracking([
+    { title: 'Parlor', props: [{ name: 'Letter', who: 'Edith', preset: 'On the table' }] },
+    { title: 'Station', props: [] },
+    { title: 'Garden', props: [{ name: 'letter', who: 'Thomas', preset: '' }] },
+  ]);
+  assert.deepEqual(
+    rows.map(row => [row.scene, row.status, row.startsAt, row.leavesAfter]),
+    [
+      ['Parlor', 'New', 'On the table', true],
+      ['Garden', 'Back from Parlor', '', true],
+    ],
+  );
+});
