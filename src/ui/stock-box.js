@@ -66,7 +66,6 @@ function fitOffers() {
   );
 }
 // One stock entry: its kind, sizes in feet and inches, a count, and Remove.
-
 function stockRow(entry, index) {
   const other = entry.kind === 'flat' ? 'height' : 'depth';
   const label = stockLabel(stockKey(entry));
