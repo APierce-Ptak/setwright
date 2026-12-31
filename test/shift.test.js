@@ -157,6 +157,6 @@ test('shift plot CSV guards against spreadsheet formulas', () => {
   const [a, b] = acts();
   b.pieces.find(p => p.type === 'stool').name = '=cmd()';
   const csv = shiftCsv([a, b]);
-  assert.match(csv, /^"From scene","To scene","Do","Piece","From","To"/);
+  assert.match(csv, /^"From scene","To scene","Do","Piece","From","To","Crew \(estimate\)"/);
   assert.match(csv, /"'=cmd\(\)"/);
 });
