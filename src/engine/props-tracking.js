@@ -5,6 +5,15 @@
 // show. No DOM.
 import { csvCell } from './units.js';
 
+// Which side's props table a prop is preset on, from the preset text the person typed. A prop
+// carried from the scene before is already out, so it has none.
+export function presetSide(preset, carried) {
+  if (carried) return '';
+  if (/\b(SL|stage left)\b/i.test(preset)) return 'Stage left';
+  if (/\b(SR|stage right)\b/i.test(preset)) return 'Stage right';
+  return preset.trim() ? 'On stage' : 'Not placed';
+}
+
 const sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 export function propsTracking(scenes) {
@@ -32,6 +41,7 @@ export function propsTracking(scenes) {
         status,
         startsAt: startedAt.get(key) || '',
         leavesAfter: !after.some(other => sameName(other.name, prop.name)),
+        side: presetSide(prop.preset || '', carried),
       });
     }
   });
@@ -41,13 +51,14 @@ export function propsTracking(scenes) {
 // The tracking sheet as CSV, one row per prop per scene, formula-safe.
 export function propsTrackingCsv(scenes) {
   const rows = [
-    ['Scene', 'Prop', 'Used by', 'Status', 'Starts at', 'After this scene'],
+    ['Scene', 'Prop', 'Used by', 'Status', 'Starts at', 'Preset side', 'After this scene'],
     ...propsTracking(scenes).map(row => [
       row.scene,
       row.prop,
       row.who,
       row.status,
       row.startsAt,
+      row.side,
       row.leavesAfter ? 'Strike or reset' : 'Stays for the next scene',
     ]),
   ];

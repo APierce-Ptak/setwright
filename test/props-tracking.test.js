@@ -23,6 +23,7 @@ test('a prop is followed from scene to scene by name: new, carried over, and whe
       status: 'New',
       startsAt: 'On the table',
       leavesAfter: false,
+      side: 'On stage',
     },
     {
       scene: 'Parlor',
@@ -31,6 +32,7 @@ test('a prop is followed from scene to scene by name: new, carried over, and whe
       status: 'New',
       startsAt: '',
       leavesAfter: true,
+      side: 'Not placed',
     },
     {
       scene: 'Station',
@@ -39,6 +41,7 @@ test('a prop is followed from scene to scene by name: new, carried over, and whe
       status: 'Carried from Parlor',
       startsAt: 'On the table',
       leavesAfter: true,
+      side: '',
     },
     {
       scene: 'Garden',
@@ -47,18 +50,25 @@ test('a prop is followed from scene to scene by name: new, carried over, and whe
       status: 'New',
       startsAt: 'By the fence',
       leavesAfter: true,
+      side: 'On stage',
     },
   ]);
 });
 
 test('the tracking sheet as CSV', () => {
   const csv = propsTrackingCsv(scenes);
-  assert.match(csv, /^"Scene","Prop","Used by","Status","Starts at","After this scene"\r\n/);
   assert.match(
     csv,
-    /"Station","letter","Thomas","Carried from Parlor","On the table","Strike or reset"/,
+    /^"Scene","Prop","Used by","Status","Starts at","Preset side","After this scene"\r\n/,
   );
-  assert.match(csv, /"Parlor","Letter","Edith","New","On the table","Stays for the next scene"/);
+  assert.match(
+    csv,
+    /"Station","letter","Thomas","Carried from Parlor","On the table","","Strike or reset"/,
+  );
+  assert.match(
+    csv,
+    /"Parlor","Letter","Edith","New","On the table","On stage","Stays for the next scene"/,
+  );
 });
 
 test('a prop that skips a scene comes back, not new', () => {
@@ -74,4 +84,28 @@ test('a prop that skips a scene comes back, not new', () => {
       ['Garden', 'Back from Parlor', '', true],
     ],
   );
+});
+
+test('the preset side comes from the preset text the person typed', () => {
+  const sides = propsTracking([
+    {
+      title: 'Parlor',
+      props: [
+        { name: 'Letter', preset: 'SL props table' },
+        { name: 'Ledger', preset: 'Stage right, top shelf' },
+        { name: 'Teacup', preset: 'On the tea table' },
+        { name: 'Slipper', preset: '' },
+        { name: 'Pen', preset: 'Desk drawer, SR' },
+      ],
+    },
+    { title: 'Station', props: [{ name: 'Letter', preset: '' }] },
+  ]).map(row => [row.prop, row.side]);
+  assert.deepEqual(sides, [
+    ['Letter', 'Stage left'],
+    ['Ledger', 'Stage right'],
+    ['Teacup', 'On stage'],
+    ['Slipper', 'Not placed'],
+    ['Pen', 'Stage right'],
+    ['Letter', ''],
+  ]);
 });
