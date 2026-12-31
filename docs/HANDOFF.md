@@ -280,6 +280,10 @@ A pop-up window inside the app was tried first and dropped: Google refuses to si
 
 `desktop/signin-rules.mjs` checks the address before it is opened (https, or this computer for the test stand-in; unit tested). `e2e/signin.test.mjs` runs the whole flow against a stand-in for the tool (`e2e/fake-ant.mjs`, chosen by `SETWRIGHT_ANT`), playing the browser's part. `tools/fetch-ant.mjs` downloads ant 2.24.0 and checks it against a pinned checksum into `vendor/ant` (not in git); `npm run dist:win` runs it, and the installer ships it. Checked with the real tool up to the address it opens (platform.claude.com, coming back to localhost). A full sign-in with a real account, and reading a script through it, were tried by a person (see the release notes).
 
+## Setwright inside claude.ai (December 31)
+
+For demos with no API credits: the page in `src/` runs as a claude.ai artifact (https://claude.ai/artifact/153HH8z2fq29hdddyu2ex3, owner-only until Austin shares it from claude.ai). It declares the `sample` capability, so reading a script asks Claude on the **viewer's own Claude plan** (claude.ai asks for consent the first time), and `downloads` for saving files. No Console account or key is involved. That is Anthropic's allowed way for an app to use a person's Claude subscription; the desktop app cannot, and must not try to reuse a subscription's login. In a browser one read holds about 25 pages, so the demo offers the banquet scene, not the whole play. To update it, republish the files in `src/` (same slug) with the artifacts tools. Not yet checked by a person on claude.ai when written.
+
 ## Demos (December 31)
 
 Script tab, **Try a demo: Macbeth**: the banquet scene or the whole play goes into the script box and is read at once if the app can read scripts (a sign-in or a key), otherwise the app says to sign in. "Open it already drafted, without AI" opens the offline project after asking. The files are `src/demos/macbeth-script.json` (the whole play and each scene, written by `tools/play-to-project.mjs --scripts`) and `src/demos/macbeth.setwright.json`.
