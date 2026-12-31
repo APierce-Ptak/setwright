@@ -55,6 +55,8 @@ export function clean(project) {
       .map(cleanStockEntry),
     // People who shift scenery between scenes.
     crew: cleanCrew(project.crew),
+    // Shop labor in dollars an hour; 0 means none was given, and labor is left out of costs.
+    laborRate: Math.max(0, numberOr(project.laborRate, 0)),
     // The whole show's budget in dollars; 0 means none was set.
     budget: Math.max(0, numberOr(project.budget, 0)),
     scenes: project.scenes

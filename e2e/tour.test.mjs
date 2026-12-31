@@ -155,6 +155,17 @@ await run(
       !(await js(`document.getElementById('panel').textContent`)).includes('Whole show:'),
       'cleared',
     );
+    // A labor rate adds labor to the shop time and to the budget comparison.
+    const panelText = `document.getElementById('panel').textContent`;
+    await js(change('#laborrate', '$20'));
+    await js(change('#budget', '100'));
+    await wait(50);
+    ok(/Labor: about \$\d/.test(await js(panelText)), 'labor cost shown');
+    ok(/materials \+ \$[\d,]+ labor = /.test(await js(panelText)), 'budget includes labor');
+    await js(change('#laborrate', ''));
+    await js(change('#budget', ''));
+    await wait(50);
+    ok(!(await js(panelText)).includes('Labor: about'), 'labor cleared');
     // Stock the shop owns comes off the build list, and removing it puts the cost back.
     const total = `document.getElementById('tot').textContent`;
     const built = await js(total);

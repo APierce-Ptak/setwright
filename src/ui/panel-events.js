@@ -202,16 +202,25 @@ function setStockField(indexAndField, text) {
   commitKeepingApproval();
 }
 
+// Dollars a person typed: '$1,500' reads as 1500; empty, negative or nonsense is 0 (none).
+const parseDollars = text => Math.max(0, parseFloat(text.replace(/[$,\s]/g, '')) || 0);
+
 const FIELD_CHANGES = {
+  // Shop labor in dollars an hour; none means labor is left out of costs.
+  laborrate(input) {
+    app.project.laborRate = parseDollars(input.value);
+    commitKeepingApproval();
+  },
+
   // Crew for scene changes; it changes the time estimates, not the set.
   crew(input) {
     app.project.crew = cleanCrew(input.value);
     commitKeepingApproval();
   },
 
-  // The whole show's budget: '$1,500' reads as 1500; empty or nonsense means none.
+  // The whole show's budget; none means no comparison.
   budget(input) {
-    app.project.budget = Math.max(0, parseFloat(input.value.replace(/[$,\s]/g, '')) || 0);
+    app.project.budget = parseDollars(input.value);
     commitKeepingApproval();
   },
 
@@ -350,6 +359,7 @@ const PANEL_ACTIONS = {
       // The shop's prices and stock carry over to the test plays.
       prices: app.project.prices,
       stock: app.project.stock,
+      laborRate: app.project.laborRate,
       scenes: Object.keys(TESTS).map(testScene),
     });
     resetNextId();
