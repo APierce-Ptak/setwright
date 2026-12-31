@@ -1,38 +1,74 @@
 # Setwright
 
-Reads a script, drafts a stage set in 3D, and produces the cut list, paint, budget and files other tools can open. (Formerly Setstage: the folder, the settings folder and the page's internal address keep that name, so nothing saved is lost.)
+Setwright reads a play or screenplay and drafts a stage set in 3D. Every set piece and prop is linked to the line of the script that calls for it, so when the script changes, you see which pieces are affected. From the set, it produces a cut list, a paint list, a rough budget, ground plans, build sheets and files that CAD programs can open.
 
-## Try it on Windows
+It is for set designers, scene shops, technical directors and drama teachers.
 
-1. Install Node.js 22 or later from nodejs.org.
-2. Open this folder in a terminal.
-3. Run `npm start`, then open http://localhost:8123 in Chrome or Edge.
+> **Early preview.** Setwright is a work in progress. Expect rough edges, and check everything it produces before you build. Prices, shop hours and scene-change times are estimates, and Setwright does not check whether anything is structurally safe.
 
-Drafting sets from your own script and saving files work only in the desktop app.
+## Download
 
-## Desktop app
+1. Open the [Releases page](../../releases) and download `Setwright Setup <version>.exe` (Windows).
+2. Run it. The installer is not code-signed yet, so Windows may say "Windows protected your PC". Choose **More info**, then **Run anyway**.
 
-- `npm install` once, then `npm run desktop` to run it.
-- `npm run dist:win` builds the Windows installer into `dist/`.
-- `npm run period-test` checks how much period detail the AI gets right on the three test plays. See docs/HANDOFF.md, "Period test". Add `-- --practice` for a free dry run.
-- To draft sets from a script, open the Script tab, choose Claude or ChatGPT under "AI service", and paste an API key. Claude keys come from platform.claude.com; OpenAI keys come from platform.openai.com. Reading a script is billed to that account.
+There is no Mac build yet.
 
-## Checks
+## Try it with Macbeth
 
-- `npm test`: engine and desktop unit tests. Run after every change.
-- `npm run lint`: ESLint and Prettier, lines of 100 characters or fewer. `npm run format` fixes formatting.
-- `npm run e2e`: drives the real desktop app (off-screen) through saving, recovery, security, AI drafting, script links, props, PDFs and every panel.
-- A pre-commit hook refuses commits that fail lint or unit tests. Turn it on in a new clone with `git config core.hooksPath .githooks`.
-- `bash tools/check-all.sh <folder>`: everything above plus the engine, panel and 3D-view fingerprints compared with baselines in `<folder>`. Use it to prove a rewrite changes nothing.
+This repository includes all of Macbeth (from Project Gutenberg, public domain) as a ready-made project: [examples/macbeth.setwright.json](examples/macbeth.setwright.json). Download it, then in Setwright choose **Open** on the Script tab.
 
-## What is where
+Each of its 28 scenes has a first set drafted without AI, from the set pieces and props the script names. Shakespeare's metaphors sometimes fool it ("the travelling lamp" is the sun), so treat the result as a starting point.
+
+## What it does
+
+- **Reads a script.** Paste it in, or open a PDF, Final Draft (.fdx), Fountain or text file.
+- **Drafts the set.** "Find set pieces in the script" places the pieces the script names, without AI. With an AI service connected, Setwright drafts a fuller set for each scene, including period details. AI suggestions are marked as suggestions.
+- **Links the script to the set.** Each piece and prop shows the line that calls for it. If you edit or revise the script, the links follow it, and anything that loses its line is flagged.
+- **Checks the set.** It flags overlapping pieces, blocked doorways, pieces off the stage and poor sightlines from the audience.
+- **Plans the build.** You get a cut list, plywood layouts, a paint list, a budget against your own prices, build sheets, your shop's stock, and a rough estimate of shop hours with your crew.
+- **Runs the show.** Shift plots between scenes, props tracking, props tables for backstage, a scene breakdown and rehearsal tape-out measurements.
+- **Exports.** Ground plans and build sheets as PDF (11 × 17), DXF for AutoCAD and Vectorworks, OBJ and glTF 3D models, and CSV for spreadsheets.
+
+## Using AI
+
+AI drafting is optional. Today it needs an API key from Anthropic (Claude, from platform.claude.com) or OpenAI (from platform.openai.com). Paste it under "AI service" on the Script tab. The key is encrypted on your computer and is only sent to that service. When you read a script, its text goes to the service you chose, and the cost is billed to your account there. A "Sign in with Claude" button, so you don't need a key, is planned.
+
+## Your data
+
+Projects are saved as files on your computer. Setwright has no server and no account of its own. Nothing is sent anywhere unless you use an AI service.
+
+## Build from source
+
+You need Node.js 22 or later.
+
+```
+npm install
+npm run desktop       # run the desktop app
+npm run dist:win      # build the Windows installer into dist/
+npm start             # browser preview at http://localhost:8123 (no saving files, no AI)
+```
+
+### Checks
+
+- `npm test` runs the unit tests.
+- `npm run lint` runs ESLint and Prettier (lines of 100 characters or fewer); `npm run format` fixes formatting.
+- `npm run e2e` drives the real desktop app off-screen. Set `E2E_VISIBLE=1` to watch it.
+- `bash tools/check-all.sh <folder>` runs all of the above and compares the engine's output, the panels and the 3D views with saved baselines in `<folder>`.
+- `git config core.hooksPath .githooks` turns on a pre-commit hook that refuses commits failing lint or unit tests.
+
+### What is where
 
 | Path | What it holds |
 |---|---|
-| `desktop` | The Electron shell: window, page server, files, keys, PDFs, script reading through Claude or ChatGPT. |
-| `src/engine` | The set engine: pieces and parts, cut lists, script links, set checks, scoring, plans, build sheets, exports, budget and shop stock, and rough estimates of shop hours and scene change time. No screen code. |
-| `src/ui` | The screen: `app.js` starts it; `state.js` holds what it remembers; one file per tab (`script-panel.js`, `set-panel.js`, ...); `panel-events.js`; the 3D view (`view-3d.js`, `controls-3d.js`, `shaders.js`). |
-| `test`, `e2e` | Unit tests, and end-to-end tests of the real app. |
-| `tools` | Developer tools: safe rename and move across files, dependency maps, deliberate-break testing, fingerprints of engine output, panel HTML and 3D pixels, and a stress test on full-length scripts. Each file says how to run it. |
-| `docs/CONTRACT.md` | Units, coordinates, data shapes and rules. Read this before changing code. |
-| `docs/HANDOFF.md` | What exists, what was tested and what was not, and the work left. |
+| `desktop/` | The Electron app: window, files, encrypted keys, PDF printing, and script reading through Claude or ChatGPT. |
+| `src/engine/` | The set engine: pieces and their parts, cut lists, script links, set checks, plans, build sheets, exports, budget, stock and estimates. No screen code. |
+| `src/ui/` | The screen: one file per tab, the 3D view, and the app's state. |
+| `test/`, `e2e/` | Unit tests, and end-to-end tests of the real app. |
+| `tools/` | Developer tools, including `play-to-project.mjs`, which turns a plain-text play into a project. Each file says how to run it. |
+| `examples/` | Example projects. |
+| `docs/CONTRACT.md` | Units, coordinates, data shapes and rules. Read it before changing code. |
+| `docs/HANDOFF.md` | What exists, what was tested, and the work left. |
+
+## License
+
+Copyright 2026 APierce-Ptak. All rights reserved. You may view and download this code, but you may not copy, change or distribute it without permission. See [LICENSE](LICENSE).
