@@ -40,7 +40,12 @@ export function stockBox(list, scenes) {
 // Fit to stock offers for the whole show, whichever scenes the Build tab shows. Stock is shared
 // by the show, and a wall reused in later scenes must be resized with its copies.
 export const showStockFits = () =>
-  stockFits(buildOnce(app.project.scenes).scenes, app.project.prices, app.project.stock);
+  stockFits(
+    buildOnce(app.project.scenes).scenes,
+    app.project.prices,
+    app.project.stock,
+    app.project.stage,
+  );
 
 // Walls that could come wholly from stock if resized a little, each with a Resize button.
 function fitOffers() {

@@ -20,9 +20,9 @@ export const footprint = (piece, margin = 0) => {
   ].map(([x, z]) => [piece.x + cos * x + sin * z, piece.z - sin * x + cos * z]);
 };
 
-// Whether two footprints overlap by more than a sliver (1.5 in), by the separating-axis test:
-// they are apart if, along some edge's normal, their shadows do not overlap.
-export const footprintsOverlap = (a, b) => {
+// Whether two footprints overlap by more than a sliver (1.5 in unless given), by the
+// separating-axis test: they are apart if, along some edge's normal, their shadows do not overlap.
+export const footprintsOverlap = (a, b, sliver = 1.5) => {
   for (const shape of [a, b])
     for (let i = 0; i < 4; i++) {
       const next = shape[(i + 1) % 4];
@@ -35,7 +35,7 @@ export const footprintsOverlap = (a, b) => {
       const overlap =
         Math.min(Math.max(...shadowA), Math.max(...shadowB)) -
         Math.max(Math.min(...shadowA), Math.min(...shadowB));
-      if (overlap < 1.5) return false;
+      if (overlap < sliver) return false;
     }
   return true;
 };

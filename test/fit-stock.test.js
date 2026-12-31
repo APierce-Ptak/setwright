@@ -8,7 +8,8 @@ import { takeoff } from '../src/engine/takeoff.js';
 const wall = (w, h) =>
   makePiece('flat', 'Back wall', 0, -100, 0, '#808080', '#404040', 'idea', '', { w, h });
 const flats = count => [{ kind: 'flat', width: 40, height: 120, count }];
-const fits = (piece, stock) => stockFits([{ title: 'A', pieces: [piece] }], {}, stock);
+const STAGE = [480, 360];
+const fits = (piece, stock) => stockFits([{ title: 'A', pieces: [piece] }], {}, stock, STAGE);
 
 test('a wall a little narrower than three stock flats is offered their width', () => {
   const back = wall(118, 120);
@@ -49,7 +50,7 @@ test('a wall reused in a later scene is resized with its copies, and saves what 
   ];
   const stock = flats(3);
   const before = takeoff(buildOnce(show).scenes, {}, stock).total;
-  const [fit, ...rest] = stockFits(buildOnce(show).scenes, {}, stock);
+  const [fit, ...rest] = stockFits(buildOnce(show).scenes, {}, stock, STAGE);
   assert.equal(rest.length, 0);
   const ids = show.map(scene => scene.pieces[0].id);
   assert.deepEqual(fit.ids, ids);
@@ -62,4 +63,43 @@ test('a wall reused in a later scene is resized with its copies, and saves what 
   const after = takeoff(buildOnce(resized).scenes, {}, stock).total;
   assert.ok(fit.saves > 0);
   assert.equal(fit.saves, before - after);
+});
+
+// Clearance. A 110 in wall at center stage is offered 120 in (three 40 in flats): it grows 5 in at
+// each end, from 55 in to 60 in either side of its center.
+const offersFor = (pieces, stage = STAGE) =>
+  stockFits([{ title: 'A', pieces }], {}, flats(3), stage).filter(fit => fit.id === pieces[0].id);
+const neighbor = (x, rot = 0, z = -100) =>
+  makePiece('flat', 'Next wall', x, z, rot, '#808080', '#404040', 'idea', '', { w: 48, h: 120 });
+
+test('a wall is not offered a size that runs into the wall next to it', () => {
+  assert.equal(offersFor([wall(110, 120)]).length, 1);
+  // 1 in gap: the end would run 4 in into the next wall.
+  assert.deepEqual(offersFor([wall(110, 120), neighbor(55 + 1 + 24)]), []);
+  // 6 in gap: still clear after growing 5 in.
+  assert.equal(offersFor([wall(110, 120), neighbor(55 + 6 + 24)]).length, 1);
+});
+
+test('a wall is not offered a size that pushes through a side wall at its corner', () => {
+  // A side wall turned 90 degrees, standing against the back wall's end.
+  assert.deepEqual(offersFor([wall(110, 120), neighbor(55.5, 90, -76)]), []);
+});
+
+test('a wall is not offered a size that runs off the stage', () => {
+  // On a 240 in wide stage the left end moves from 117 in to 122 in off center, past the edge.
+  const nearEdge = { ...wall(110, 120), x: -62 };
+  assert.deepEqual(offersFor([nearEdge], [240, 240]), []);
+  assert.equal(offersFor([{ ...nearEdge, x: -50 }], [240, 240]).length, 1);
+});
+
+test('every scene a reused wall stands in must have room for it', () => {
+  const show = [
+    { title: 'A', pieces: [wall(110, 120)] },
+    { title: 'B', pieces: [wall(110, 120), neighbor(55 + 1 + 24)] },
+  ];
+  const offers = stockFits(buildOnce(show).scenes, {}, flats(3), STAGE);
+  assert.deepEqual(
+    offers.filter(fit => fit.id === show[0].pieces[0].id),
+    [],
+  );
 });
