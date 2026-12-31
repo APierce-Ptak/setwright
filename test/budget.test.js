@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { budgetStatus, costByPiece } from '../src/engine/budget.js';
+import { budgetStatus, costByPiece, showCost } from '../src/engine/budget.js';
 import { clean } from '../src/engine/project.js';
 import { takeoff } from '../src/engine/takeoff.js';
 import { makePiece } from '../src/engine/sample.js';
@@ -43,4 +43,28 @@ test('clean keeps a budget only as a dollar amount of zero or more', () => {
   assert.equal(clean({ scenes, budget: -5 }).budget, 0);
   assert.equal(clean({ scenes, budget: 'lots' }).budget, 0);
   assert.equal(clean({ scenes }).budget, 0);
+});
+
+test('show cost: materials plus labor at the rate the person typed', () => {
+  const wall = makePiece('flat', 'Wall', 0, 0, 0, '#808080', '#404040', 'idea', '', {
+    w: 96,
+    h: 120,
+  });
+  const scenes = [{ title: 'A', pieces: [wall] }];
+  const materials = takeoff(scenes, {}).total;
+  const cost = showCost(scenes, {}, [], 20);
+  assert.equal(cost.materials, materials);
+  assert.ok(Math.abs(cost.labor - 58) < 1e-9, cost.labor);
+  assert.ok(Math.abs(cost.total - (materials + 58)) < 1e-9);
+  assert.deepEqual(
+    [showCost(scenes, {}, [], 0).labor, showCost(scenes, {}, [], 0).total],
+    [0, materials],
+  );
+});
+
+test('clean keeps a labor rate of zero or more dollars an hour', () => {
+  const scenes = [{ title: 'A', pieces: [] }];
+  assert.equal(clean({ scenes, laborRate: 22.5 }).laborRate, 22.5);
+  assert.equal(clean({ scenes, laborRate: -1 }).laborRate, 0);
+  assert.equal(clean({ scenes }).laborRate, 0);
 });
