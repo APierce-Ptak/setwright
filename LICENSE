@@ -1,0 +1,14 @@
+Copyright (c) 2026 APierce-Ptak. All rights reserved.
+
+This repository is public so that its source code can be viewed. No license is granted to copy,
+modify, distribute, sublicense or sell this software or any part of it, in source or compiled
+form, without the prior written permission of the copyright holder. You may download and run the
+released Setwright application for your own use.
+
+Macbeth in examples/ is by William Shakespeare and is in the public domain. Third-party packages
+used by Setwright keep their own licenses.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED. IN NO EVENT
+SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM THE
+SOFTWARE OR ITS USE. SETWRIGHT DOES NOT CHECK STRUCTURAL SAFETY; HAVE A QUALIFIED PERSON CHECK
+ANYTHING BUILT FROM ITS OUTPUT.
