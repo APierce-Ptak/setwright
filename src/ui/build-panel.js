@@ -2,6 +2,7 @@
 // other tools, plywood layouts and the cut list. All numbers come from takeoff(); none are typed
 // here.
 import { budgetStatus, costByPiece } from '../engine/budget.js';
+import { stockFits } from '../engine/fit-stock.js';
 import { sizesUsed, stockKey, stockLabel } from '../engine/stock.js';
 import { PACKAGE_FILES } from '../engine/exchange.js';
 import { MATERIALS, materialName } from '../engine/parts.js';
@@ -16,7 +17,7 @@ const SWATCH_STYLE = 'display:inline-block;width:14px;height:14px;vertical-align
 
 // The scenes the Build tab counts: this scene, or all scenes with a piece used again in a later
 // scene counted once.
-function scenesToBuild() {
+export function scenesToBuild() {
   if (app.buildScope !== 'all') return { scenes: [currentScene()], once: null };
   const once = buildOnce(app.project.scenes);
   return { scenes: once.scenes, once };
@@ -127,7 +128,23 @@ function stockBox(list, scenes) {
               data-count="${size.count}">We own these</button>`,
           )}</td></tr>`,
       )}</tbody></table>`,
-    )}</details>`;
+    )}${fitOffers(scenes)}</details>`;
+}
+
+// Walls that could come wholly from stock if resized a little, each with a Resize button.
+function fitOffers(scenes) {
+  const offers = stockFits(scenes, app.project.prices, app.project.stock);
+  return when(
+    offers.length,
+    `<h4>Fit to stock</h4><table><tbody>${each(
+      offers,
+      offer => `<tr><td><b>${esc(offer.name)}</b>: ${feetAndInches(offer.w)} wide,
+        ${feetAndInches(offer.h)} tall uses ${offer.units} stock flats, saves about
+        ${money(offer.saves)}</td><td><button class="x" data-a="fitstock" data-id="${offer.id}"
+        >Resize</button></td></tr>`,
+    )}</tbody></table><p class="s">Placeholder prices. Resizing changes the set: check the
+    ground plan afterwards.</p>`,
+  );
 }
 
 // One stock entry: its kind, sizes in feet and inches, a count, and Remove.
