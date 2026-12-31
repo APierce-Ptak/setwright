@@ -32,7 +32,7 @@ await run(async ({ js }) => {
     js(dialogText),
   );
   ok(
-    summary.includes('1 line changed, 1 added, 1 removed'),
+    summary.includes('Lines: 1 changed, 1 added, 1 removed, 5 unchanged.'),
     'the summary counts the changes: ' + summary,
   );
   ok(summary.includes('Garden fence, left'), 'and names the piece that is flagged');

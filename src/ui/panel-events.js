@@ -18,13 +18,13 @@ import { lightingMood, makePiece, pieceIds, makeLight, sample } from '../engine/
 import { buildOnce, shiftCsv } from '../engine/shift.js';
 import { esc, validColor, parseFeetAndInches, clamp, feetAndInches } from '../engine/units.js';
 import { scrollPanelToTop, byId, showDialog } from './dom.js';
-import { reviseScene } from '../engine/revise.js';
+import { reviseScene, revisionSummary } from '../engine/revise.js';
 import { tapeOutCsv } from '../engine/tape-out.js';
 import { scriptLines } from '../engine/script.js';
 import { costDrivers } from './build-panel.js';
 import { showStockFits } from './stock-box.js';
 import { openAny, printPdf, saveDesk, saveOrDownload, fileName } from './files.js';
-import { percent } from './html.js';
+import { percent, when } from './html.js';
 import { readScript, stopReading } from './reading.js';
 import { askScript, editLine } from './script-links.js';
 import {
@@ -405,30 +405,27 @@ const PANEL_ACTIONS = {
     const rows = scriptLines(pasted);
     if (!rows.length) return;
     const { scene: revised, report } = reviseScene(scene, rows);
-    const { kept, changed, added, removed } = report.counts;
-    if (!changed && !added && !removed) {
+    const summary = revisionSummary(report.counts);
+    if (!summary) {
       app.message = 'The revision matches the current script.';
       return draw();
     }
     const list = items => items.map(item => `<li>${esc(item)}</li>`).join('');
-    const answer = await showDialog(
-      'Apply this revision?',
-      `<p>${changed} line${changed === 1 ? '' : 's'} changed, ${added} added, ${removed} removed,
-        ${kept} unchanged.</p>${report.messages.length ? `<ul>${list(report.messages)}</ul>` : ''}${
-          report.flagged.length
-            ? `<p>No word to follow, so flagged "Check script": ` +
-              `${esc(report.flagged.join(', '))}.</p>`
-            : ''
-        }`,
-      [
-        ['apply', 'Apply'],
-        ['cancel', 'Cancel'],
-      ],
-    );
+    const body =
+      `<p>Lines: ${summary}, ${report.counts.kept} unchanged.</p>` +
+      when(report.messages.length, `<ul>${list(report.messages)}</ul>`) +
+      when(
+        report.flagged.length,
+        `<p>No word to follow, so flagged "Check script": ${esc(report.flagged.join(', '))}.</p>`,
+      );
+    const answer = await showDialog('Apply this revision?', body, [
+      ['apply', 'Apply'],
+      ['cancel', 'Cancel'],
+    ]);
     if (answer !== 'apply') return draw();
     app.project.scenes[app.sceneIndex] = revised;
     app.selectedPieceId = 0;
-    commitChange(`Script revised: ${changed} changed, ${added} added, ${removed} removed.`);
+    commitChange(`Script revised: ${summary}.`);
   },
 
   saveLine(scene) {

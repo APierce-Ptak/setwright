@@ -1,14 +1,14 @@
 // A revised script for a scene: compare it with the current lines, keep what is unchanged, and let
 // the set follow what changed, by the same rules as editing one line (follow.js). Pieces that
 // cannot follow keep their word, so they show "Check script", and are listed, not asked about one
-// by one. Works on a copy and
-// reports what it did, so the person sees a summary before anything changes. No DOM.
+// by one. A line moved elsewhere in the scene keeps its id. Works on a copy and reports what it
+// did, so the person sees a summary before anything changes. No DOM.
 import { followLineEdit, propsAfterEdit } from './follow.js';
 
 const SIMILAR = 0.4; // share of words in common for a new line to count as a revision of an old one
 
 // reviseScene(scene, rows): { scene: the revised copy, report: { counts: { kept, changed, added,
-// removed }, messages, flagged: names of pieces that could not follow } }.
+// removed, moved }, messages, flagged: names of pieces that could not follow } }.
 export function reviseScene(original, rows) {
   const scene = JSON.parse(JSON.stringify(original));
   const oldLines = scene.text;
@@ -21,10 +21,10 @@ export function reviseScene(original, rows) {
   const messages = [];
   const lost = new Set();
   const text = [];
-  const counts = { kept: 0, changed: 0, added: 0, removed: 0 };
+  const counts = { kept: 0, changed: 0, added: 0, removed: 0, moved: 0 };
   for (const step of plan) {
-    if (step.kind === 'kept') {
-      counts.kept++;
+    if (step.kind === 'kept' || step.kind === 'moved') {
+      counts[step.kind]++;
       text.push(oldLines[step.old]);
     } else if (step.kind === 'changed') {
       counts.changed++;
@@ -48,6 +48,13 @@ export function reviseScene(original, rows) {
   return { scene, report: { counts, messages: messages.filter(Boolean), flagged } };
 }
 
+// What a revision changes, in words, such as "1 changed, 1 added, 1 removed, 2 moved", or '' if it
+// changes nothing. Moved lines are named only when there are some.
+export function revisionSummary({ changed, added, removed, moved }) {
+  if (!changed && !added && !removed && !moved) return '';
+  return `${changed} changed, ${added} added, ${removed} removed${moved ? `, ${moved} moved` : ''}`;
+}
+
 // A removed line: pieces named in it are flagged; others linked to it are unlinked; props on it
 // are unlinked with a message.
 function removeLine(scene, line, lost, messages) {
@@ -59,9 +66,10 @@ function removeLine(scene, line, lost, messages) {
   messages.push(propsAfterEdit(scene, line, line.t, ''));
 }
 
-// The steps from old lines to new: { kind: kept | changed | added | removed, old, new } in the new
-// order (removed lines where they were). Unchanged lines are matched in order (longest common run);
-// between them, a new line similar enough to a removed one is that line, changed.
+// The steps from old lines to new: { kind: kept | changed | added | removed | moved, old, new } in
+// the new order (removed lines where they were). Unchanged lines are matched in order (longest
+// common run); between them, a new line similar enough to a removed one is that line, changed.
+// Lines still left over may have moved past an unchanged line (pairMoves).
 function alignLines(oldTexts, newTexts) {
   const common = longestCommon(oldTexts, newTexts);
   const steps = [];
@@ -75,7 +83,7 @@ function alignLines(oldTexts, newTexts) {
     o = oldIndex + 1;
     n = newIndex + 1;
   }
-  return steps;
+  return pairMoves(steps, oldTexts, newTexts);
 }
 
 // Within one gap: each added line takes the most similar removed line, if similar enough.
@@ -83,18 +91,46 @@ function pairSimilar(removed, added, oldTexts, newTexts) {
   const free = new Set(removed);
   const steps = [];
   for (const newIndex of added) {
-    let best = null;
-    for (const oldIndex of free) {
-      const score = similarity(oldTexts[oldIndex], newTexts[newIndex]);
-      if (score >= SIMILAR && (!best || score > best.score)) best = { oldIndex, score };
-    }
+    const best = closest([...free], oldIndex => oldTexts[oldIndex], newTexts[newIndex]);
     if (best) {
-      free.delete(best.oldIndex);
-      steps.push({ kind: 'changed', old: best.oldIndex, new: newIndex });
+      free.delete(best.candidate);
+      steps.push({ kind: 'changed', old: best.candidate, new: newIndex });
     } else steps.push({ kind: 'added', new: newIndex });
   }
   for (const oldIndex of free) steps.push({ kind: 'removed', old: oldIndex });
   return steps;
+}
+
+// Added and removed lines left after matching in order, anywhere in the scene: an added line with
+// the same text as a removed one is that line, moved; then one similar enough is that line, moved
+// and changed. The paired removed steps are dropped, so each old line appears once.
+function pairMoves(steps, oldTexts, newTexts) {
+  const removed = new Set(steps.filter(step => step.kind === 'removed'));
+  const sameText = (a, b) => (a === b ? 1 : 0);
+  let paired = steps;
+  for (const [kind, score] of [
+    ['moved', sameText],
+    ['changed', similarity],
+  ])
+    paired = paired.map(step => {
+      if (step.kind !== 'added') return step;
+      const best = closest([...removed], gone => oldTexts[gone.old], newTexts[step.new], score);
+      if (!best) return step;
+      removed.delete(best.candidate);
+      return { kind, old: best.candidate.old, new: step.new };
+    });
+  return paired.filter(step => step.kind !== 'removed' || removed.has(step));
+}
+
+// The candidate whose old text scores highest against text, if it scores at least SIMILAR:
+// { candidate, value } or null.
+function closest(candidates, oldTextOf, text, score = similarity) {
+  let best = null;
+  for (const candidate of candidates) {
+    const value = score(oldTextOf(candidate), text);
+    if (value >= SIMILAR && (!best || value > best.value)) best = { candidate, value };
+  }
+  return best;
 }
 
 // Share of distinct words two lines have in common (0 to 1).
