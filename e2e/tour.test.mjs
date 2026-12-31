@@ -137,6 +137,12 @@ await run(
       readFileSync(tapeFile, 'utf8').includes('"Upstage of the front edge"'),
       'the tape-out saves',
     );
+    ok(
+      /Shop time: about \d+(\.5)? hours/.test(
+        await js(`document.getElementById('panel').textContent`),
+      ),
+      'shop time is shown',
+    );
     // A budget far below the total says how far over, and the cost drivers list pieces.
     await js(change('#budget', '$100'));
     await wait(50);
