@@ -8,7 +8,7 @@ import { propsTrackingCsv } from '../engine/props-tracking.js';
 import { pieceIds } from '../engine/sample.js';
 import { esc } from '../engine/units.js';
 import { byId, scrollPanelToTop, showDialog } from './dom.js';
-import { fileName, saveOrDownload } from './files.js';
+import { fileName, printPdf, saveOrDownload } from './files.js';
 import { when, each, flag, options } from './html.js';
 import { fixArticle } from './script-links.js';
 import {
@@ -18,6 +18,7 @@ import {
   app,
   draw,
   commitKeepingApproval,
+  platform,
 } from './state.js';
 
 // Longest text kept for each field a person types.
@@ -44,7 +45,12 @@ export function propsPanel() {
     props.</p><button data-pa="breakdown">Save scene breakdown for a spreadsheet</button>
   <h3>Props tracking</h3><p class="s">Each prop from scene to scene: new or carried over, where it
     starts, and when to strike or reset it.</p>
-  <button data-pa="tracking">Save props tracking for a spreadsheet</button>`;
+  <button data-pa="tracking">Save props tracking for a spreadsheet</button>${when(
+    platform.desktop,
+    `<h3>Props tables</h3><p class="s">A sheet for each backstage table, stage left and stage
+    right, read from each prop's preset (SL, SR), with props preset on stage and props not placed
+    yet.</p><button data-pa="propstable">Save props tables (PDF, 11 × 17)</button>`,
+  )}`;
 }
 
 function propsIntro() {
@@ -204,6 +210,11 @@ const PROP_ACTIONS = {
 
   csv() {
     saveOrDownload(fileName('csv', 'props list'), propsCsv(app.project.scenes), 'text/csv');
+  },
+
+  // Desktop only: the main process cleans the project and draws the tables itself.
+  propstable() {
+    printPdf('propstable', 'Props tables');
   },
 };
 

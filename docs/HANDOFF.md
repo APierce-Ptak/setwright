@@ -271,7 +271,11 @@ Decided: the product will be named **Setwright** (rename after these fixes; keep
 
 ## Props tracking (December 30)
 
-`src/engine/props-tracking.js`: each prop followed from scene to scene by name: who uses it, new, carried from the scene before, or back from an earlier scene after skipping some, where it starts (its preset, or where it was carried from), and whether to strike or reset it after the scene. Saved from the Props tab for the whole show. The sheet's Preset side column reads the preset text: "SL" or "stage left" means stage left, "SR" or "stage right" means stage right, any other preset means on stage, and an empty one means not placed. Carried props have no side. Not done: a printed props table layout.
+`src/engine/props-tracking.js`: each prop followed from scene to scene by name: who uses it, new, carried from the scene before, or back from an earlier scene after skipping some, where it starts (its preset, or where it was carried from), and whether to strike or reset it after the scene. Saved from the Props tab for the whole show. The sheet's Preset side column reads the preset text: "SL" or "stage left" means stage left, "SR" or "stage right" means stage right, any other preset means on stage, and an empty one means not placed. Carried props have no side.
+
+## Props tables (December 31)
+
+`src/engine/props-table.js`: the sheets taped to the backstage tables. It reads the props tracking rows and lists each prop under Stage left table, Stage right table, Preset on stage, or No preset yet, with the scene, who uses it and the preset as typed. A carried prop is already out and is not listed again; a prop that comes back after skipping scenes is listed again for that scene. The Props tab saves it as a PDF on 11 x 17 in the desktop app (the main process cleans the project and draws the page, as for ground plans). Checked by eye on the sample show with made-up presets. Not done: a drawn table layout with taped outlines for each prop, and a props table in the production package.
 
 ## Script revisions (December 30)
 
