@@ -4,3 +4,6 @@ bench/
 test/fixtures/
 *.md
 package-lock.json
+
+# Example projects are written by tools/play-to-project.mjs, not by hand.
+examples/
