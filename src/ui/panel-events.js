@@ -210,12 +210,6 @@ function setStockField(indexAndField, text) {
 }
 
 const FIELD_CHANGES = {
-  // Shop labor in dollars an hour; none means labor is left out of costs.
-  laborrate(input) {
-    app.project.laborRate = parseDollars(input.value);
-    commitKeepingApproval();
-  },
-
   // Crew for scene changes; it changes the time estimates, not the set.
   crew(input) {
     app.project.crew = cleanCrew(input.value);
@@ -360,10 +354,10 @@ const PANEL_ACTIONS = {
     app.project = clean({
       name: 'Test plays',
       stage: [360, 240],
-      // The shop's prices and stock carry over to the test plays.
+      // The shop's prices, stock and crew carry over to the test plays.
       prices: app.project.prices,
       stock: app.project.stock,
-      laborRate: app.project.laborRate,
+      workforce: app.project.workforce,
       scenes: Object.keys(TESTS).map(testScene),
     });
     resetNextId();

@@ -45,26 +45,29 @@ test('clean keeps a budget only as a dollar amount of zero or more', () => {
   assert.equal(clean({ scenes }).budget, 0);
 });
 
-test('show cost: materials plus labor at the rate the person typed', () => {
+test('show cost: materials plus what the workforce is paid', () => {
   const wall = makePiece('flat', 'Wall', 0, 0, 0, '#808080', '#404040', 'idea', '', {
     w: 96,
     h: 120,
   });
   const scenes = [{ title: 'A', pieces: [wall] }];
   const materials = takeoff(scenes, {}).total;
-  const cost = showCost(scenes, {}, [], 20);
+  const oneBuilder = [{ role: 'builder', count: 1, rate: 20, speed: 1 }];
+  const cost = showCost(scenes, {}, [], oneBuilder);
   assert.equal(cost.materials, materials);
   assert.ok(Math.abs(cost.labor - 58) < 1e-9, cost.labor);
   assert.ok(Math.abs(cost.total - (materials + 58)) < 1e-9);
   assert.deepEqual(
-    [showCost(scenes, {}, [], 0).labor, showCost(scenes, {}, [], 0).total],
+    [showCost(scenes, {}, [], []).labor, showCost(scenes, {}, [], []).total],
     [0, materials],
   );
 });
 
-test('clean keeps a labor rate of zero or more dollars an hour', () => {
+test('clean turns an older labor rate into one set builder, and keeps no rate field', () => {
   const scenes = [{ title: 'A', pieces: [] }];
-  assert.equal(clean({ scenes, laborRate: 22.5 }).laborRate, 22.5);
-  assert.equal(clean({ scenes, laborRate: -1 }).laborRate, 0);
-  assert.equal(clean({ scenes }).laborRate, 0);
+  const builder = rate => [{ role: 'builder', count: 1, rate, speed: 1 }];
+  assert.deepEqual(clean({ scenes, laborRate: 22.5 }).workforce, builder(22.5));
+  assert.deepEqual(clean({ scenes, laborRate: -1 }).workforce, []);
+  assert.deepEqual(clean({ scenes }).workforce, []);
+  assert.equal('laborRate' in clean({ scenes, laborRate: 22.5 }), false);
 });
