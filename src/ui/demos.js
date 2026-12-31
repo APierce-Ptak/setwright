@@ -5,20 +5,27 @@
 import { byId, showDialog } from './dom.js';
 import { openText } from './files.js';
 import { canReadScripts, readScript } from './reading.js';
-import { flag } from './html.js';
-import { app, draw } from './state.js';
+import { flag, when } from './html.js';
+import { app, draw, platform } from './state.js';
 
 const SCRIPT_FILE = 'demos/macbeth-script.json';
 const PROJECT_FILE = 'demos/macbeth.setwright.json';
 const BANQUET = 'Act 3, scene 4';
 
-// Open while the script box is empty, so someone new sees it straight away.
+// Open while the script box is empty, so someone new sees it straight away. The whole play is
+// offered in the desktop app only: in a browser a read holds about 25 pages.
 export function demoPicker() {
   return `<details${flag('open', !app.project.draft.trim())}><summary>Try a demo: Macbeth</summary>
     <p class="s">Shakespeare's Macbeth, ready to go. Reading with Claude drafts a set for each
-      scene; the banquet scene is quick, the whole play takes several minutes and costs more.</p>
-    <div class="row"><button data-da="banquet">The banquet scene</button><button
-      data-da="play">The whole play</button></div>
+      scene. ${
+        platform.desktop
+          ? 'The banquet scene is quick; the whole play takes several minutes and costs more.'
+          : 'The banquet scene takes about a minute.'
+      }</p>
+    <div class="row"><button data-da="banquet">The banquet scene</button>${when(
+      platform.desktop,
+      '<button data-da="play">The whole play</button>',
+    )}</div>
     <button data-da="drafted">Open it already drafted, without AI (free)</button>
   </details>`;
 }
