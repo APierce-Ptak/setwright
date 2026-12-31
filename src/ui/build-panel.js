@@ -11,6 +11,7 @@ import { takeoff } from '../engine/takeoff.js';
 import { esc, feetAndInches, formatFraction } from '../engine/units.js';
 import { when, each, flag, money, duration } from './html.js';
 import { changeTiming } from '../engine/shift-timing.js';
+import { shopHours } from '../engine/shop-hours.js';
 import { app, currentScene, platform } from './state.js';
 
 // A small color square before a paint in the To buy list.
@@ -40,6 +41,7 @@ export function buildPanel() {
     value="all"${flag('selected', allScenes)}>All scenes together</option></select></label>
   <p><span class="big" id="tot">${money(list.total)}</span><br><span class="s">Placeholder
     prices, before tax and labor. Type your supplier's price in any row.</span></p>
+  ${shopTime(scenes)}
   ${budgetBox(allScenes ? list.total : null)}
   ${stockBox(list, scenes)}
   ${when(once?.reused, countedOnceNote(once?.reused))}
@@ -56,6 +58,19 @@ export function buildPanel() {
   ${handOff()}
   ${plywoodLayouts(list.lay)}
   ${cutList(list.cuts, allScenes)}`;
+}
+
+// Shop hours for the build list shown, rounded: estimates are no finer than half an hour.
+function shopTime(scenes) {
+  const hours = shopHours(scenes, app.project.stock);
+  const round = value => (value >= 10 ? Math.round(value) : Math.round(value * 2) / 2);
+  const days = hours.total / 8;
+  return `<p class="s">Shop time: about ${round(hours.total)} hours (cutting ${round(
+    hours.cutting,
+  )}, assembly ${round(hours.assembly)}, painting ${round(hours.painting)})${when(
+    days >= 1,
+    `, about ${round(days)} working days for one person`,
+  )}. A rough estimate from the build list.</p>`;
 }
 
 // The whole show's budget, how far over or under it the build is, and a button that finds what
