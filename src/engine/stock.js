@@ -10,7 +10,7 @@ export const stockKey = entry =>
 
 // The stock units in a piece, in order: [{ unit, stock }]. Owned pieces (in stock already, or
 // built for an earlier scene) have none to fill.
-function unitsOf(piece) {
+export function unitsOf(piece) {
   if (piece.owned) return [];
   const units = new Map();
   for (const part of parts(piece))
