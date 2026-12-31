@@ -5,6 +5,7 @@
 // project text is escaped (svgText). No DOM.
 import { feetAndInches, formatFraction } from './units.js';
 import { parts, materialName, needsTechnicalDirector } from './parts.js';
+import { pullFromStock, stockForPiece, stockKey, stockLabel } from './stock.js';
 import { takeoff } from './takeoff.js';
 import { buildOnce } from './shift.js';
 import {
@@ -73,7 +74,8 @@ export function sheetScale([width, height, depth]) {
 export const buildable = piece =>
   !piece.owned && piece.type !== 'rug' && piece.type !== 'lamp' && parts(piece).some(p => p.m);
 
-// One piece's build sheet. scene: the scene it is in; context: { name, prices }.
+// One piece's build sheet. scene: the scene it is in; context: { name, prices, and pulled: the
+// stock units matched across the show (see pullFromStock), if any }.
 export function buildSheet(piece, scene, context, page = 1, pages = 1) {
   const shape = extent(piece);
   const [width, height, depth] = shape.size;
@@ -186,12 +188,19 @@ function dimensions({ frontX, frontY, sideX, toPaper }, width, height, depth) {
   ];
 }
 
-// This piece's own cut list, from the same take-off as the build list. Rows that do not fit
-// point to the build list.
+// This piece's own cut list, from the same take-off as the build list, without the units it gets
+// from the shop's stock. Rows that do not fit point to the build list.
 function cutList(piece, scene, context) {
-  const cuts = takeoff([{ title: scene.title, pieces: [piece] }], context.prices || {}).cuts;
+  const stock = context.pulled ? stockForPiece(piece, context.pulled) : [];
+  const single = [{ title: scene.title, pieces: [piece] }];
+  const cuts = takeoff(single, context.prices || {}, stock).cuts;
   let y = 1.15;
   const elements = [svgText(PANEL_X, y, 0.13, 'CUT LIST', 'font-weight="700"')];
+  if (stock.length) {
+    const units = stock.map(entry => `${entry.count} × ${stockLabel(stockKey(entry))}`);
+    y += 0.2;
+    elements.push(svgText(PANEL_X, y, 0.085, `From stock (paint only): ${units.join(', ')}`));
+  }
   y += 0.25;
   elements.push(
     svgText(PANEL_X, y, 0.085, 'Qty', 'fill="#555"'),
@@ -297,9 +306,12 @@ function titleBlock(piece, scene, context, scale, [width, height, depth], page, 
 // Every buildable piece in the project, one sheet each. A piece reused from an earlier scene gets
 // no second sheet.
 export function sheetsHtml(project) {
-  const context = { name: project.name, stage: project.stage, prices: project.prices };
+  const scenes = buildOnce(project.scenes).scenes;
+  // Stock is matched across the whole show, as on the Build tab with all scenes together.
+  const { pulled } = pullFromStock(scenes, project.stock);
+  const context = { name: project.name, stage: project.stage, prices: project.prices, pulled };
   const toDraw = [];
-  for (const scene of buildOnce(project.scenes).scenes)
+  for (const scene of scenes)
     for (const piece of scene.pieces) if (buildable(piece)) toDraw.push([piece, scene]);
   const sheets = toDraw.map(([piece, scene], i) =>
     buildSheet(piece, scene, context, i + 1, toDraw.length),

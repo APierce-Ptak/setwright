@@ -293,6 +293,7 @@ function buildSheetsHtml(scene, context) {
     name: context.name,
     stage: context.stage,
     prices: context.prices,
+    stock: context.stock,
     scenes: [scene],
   });
 }
