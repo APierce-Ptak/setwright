@@ -258,7 +258,7 @@ function cleanStage(stage) {
   ];
 }
 
-// Run one AI request with the saved key for provider: work(apiKey, signal) returns the answer.
+// Run one AI request with the saved key for provider: work(auth, signal) returns the answer.
 // A new request cancels the one in progress. Returns { ok: true, json } or { ok: false, code } with
 // the codes the page knows (desktop/ai.mjs).
 async function askAI(provider, work) {
@@ -272,7 +272,7 @@ async function askAI(provider, work) {
   currentRequest?.abort();
   const request = (currentRequest = new AbortController());
   try {
-    return { ok: true, json: await work(apiKey, request.signal) };
+    return { ok: true, json: await work({ apiKey }, request.signal) };
   } catch (e) {
     return { ok: false, code: request.signal.aborted ? 'canceled' : e.code || 'failed' };
   } finally {
@@ -293,8 +293,8 @@ handle('ai:draft', async (provider, rows, stage) => {
     return { ok: false, code: 'too_long' };
   const progress = (part, parts) =>
     mainWindow?.webContents.send('menu', 'progress', { part, parts });
-  return askAI(provider, (apiKey, signal) =>
-    ai.draft({ provider, apiKey, rows, stage: cleanStage(stage), signal, baseURL, progress }),
+  return askAI(provider, (auth, signal) =>
+    ai.draft({ provider, auth, rows, stage: cleanStage(stage), signal, baseURL, progress }),
   );
 });
 
@@ -311,10 +311,10 @@ handle('ai:repair', async (provider, scene, stage) => {
   if (!safe || !safe.pieces.length) return { ok: false, code: 'bad_request' };
   const problems = checkScene(safe, size).filter(check => check.kind !== 'link');
   if (!problems.length) return { ok: true, json: { moves: [] } };
-  return askAI(provider, (apiKey, signal) =>
+  return askAI(provider, (auth, signal) =>
     ai.askJSON({
       provider,
-      apiKey,
+      auth,
       prompt: repairPrompt(safe, size, problems),
       schema: repairSchema(),
       name: 'set_repair',

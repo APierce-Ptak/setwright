@@ -112,7 +112,7 @@ const fail = (res, status, type) =>
 const run = (base, provider, extra = {}) =>
   draft({
     provider,
-    apiKey: 'test-key',
+    auth: { apiKey: 'test-key' },
     rows,
     stage: [360, 240],
     baseURL: provider === 'openai' ? base + '/v1' : base,
@@ -191,11 +191,11 @@ test('a schema failure is retried once, then given up', async t => {
 
 test('no key, unknown service and Stop', async t => {
   await assert.rejects(
-    draft({ provider: 'anthropic', apiKey: '', rows, stage: [360, 240] }),
+    draft({ provider: 'anthropic', auth: { apiKey: '' }, rows, stage: [360, 240] }),
     e => e.code === 'no_key',
   );
   await assert.rejects(
-    draft({ provider: 'other', apiKey: 'k', rows, stage: [360, 240] }),
+    draft({ provider: 'other', auth: { apiKey: 'k' }, rows, stage: [360, 240] }),
     e => e.code === 'bad_request',
   );
   const { base } = await fake(t, () => {}); // never answers
@@ -220,7 +220,7 @@ test('a long script is read in parts with its real line numbers, and the scenes 
   const parts = [];
   const out = await draft({
     provider: 'anthropic',
-    apiKey: 'k',
+    auth: { apiKey: 'k' },
     rows: long,
     stage: [360, 240],
     baseURL: base,
