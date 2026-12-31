@@ -37,6 +37,7 @@ export function stockBox(list, scenes) {
       )}</tbody></table>`,
     )}${fitOffers()}</details>`;
 }
+
 // Fit to stock offers for the whole show, whichever scenes the Build tab shows. Stock is shared
 // by the show, and a wall reused in later scenes must be resized with its copies.
 export const showStockFits = () =>
@@ -65,6 +66,7 @@ function fitOffers() {
     set: check the ground plan afterwards.</p>`,
   );
 }
+
 // One stock entry: its kind, sizes in feet and inches, a count, and Remove.
 function stockRow(entry, index) {
   const other = entry.kind === 'flat' ? 'height' : 'depth';
