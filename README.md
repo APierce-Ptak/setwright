@@ -30,7 +30,7 @@ Drafting sets from your own script and saving files work only in the desktop app
 | Path | What it holds |
 |---|---|
 | `desktop` | The Electron shell: window, page server, files, keys, PDFs, script reading through Claude or ChatGPT. |
-| `src/engine` | The set engine: pieces and parts, cut lists, script links, set checks, scoring, plans, build sheets, exports. No screen code. |
+| `src/engine` | The set engine: pieces and parts, cut lists, script links, set checks, scoring, plans, build sheets, exports, budget and shop stock, and rough estimates of shop hours and scene change time. No screen code. |
 | `src/ui` | The screen: `app.js` starts it; `state.js` holds what it remembers; one file per tab (`script-panel.js`, `set-panel.js`, ...); `panel-events.js`; the 3D view (`view-3d.js`, `controls-3d.js`, `shaders.js`). |
 | `test`, `e2e` | Unit tests, and end-to-end tests of the real app. |
 | `tools` | Developer tools: safe rename and move across files, dependency maps, deliberate-break testing, fingerprints of engine output, panel HTML and 3D pixels, and a stress test on full-length scripts. Each file says how to run it. |
