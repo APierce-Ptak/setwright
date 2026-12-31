@@ -3,7 +3,9 @@
 import { hasWord, findWord } from '../engine/link.js';
 import { esc } from '../engine/units.js';
 import { when, each, flag, options } from './html.js';
-import { AI_NAME } from './reading.js';
+import { AI_NAME, canReadScripts } from './reading.js';
+import { signInControls } from './claude-signin.js';
+import { demoPicker } from './demos.js';
 import { app, currentScene, isLinkBroken, platform, sceneProps } from './state.js';
 
 const KEY_SAVED_HINT = 'Saved. Paste a new key to replace it.';
@@ -98,11 +100,12 @@ function linkedWords(scene, line) {
 function readAnotherScript() {
   const reading = app.scriptStatus === 'read';
   const error = app.scriptStatus && !reading ? app.scriptStatus : '';
-  const canRead = platform.claudeAi || (platform.desktop && app.aiKeySaved);
+  const canRead = canReadScripts();
   const reader = platform.desktop ? esc(AI_NAME[app.aiProvider]) : 'Claude';
   return `<h3>Read another script</h3>
   <p class="s">Paste a scene or a whole play. ${reader} drafts a set for each scene, follows any set
     description, and fills the gaps to suit the story and period.</p>
+  ${demoPicker()}
   <button data-a="open">Open a script file: ${when(platform.desktop, 'PDF, ')}Final Draft,
     Fountain or text</button>
   <textarea id="draft" aria-label="Script text" placeholder="INT. KITCHEN, 1958. MORNING.">${esc(
@@ -124,16 +127,26 @@ function readAnotherScript() {
   ${when(platform.desktop, keySettings())}`;
 }
 
-// Desktop app only: which AI service reads scripts, and its API key. The page can save and remove
-// the key but never read it back.
+// Desktop app only: which AI service reads scripts, signing in with Claude, and an API key. The
+// page can save and remove the key but never read it back.
 function keySettings() {
   const service = esc(AI_NAME[app.aiProvider]);
   const saved = app.aiKeySaved;
-  return `<details${flag('open', !saved)}>
-    <summary>AI service: ${saved ? service + ', key saved' : 'add a key to read scripts'}</summary>
+  const claude = app.aiProvider === 'anthropic';
+  const ready = saved || (claude && app.claudeSignedIn);
+  const status = saved
+    ? service + ', key saved'
+    : claude && app.claudeSignedIn
+      ? 'Claude, signed in'
+      : claude
+        ? 'sign in to read scripts'
+        : 'add a key to read scripts';
+  return `<details${flag('open', !ready || app.signingIn)}>
+    <summary>AI service: ${status}</summary>
     <label>Service<select id="aiprov">${options(Object.entries(AI_NAME), app.aiProvider)}</select>
-    </label>
-    <label>API key<input id="aikey" type="password" autocomplete="off" spellcheck="false"
+    </label>${when(claude, signInControls())}
+    <label>${claude ? 'Or use an API key' : 'API key'}<input id="aikey" type="password"
+      autocomplete="off" spellcheck="false"
       placeholder="${saved ? KEY_SAVED_HINT : 'Paste your API key'}"></label>
     <div class="row"><button data-a="savekey">Save key</button>${when(
       saved,

@@ -36,6 +36,12 @@ try {
 // Stop a script read or repair in progress. The current set is kept.
 export const stopReading = () => readAbort?.abort();
 
+// Whether scripts can be read: inside claude.ai, or in the desktop app with a key saved for the
+// chosen service, or signed in with Claude when Claude is chosen.
+export const canReadScripts = () =>
+  platform.claudeAi ||
+  (platform.desktop && (app.aiKeySaved || (app.aiProvider === 'anthropic' && app.claudeSignedIn)));
+
 // Ask the desktop app whether a key is saved for the chosen service. It never says what the key is.
 export const checkKey = () =>
   platform.desktop?.keys
@@ -51,8 +57,7 @@ export const checkKey = () =>
 export async function readScript(testPlay) {
   const text = testPlay ? TESTS[testPlay].rows.join('\n') : app.project.draft.trim();
   const sceneToReplace = currentScene();
-  const canRead = platform.claudeAi || (platform.desktop && app.aiKeySaved);
-  if (!canRead || app.scriptStatus === 'read') return;
+  if (!canReadScripts() || app.scriptStatus === 'read') return;
   const problem = scriptProblem(text);
   if (problem) {
     app.scriptStatus = problem;

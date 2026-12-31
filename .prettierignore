@@ -5,5 +5,6 @@ test/fixtures/
 *.md
 package-lock.json
 
-# Example projects are written by tools/play-to-project.mjs, not by hand.
-examples/
+# Demo files are written by tools/play-to-project.mjs, not by hand.
+src/demos/
+vendor/

@@ -5,8 +5,9 @@ modify, distribute, sublicense or sell this software or any part of it, in sourc
 form, without the prior written permission of the copyright holder. You may download and run the
 released Setwright application for your own use.
 
-Macbeth in examples/ is by William Shakespeare and is in the public domain. Third-party packages
-used by Setwright keep their own licenses.
+Macbeth in src/demos/ is by William Shakespeare and is in the public domain. Third-party packages
+used by Setwright keep their own licenses, including Anthropic's ant sign-in tool (Apache-2.0),
+whose license ships beside it in the installer.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED. IN NO EVENT
 SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM THE

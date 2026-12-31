@@ -15,9 +15,10 @@ There is no Mac build yet.
 
 ## Try it with Macbeth
 
-This repository includes all of Macbeth (from Project Gutenberg, public domain) as a ready-made project: [examples/macbeth.setwright.json](examples/macbeth.setwright.json). Download it, then in Setwright choose **Open** on the Script tab.
+Setwright comes with all of Macbeth (from Project Gutenberg, public domain). On the Script tab, open **Try a demo: Macbeth**:
 
-Each of its 28 scenes has a first set drafted without AI, from the set pieces and props the script names. Shakespeare's metaphors sometimes fool it ("the travelling lamp" is the sun), so treat the result as a starting point.
+- **The banquet scene** or **The whole play**: Claude reads the script and drafts a set for each scene. Sign in with Claude first (see below).
+- **Open it already drafted, without AI**: free, no sign-in. Each of the 28 scenes has a first set made from the set pieces and props the script names. Shakespeare's metaphors sometimes fool it ("the travelling lamp" is the sun), so treat it as a starting point.
 
 ## What it does
 
@@ -31,7 +32,12 @@ Each of its 28 scenes has a first set drafted without AI, from the set pieces an
 
 ## Using AI
 
-AI drafting is optional. Today it needs an API key from Anthropic (Claude, from platform.claude.com) or OpenAI (from platform.openai.com). Paste it under "AI service" on the Script tab. The key is encrypted on your computer and is only sent to that service. When you read a script, its text goes to the service you chose, and the cost is billed to your account there. A "Sign in with Claude" button, so you don't need a key, is planned.
+AI drafting is optional.
+
+- **Sign in with Claude** (Script tab, "AI service"): Anthropic's sign-in opens in a pop-up, and there is no key to copy. It uses your Anthropic developer account (Claude Console, platform.claude.com), which is billed separately from a Claude Pro subscription; Max and Team plans include monthly API credits for it. The sign-in is kept in Setwright's own settings folder and **Sign out** removes it. Setwright uses Anthropic's own sign-in tool, `ant` (Apache-2.0), which ships inside the installer.
+- **Or use an API key** from Anthropic (platform.claude.com) or OpenAI (platform.openai.com). The key is encrypted on your computer and is only sent to that service.
+
+When you read a script, its text goes to the AI service you chose, and the cost is billed to your account there.
 
 ## Your data
 
@@ -44,7 +50,7 @@ You need Node.js 22 or later.
 ```
 npm install
 npm run desktop       # run the desktop app
-npm run dist:win      # build the Windows installer into dist/
+npm run dist:win      # build the Windows installer into dist/ (fetches the sign-in tool first)
 npm start             # browser preview at http://localhost:8123 (no saving files, no AI)
 ```
 
@@ -65,7 +71,7 @@ npm start             # browser preview at http://localhost:8123 (no saving file
 | `src/ui/` | The screen: one file per tab, the 3D view, and the app's state. |
 | `test/`, `e2e/` | Unit tests, and end-to-end tests of the real app. |
 | `tools/` | Developer tools, including `play-to-project.mjs`, which turns a plain-text play into a project. Each file says how to run it. |
-| `examples/` | Example projects. |
+| `src/demos/` | The Macbeth demo: its script and the set drafted without AI. |
 | `docs/CONTRACT.md` | Units, coordinates, data shapes and rules. Read it before changing code. |
 | `docs/HANDOFF.md` | What exists, what was tested, and the work left. |
 
